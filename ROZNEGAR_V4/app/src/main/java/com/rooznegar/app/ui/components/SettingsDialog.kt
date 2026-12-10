@@ -17,8 +17,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -46,335 +48,394 @@ fun SettingsDialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
-        Surface(
-            modifier = Modifier
-                .fillMaxWidth(0.94f)
-                .heightIn(min = 460.dp, max = 670.dp),
-            shape = RoundedCornerShape(24.dp),
-            color = MaterialTheme.colorScheme.surface,
-            tonalElevation = 6.dp
-        ) {
-            Column(modifier = Modifier.fillMaxWidth().padding(18.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text("تنظیمات روزنگار", fontWeight = FontWeight.Bold, fontSize = 18.sp)
-                    IconButton(onClick = onDismiss, modifier = Modifier.size(32.dp)) {
-                        Icon(Icons.Default.Close, contentDescription = "بستن")
+        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth(0.94f)
+                    .heightIn(min = 480.dp, max = 680.dp),
+                shape = RoundedCornerShape(24.dp),
+                color = MaterialTheme.colorScheme.surface,
+                tonalElevation = 6.dp
+            ) {
+                Column(modifier = Modifier.fillMaxWidth().padding(18.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column {
+                            Text("تنظیمات روزنگار", fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                            Text("نسخه ۴.۰ • شخصی‌سازی کامل", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        IconButton(onClick = onDismiss, modifier = Modifier.size(32.dp)) {
+                            Icon(Icons.Default.Close, contentDescription = "بستن")
+                        }
                     }
-                }
 
-                Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(modifier = Modifier.height(10.dp))
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    listOf("ظاهر و زیبایی", "اعلان و جملات", "تقویم و صدا").forEachIndexed { idx, title ->
-                        val active = selectedTab == idx
-                        FilterChip(
-                            selected = active,
-                            onClick = { selectedTab = idx },
-                            label = { Text(title, fontSize = 11.sp, fontWeight = if (active) FontWeight.Bold else FontWeight.Normal) },
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(10.dp))
-
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(1f)
-                        .verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    when (selectedTab) {
-                        0 -> {
-                            Text("پالت رنگی", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-                            AppThemePalette.entries.chunked(4).forEach { rowPalettes ->
-                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                    rowPalettes.forEach { pal ->
-                                        val selected = settings.themePalette == pal
-                                        Column(
-                                            horizontalAlignment = Alignment.CenterHorizontally,
-                                            modifier = Modifier.weight(1f).clickable { onUpdateSettings(settings.copy(themePalette = pal)) }
-                                        ) {
-                                            Box(
-                                                modifier = Modifier
-                                                    .size(34.dp)
-                                                    .clip(CircleShape)
-                                                    .background(Color(pal.primaryHex))
-                                                    .border(if (selected) 3.dp else 0.dp, MaterialTheme.colorScheme.onSurface, CircleShape)
-                                            )
-                                            Spacer(modifier = Modifier.height(4.dp))
-                                            Text(pal.labelFa, fontSize = 10.sp)
-                                        }
-                                    }
-                                }
-                            }
-
-                            HorizontalDivider()
-
-                            SettingSwitchRow(
-                                title = "حالت تاریک (Dark Mode)",
-                                subtitle = "پس‌زمینه تیره و آرامش‌بخش برای شب",
-                                checked = settings.darkMode,
-                                onCheckedChange = { onUpdateSettings(settings.copy(darkMode = it)) }
-                            )
-
-                            SettingSwitchRow(
-                                title = "گرادیان رنگی هدر امروز",
-                                subtitle = "ترکیب دو رنگ لطیف در کارت بالای صفحه امروز",
-                                checked = settings.headerGradient,
-                                onCheckedChange = { onUpdateSettings(settings.copy(headerGradient = it)) }
-                            )
-
-                            SettingSwitchRow(
-                                title = "حالت نمایش فشرده",
-                                subtitle = "نمایش تعداد بیشتر کار در یک صفحه",
-                                checked = settings.compactMode,
-                                onCheckedChange = { onUpdateSettings(settings.copy(compactMode = it)) }
-                            )
-
-                            Text("سبک کارت‌ها", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                CardVisualStyle.entries.forEach { st ->
-                                    FilterChip(
-                                        selected = settings.cardStyle == st,
-                                        onClick = { onUpdateSettings(settings.copy(cardStyle = st)) },
-                                        label = { Text(st.labelFa, fontSize = 10.sp) }
-                                    )
-                                }
-                            }
-
-                            Text("انحنای گوشه کارت‌ها", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                listOf(10 to "تیز", 18 to "متعادل", 24 to "گرد").forEach { (dpVal, label) ->
-                                    FilterChip(
-                                        selected = settings.cardCornerDp == dpVal,
-                                        onClick = { onUpdateSettings(settings.copy(cardCornerDp = dpVal)) },
-                                        label = { Text(label, fontSize = 11.sp) }
-                                    )
-                                }
-                            }
-
-                            Text("اندازه متن", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                listOf(0.9f to "کوچک", 1.0f to "متعادل", 1.12f to "بزرگ").forEach { (sc, label) ->
-                                    FilterChip(
-                                        selected = kotlin.math.abs(settings.fontScale - sc) < 0.03f,
-                                        onClick = { onUpdateSettings(settings.copy(fontScale = sc)) },
-                                        label = { Text(label, fontSize = 11.sp) }
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            listOf("ظاهر", "اعلان و جملات", "تقویم و صدا").forEachIndexed { idx, title ->
+                                val active = selectedTab == idx
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(if (active) MaterialTheme.colorScheme.surface else Color.Transparent)
+                                        .clickable { selectedTab = idx }
+                                        .padding(vertical = 8.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = title,
+                                        fontSize = 12.sp,
+                                        fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                                        color = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
                             }
                         }
+                    }
 
-                        1 -> {
-                            SettingSwitchRow(
-                                title = "نوتیفیکیشن وظایف",
-                                subtitle = "ارسال یادآور برای کارهای زمان‌دار",
-                                checked = settings.taskNotificationsEnabled,
-                                onCheckedChange = { onUpdateSettings(settings.copy(taskNotificationsEnabled = it)) }
-                            )
+                    Spacer(modifier = Modifier.height(12.dp))
 
-                            OutlinedButton(
-                                onClick = onTestNotification,
-                                modifier = Modifier.fillMaxWidth(),
-                                shape = RoundedCornerShape(12.dp)
-                            ) {
-                                Icon(Icons.Default.NotificationsActive, contentDescription = null, modifier = Modifier.size(18.dp))
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text("ارسال اعلان امتحانی")
-                            }
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f)
+                            .verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        when (selectedTab) {
+                            0 -> {
+                                // Live minimal preview card
+                                val previewCorner = settings.cardCornerDp.dp
+                                val previewContainer = when (settings.cardStyle) {
+                                    CardVisualStyle.TINTED -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.28f)
+                                    else -> MaterialTheme.colorScheme.surface
+                                }
+                                val previewBorder = when (settings.cardStyle) {
+                                    CardVisualStyle.BORDERED -> BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+                                    CardVisualStyle.TINTED -> BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.2f))
+                                    CardVisualStyle.ELEVATED -> null
+                                }
+                                Card(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = RoundedCornerShape(previewCorner),
+                                    border = previewBorder,
+                                    colors = CardDefaults.cardColors(containerColor = previewContainer),
+                                    elevation = CardDefaults.cardElevation(if (settings.cardStyle == CardVisualStyle.ELEVATED) 4.dp else 0.dp)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth().padding(12.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.SpaceBetween
+                                    ) {
+                                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                            Box(
+                                                modifier = Modifier.size(20.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                Icon(Icons.Default.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(13.dp))
+                                            }
+                                            Column {
+                                                Text("پیش‌نمایش زنده ظاهر کارت", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                                                Text("پالت ${settings.themePalette.labelFa} • ${settings.cardStyle.labelFa}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                            }
+                                        }
+                                    }
+                                }
 
-                            HorizontalDivider()
+                                Text("پالت رنگی", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                                AppThemePalette.entries.chunked(4).forEach { rowPalettes ->
+                                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                        rowPalettes.forEach { pal ->
+                                            val selected = settings.themePalette == pal
+                                            Column(
+                                                horizontalAlignment = Alignment.CenterHorizontally,
+                                                modifier = Modifier.weight(1f).clickable { onUpdateSettings(settings.copy(themePalette = pal)) }
+                                            ) {
+                                                Box(
+                                                    modifier = Modifier
+                                                        .size(34.dp)
+                                                        .clip(CircleShape)
+                                                        .background(Color(pal.primaryHex))
+                                                        .border(if (selected) 3.dp else 0.dp, MaterialTheme.colorScheme.onSurface, CircleShape)
+                                                )
+                                                Spacer(modifier = Modifier.height(4.dp))
+                                                Text(pal.labelFa, fontSize = 10.sp)
+                                            }
+                                        }
+                                    }
+                                }
 
-                            SettingSwitchRow(
-                                title = "بسته جملات معنوی",
-                                subtitle = "ارسال جملات شهدا و بزرگان با ذکر سند",
-                                checked = settings.spiritualPackEnabled,
-                                onCheckedChange = { onUpdateSettings(settings.copy(spiritualPackEnabled = it)) }
-                            )
+                                HorizontalDivider()
 
-                            if (settings.spiritualPackEnabled) {
-                                Text("تعداد جمله در روز:", fontSize = 12.sp, fontWeight = FontWeight.Medium)
-                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                    (1..5).forEach { count ->
+                                SettingSwitchRow(
+                                    title = "حالت تاریک (Dark Mode)",
+                                    subtitle = "پس‌زمینه تیره و آرامش‌بخش برای شب",
+                                    checked = settings.darkMode,
+                                    onCheckedChange = { onUpdateSettings(settings.copy(darkMode = it)) }
+                                )
+
+                                SettingSwitchRow(
+                                    title = "گرادیان رنگی هدر امروز",
+                                    subtitle = "ترکیب دو رنگ لطیف در کارت بالای صفحه امروز",
+                                    checked = settings.headerGradient,
+                                    onCheckedChange = { onUpdateSettings(settings.copy(headerGradient = it)) }
+                                )
+
+                                SettingSwitchRow(
+                                    title = "حالت نمایش فشرده",
+                                    subtitle = "نمایش تعداد بیشتر کار در یک صفحه",
+                                    checked = settings.compactMode,
+                                    onCheckedChange = { onUpdateSettings(settings.copy(compactMode = it)) }
+                                )
+
+                                Text("سبک کارت‌ها", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    CardVisualStyle.entries.forEach { st ->
                                         FilterChip(
-                                            selected = settings.spiritualDailyCount == count,
-                                            onClick = { onUpdateSettings(settings.copy(spiritualDailyCount = count)) },
-                                            label = { Text("${TripleCalendar.toPersianDigits(count)}", fontSize = 11.sp) }
+                                            selected = settings.cardStyle == st,
+                                            onClick = { onUpdateSettings(settings.copy(cardStyle = st)) },
+                                            label = { Text(st.labelFa, fontSize = 10.sp) }
                                         )
                                     }
                                 }
 
-                                val count = settings.spiritualDailyCount.coerceIn(1, 5)
-                                val defaults = NotificationScheduler.defaultSpiritualTimes(count)
-                                Text("ساعت ارسال (اختیاری؛ پیش‌فرض خودکار بین ساعت‌ها تقسیم می‌شود):", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    for (i in 0 until count) {
-                                        val customStr = settings.spiritualTimes.getOrNull(i)
-                                        val (h, m) = customStr?.let { NotificationScheduler.parseTime(it) } ?: defaults[i]
-                                        val label = TripleCalendar.toPersianDigits("%02d:%02d".format(h, m))
-                                        AssistChip(
-                                            onClick = { editingTimeTarget = "SPIRITUAL" to i },
+                                Text("انحنای گوشه کارت‌ها", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    listOf(10 to "تیز", 18 to "متعادل", 24 to "گرد").forEach { (dpVal, label) ->
+                                        FilterChip(
+                                            selected = settings.cardCornerDp == dpVal,
+                                            onClick = { onUpdateSettings(settings.copy(cardCornerDp = dpVal)) },
+                                            label = { Text(label, fontSize = 11.sp) }
+                                        )
+                                    }
+                                }
+
+                                Text("اندازه متن", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    listOf(0.9f to "کوچک", 1.0f to "متعادل", 1.12f to "بزرگ").forEach { (sc, label) ->
+                                        FilterChip(
+                                            selected = kotlin.math.abs(settings.fontScale - sc) < 0.03f,
+                                            onClick = { onUpdateSettings(settings.copy(fontScale = sc)) },
                                             label = { Text(label, fontSize = 11.sp) }
                                         )
                                     }
                                 }
                             }
 
-                            HorizontalDivider()
+                            1 -> {
+                                SettingSwitchRow(
+                                    title = "نوتیفیکیشن وظایف",
+                                    subtitle = "ارسال یادآور برای کارهای زمان‌دار",
+                                    checked = settings.taskNotificationsEnabled,
+                                    onCheckedChange = { onUpdateSettings(settings.copy(taskNotificationsEnabled = it)) }
+                                )
 
-                            SettingSwitchRow(
-                                title = "نوتیفیکیشن جملات شخصی",
-                                subtitle = "${TripleCalendar.toPersianDigits(settings.customQuotes.size)} جمله شخصی ثبت شده",
-                                checked = settings.motivationalEnabled,
-                                onCheckedChange = { onUpdateSettings(settings.copy(motivationalEnabled = it)) }
-                            )
+                                OutlinedButton(
+                                    onClick = onTestNotification,
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = RoundedCornerShape(12.dp)
+                                ) {
+                                    Icon(Icons.Default.NotificationsActive, contentDescription = null, modifier = Modifier.size(18.dp))
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text("ارسال اعلان امتحانی")
+                                }
 
-                            if (settings.motivationalEnabled) {
-                                Text("ساعت‌های ارسال روزانه:", fontSize = 12.sp, fontWeight = FontWeight.Medium)
-                                val mTimes = settings.motivationalTimes.ifEmpty { listOf("08:00") }
-                                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    mTimes.chunked(3).forEachIndexed { rowIdx, chunk ->
-                                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                            chunk.forEachIndexed { colIdx, tStr ->
-                                                val realIdx = rowIdx * 3 + colIdx
-                                                InputChip(
-                                                    selected = true,
-                                                    onClick = { editingTimeTarget = "MOTIVATIONAL" to realIdx },
-                                                    label = { Text(TripleCalendar.toPersianDigits(tStr), fontSize = 11.sp) },
-                                                    trailingIcon = if (mTimes.size > 1) {
-                                                        {
-                                                            Icon(
-                                                                Icons.Default.Close,
-                                                                contentDescription = "حذف ساعت",
-                                                                modifier = Modifier.size(14.dp).clickable {
-                                                                    val updated = mTimes.toMutableList().apply { removeAt(realIdx) }
-                                                                    onUpdateSettings(settings.copy(motivationalTimes = updated))
-                                                                }
-                                                            )
-                                                        }
-                                                    } else null
-                                                )
-                                            }
+                                HorizontalDivider()
+
+                                SettingSwitchRow(
+                                    title = "بسته جملات معنوی",
+                                    subtitle = "ارسال جملات شهدا و بزرگان با ذکر سند",
+                                    checked = settings.spiritualPackEnabled,
+                                    onCheckedChange = { onUpdateSettings(settings.copy(spiritualPackEnabled = it)) }
+                                )
+
+                                if (settings.spiritualPackEnabled) {
+                                    Text("تعداد جمله در روز:", fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                        (1..5).forEach { count ->
+                                            FilterChip(
+                                                selected = settings.spiritualDailyCount == count,
+                                                onClick = { onUpdateSettings(settings.copy(spiritualDailyCount = count)) },
+                                                label = { Text("${TripleCalendar.toPersianDigits(count)}", fontSize = 11.sp) }
+                                            )
                                         }
                                     }
-                                    TextButton(
-                                        onClick = { editingTimeTarget = "MOTIVATIONAL_ADD" to -1 },
-                                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
-                                    ) {
-                                        Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
-                                        Spacer(modifier = Modifier.width(4.dp))
-                                        Text("افزودن ساعت جدید", fontSize = 12.sp)
+
+                                    val count = settings.spiritualDailyCount.coerceIn(1, 5)
+                                    val defaults = NotificationScheduler.defaultSpiritualTimes(count)
+                                    Text("ساعت ارسال (اختیاری؛ در صورت تغییر ندادن خودکار تقسیم می‌شود):", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        for (i in 0 until count) {
+                                            val customStr = settings.spiritualTimes.getOrNull(i)
+                                            val (h, m) = customStr?.let { NotificationScheduler.parseTime(it) } ?: defaults[i]
+                                            val label = TripleCalendar.toPersianDigits("%02d:%02d".format(h, m))
+                                            AssistChip(
+                                                onClick = { editingTimeTarget = "SPIRITUAL" to i },
+                                                label = { Text(label, fontSize = 11.sp) }
+                                            )
+                                        }
                                     }
                                 }
 
-                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    FilterChip(
-                                        selected = !settings.motivationalOnlyCustom,
-                                        onClick = { onUpdateSettings(settings.copy(motivationalOnlyCustom = false)) },
-                                        label = { Text("جملات من + پیش‌فرض", fontSize = 11.sp) }
-                                    )
-                                    FilterChip(
-                                        selected = settings.motivationalOnlyCustom,
-                                        onClick = { onUpdateSettings(settings.copy(motivationalOnlyCustom = true)) },
-                                        label = { Text("فقط جملات من", fontSize = 11.sp) }
-                                    )
-                                }
+                                HorizontalDivider()
 
-                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    FilterChip(
-                                        selected = !settings.motivationalSequential,
-                                        onClick = { onUpdateSettings(settings.copy(motivationalSequential = false)) },
-                                        label = { Text("ارسال تصادفی", fontSize = 11.sp) }
-                                    )
-                                    FilterChip(
-                                        selected = settings.motivationalSequential,
-                                        onClick = { onUpdateSettings(settings.copy(motivationalSequential = true)) },
-                                        label = { Text("ارسال به ترتیب", fontSize = 11.sp) }
-                                    )
-                                }
+                                SettingSwitchRow(
+                                    title = "نوتیفیکیشن جملات شخصی",
+                                    subtitle = "${TripleCalendar.toPersianDigits(settings.customQuotes.size)} جمله شخصی ثبت شده",
+                                    checked = settings.motivationalEnabled,
+                                    onCheckedChange = { onUpdateSettings(settings.copy(motivationalEnabled = it)) }
+                                )
 
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    OutlinedTextField(
-                                        value = newQuote,
-                                        onValueChange = { newQuote = it },
-                                        label = { Text("افزودن جمله شخصی") },
-                                        singleLine = true,
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                    Button(
-                                        onClick = {
-                                            if (newQuote.isNotBlank()) { onAddQuote(newQuote); newQuote = "" }
-                                        },
-                                        shape = RoundedCornerShape(12.dp)
-                                    ) { Text("ثبت") }
-                                }
-
-                                settings.customQuotes.forEach { q ->
-                                    Card(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        shape = RoundedCornerShape(10.dp),
-                                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
-                                    ) {
-                                        Row(
-                                            modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp),
-                                            verticalAlignment = Alignment.CenterVertically
+                                if (settings.motivationalEnabled) {
+                                    Text("ساعت‌های ارسال روزانه:", fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                                    val mTimes = settings.motivationalTimes.ifEmpty { listOf("08:00") }
+                                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        mTimes.chunked(3).forEachIndexed { rowIdx, chunk ->
+                                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                                chunk.forEachIndexed { colIdx, tStr ->
+                                                    val realIdx = rowIdx * 3 + colIdx
+                                                    InputChip(
+                                                        selected = true,
+                                                        onClick = { editingTimeTarget = "MOTIVATIONAL" to realIdx },
+                                                        label = { Text(TripleCalendar.toPersianDigits(tStr), fontSize = 11.sp) },
+                                                        trailingIcon = if (mTimes.size > 1) {
+                                                            {
+                                                                Icon(
+                                                                    Icons.Default.Close,
+                                                                    contentDescription = "حذف ساعت",
+                                                                    modifier = Modifier.size(14.dp).clickable {
+                                                                        val updated = mTimes.toMutableList().apply { removeAt(realIdx) }
+                                                                        onUpdateSettings(settings.copy(motivationalTimes = updated))
+                                                                    }
+                                                                )
+                                                            }
+                                                        } else null
+                                                    )
+                                                }
+                                            }
+                                        }
+                                        TextButton(
+                                            onClick = { editingTimeTarget = "MOTIVATIONAL_ADD" to -1 },
+                                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
                                         ) {
-                                            Text(q, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                                            IconButton(onClick = { onRemoveQuote(q) }, modifier = Modifier.size(26.dp)) {
-                                                Icon(Icons.Default.Delete, contentDescription = "حذف", tint = Color(0xFFEF4444), modifier = Modifier.size(16.dp))
+                                            Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                                            Spacer(modifier = Modifier.width(4.dp))
+                                            Text("افزودن ساعت جدید", fontSize = 12.sp)
+                                        }
+                                    }
+
+                                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        FilterChip(
+                                            selected = !settings.motivationalOnlyCustom,
+                                            onClick = { onUpdateSettings(settings.copy(motivationalOnlyCustom = false)) },
+                                            label = { Text("جملات من + پیش‌فرض", fontSize = 11.sp) }
+                                        )
+                                        FilterChip(
+                                            selected = settings.motivationalOnlyCustom,
+                                            onClick = { onUpdateSettings(settings.copy(motivationalOnlyCustom = true)) },
+                                            label = { Text("فقط جملات من", fontSize = 11.sp) }
+                                        )
+                                    }
+
+                                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        FilterChip(
+                                            selected = !settings.motivationalSequential,
+                                            onClick = { onUpdateSettings(settings.copy(motivationalSequential = false)) },
+                                            label = { Text("ارسال تصادفی", fontSize = 11.sp) }
+                                        )
+                                        FilterChip(
+                                            selected = settings.motivationalSequential,
+                                            onClick = { onUpdateSettings(settings.copy(motivationalSequential = true)) },
+                                            label = { Text("ارسال به ترتیب", fontSize = 11.sp) }
+                                        )
+                                    }
+
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        OutlinedTextField(
+                                            value = newQuote,
+                                            onValueChange = { newQuote = it },
+                                            label = { Text("افزودن جمله شخصی") },
+                                            singleLine = true,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        Button(
+                                            onClick = {
+                                                if (newQuote.isNotBlank()) { onAddQuote(newQuote); newQuote = "" }
+                                            },
+                                            shape = RoundedCornerShape(12.dp)
+                                        ) { Text("ثبت") }
+                                    }
+
+                                    settings.customQuotes.forEach { q ->
+                                        Card(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            shape = RoundedCornerShape(10.dp),
+                                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+                                        ) {
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp),
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                Text(q, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                                                IconButton(onClick = { onRemoveQuote(q) }, modifier = Modifier.size(26.dp)) {
+                                                    Icon(Icons.Default.Delete, contentDescription = "حذف", tint = Color(0xFFEF4444), modifier = Modifier.size(16.dp))
+                                                }
                                             }
                                         }
                                     }
                                 }
                             }
-                        }
 
-                        2 -> {
-                            SettingSwitchRow(
-                                title = "صدای تیک انجام کار",
-                                subtitle = "پخش صدای لطیف هنگام تیک زدن کارها",
-                                checked = settings.tickSoundEnabled,
-                                onCheckedChange = { onUpdateSettings(settings.copy(tickSoundEnabled = it)) }
-                            )
+                            2 -> {
+                                SettingSwitchRow(
+                                    title = "صدای تیک انجام کار",
+                                    subtitle = "پخش صدای لطیف هنگام تیک زدن کارها",
+                                    checked = settings.tickSoundEnabled,
+                                    onCheckedChange = { onUpdateSettings(settings.copy(tickSoundEnabled = it)) }
+                                )
 
-                            HorizontalDivider()
+                                HorizontalDivider()
 
-                            Text("تنظیم دقیق تقویم قمری (روز)", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                listOf(-2, -1, 0, 1, 2).forEach { off ->
-                                    FilterChip(
-                                        selected = settings.hijriOffsetDays == off,
-                                        onClick = { onUpdateSettings(settings.copy(hijriOffsetDays = off)) },
-                                        label = {
-                                            val txt = if (off > 0) "+${TripleCalendar.toPersianDigits(off)}" else TripleCalendar.toPersianDigits(off)
-                                            Text(txt, fontSize = 12.sp)
-                                        }
-                                    )
+                                Text("تنظیم دقیق تقویم قمری (روز)", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                    listOf(-2, -1, 0, 1, 2).forEach { off ->
+                                        FilterChip(
+                                            selected = settings.hijriOffsetDays == off,
+                                            onClick = { onUpdateSettings(settings.copy(hijriOffsetDays = off)) },
+                                            label = {
+                                                val txt = if (off > 0) "+${TripleCalendar.toPersianDigits(off)}" else TripleCalendar.toPersianDigits(off)
+                                                Text(txt, fontSize = 12.sp)
+                                            }
+                                        )
+                                    }
                                 }
                             }
                         }
                     }
-                }
 
-                Spacer(modifier = Modifier.height(10.dp))
-                Button(
-                    onClick = onDismiss,
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(14.dp)
-                ) { Text("بستن") }
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Button(
+                        onClick = onDismiss,
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(14.dp)
+                    ) { Text("بستن") }
+                }
             }
         }
     }
@@ -397,28 +458,34 @@ fun SettingsDialog(
 
         AlertDialog(
             onDismissRequest = { editingTimeTarget = null },
-            title = { Text("تنظیم ساعت ارسال", fontWeight = FontWeight.Bold, fontSize = 16.sp) },
+            title = {
+                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                    Text("تنظیم ساعت ارسال", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                }
+            },
             text = {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceEvenly,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text("ساعت", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            IconButton(onClick = { pickedHour = (pickedHour + 23) % 24 }) { Text("-") }
-                            Text(TripleCalendar.toPersianDigits("%02d".format(pickedHour)), fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                            IconButton(onClick = { pickedHour = (pickedHour + 1) % 24 }) { Text("+") }
+                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceEvenly,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text("ساعت", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                IconButton(onClick = { pickedHour = (pickedHour + 23) % 24 }) { Text("-") }
+                                Text(TripleCalendar.toPersianDigits("%02d".format(pickedHour)), fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                                IconButton(onClick = { pickedHour = (pickedHour + 1) % 24 }) { Text("+") }
+                            }
                         }
-                    }
-                    Text(":", fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text("دقیقه", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            IconButton(onClick = { pickedMin = (pickedMin + 55) % 60 }) { Text("-") }
-                            Text(TripleCalendar.toPersianDigits("%02d".format(pickedMin)), fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                            IconButton(onClick = { pickedMin = (pickedMin + 5) % 60 }) { Text("+") }
+                        Text(":", fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text("دقیقه", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                IconButton(onClick = { pickedMin = (pickedMin + 55) % 60 }) { Text("-") }
+                                Text(TripleCalendar.toPersianDigits("%02d".format(pickedMin)), fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                                IconButton(onClick = { pickedMin = (pickedMin + 5) % 60 }) { Text("+") }
+                            }
                         }
                     }
                 }

@@ -12,8 +12,8 @@ android {
         applicationId = "com.rooznegar.app"
         minSdk = 24
         targetSdk = 34
-        versionCode = (System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 10) + 10
-        versionName = "3.1"
+        versionCode = (System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 20) + 20
+        versionName = "4.0"
     }
 
     signingConfigs {

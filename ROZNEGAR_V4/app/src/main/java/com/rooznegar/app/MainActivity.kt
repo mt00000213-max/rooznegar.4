@@ -5,18 +5,20 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
+import android.view.View
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.Flag
+import androidx.compose.material.icons.filled.TaskAlt
 import androidx.compose.material.icons.filled.Today
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -32,6 +34,7 @@ import com.rooznegar.app.data.TaskRepository
 import com.rooznegar.app.model.TaskItem
 import com.rooznegar.app.model.TaskStatus
 import com.rooznegar.app.notifications.NotificationScheduler
+import com.rooznegar.app.ui.components.AddEditProjectDialog
 import com.rooznegar.app.ui.components.AddEditTaskDialog
 import com.rooznegar.app.ui.components.SettingsDialog
 import com.rooznegar.app.ui.screens.CalendarScreen
@@ -45,6 +48,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        window.decorView.layoutDirection = View.LAYOUT_DIRECTION_RTL
         widgetAddDateState = intent?.getStringExtra(RoozNegarWidgetProvider.EXTRA_OPEN_ADD_DATE)
 
         val repository = TaskRepository(applicationContext)
@@ -99,6 +103,8 @@ fun RoozNegarApp(
     var selectedCalendarDate by remember { mutableStateOf(today) }
 
     var showTaskDialog by remember { mutableStateOf(false) }
+    var showCalendarProjectDialog by remember { mutableStateOf(false) }
+    var showFabMenu by remember { mutableStateOf(false) }
     var editingTask by remember { mutableStateOf<TaskItem?>(null) }
     var dialogTargetDate by remember { mutableStateOf(today) }
     var showSettings by remember { mutableStateOf(false) }
@@ -129,15 +135,45 @@ fun RoozNegarApp(
     Scaffold(
         floatingActionButton = {
             if (currentTab == 0 || currentTab == 1) {
-                FloatingActionButton(
-                    onClick = {
-                        editingTask = null
-                        dialogTargetDate = if (currentTab == 0) today else selectedCalendarDate
-                        showTaskDialog = true
-                    },
-                    shape = RoundedCornerShape(16.dp),
-                    containerColor = MaterialTheme.colorScheme.primary
-                ) { Icon(Icons.Default.Add, contentDescription = "افزودن کار") }
+                Box {
+                    FloatingActionButton(
+                        onClick = {
+                            if (currentTab == 1) {
+                                showFabMenu = true
+                            } else {
+                                editingTask = null
+                                dialogTargetDate = today
+                                showTaskDialog = true
+                            }
+                        },
+                        shape = RoundedCornerShape(16.dp),
+                        containerColor = MaterialTheme.colorScheme.primary
+                    ) { Icon(Icons.Default.Add, contentDescription = "افزودن") }
+
+                    DropdownMenu(
+                        expanded = showFabMenu,
+                        onDismissRequest = { showFabMenu = false }
+                    ) {
+                        DropdownMenuItem(
+                            text = { Text("کار جدید") },
+                            leadingIcon = { Icon(Icons.Default.TaskAlt, contentDescription = null) },
+                            onClick = {
+                                showFabMenu = false
+                                editingTask = null
+                                dialogTargetDate = selectedCalendarDate
+                                showTaskDialog = true
+                            }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("پروژه و فرآیند جدید") },
+                            leadingIcon = { Icon(Icons.Default.Flag, contentDescription = null) },
+                            onClick = {
+                                showFabMenu = false
+                                showCalendarProjectDialog = true
+                            }
+                        )
+                    }
+                }
             }
         },
         bottomBar = {
@@ -225,6 +261,18 @@ fun RoozNegarApp(
             onCreateLabel = { name, color -> repository.addLabel(name, color) },
             onDismiss = { showTaskDialog = false },
             onSave = { task -> repository.addOrUpdateTask(task); showTaskDialog = false }
+        )
+    }
+
+    if (showCalendarProjectDialog) {
+        AddEditProjectDialog(
+            existing = null,
+            defaultAddToDaily = true,
+            onDismiss = { showCalendarProjectDialog = false },
+            onSave = { proj ->
+                repository.addOrUpdateProject(proj, selectedCalendarDate)
+                showCalendarProjectDialog = false
+            }
         )
     }
 
