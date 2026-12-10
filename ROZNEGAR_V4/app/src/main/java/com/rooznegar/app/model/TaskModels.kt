@@ -49,7 +49,8 @@ data class ProjectItem(
     val currentProgress: Int = 0,
     val totalTarget: Int = 100,
     val addToDailyTasks: Boolean = false,
-    val dailyQuota: Int = 1
+    val dailyQuota: Int = 1,
+    val dailyDaysOfWeek: Set<Int> = emptySet()
 ) {
     val percent: Int
         get() = if (totalTarget <= 0) 0 else ((currentProgress * 100) / totalTarget).coerceIn(0, 100)
@@ -85,9 +86,12 @@ data class PrayerEntry(
 
 enum class AppThemePalette(val labelFa: String, val primaryHex: Long, val accentHex: Long) {
     EMERALD("زمردی", 0xFF0F766E, 0xFF14B8A6),
+    OCEAN("اقیانوسی", 0xFF0369A1, 0xFF0EA5E9),
     INDIGO("نیلی شب", 0xFF4338CA, 0xFF6366F1),
+    VIOLET("یاسی سلطنتی", 0xFF6D28D9, 0xFFA855F7),
     ROSE("رز مرجانی", 0xFFBE123C, 0xFFF43F5E),
     AMBER("کهربایی", 0xFFB45309, 0xFFF59E0B),
+    SAGE("زیتونی", 0xFF15803D, 0xFF22C55E),
     SLATE("ذغالی مینیمال", 0xFF1E293B, 0xFF475569)
 }
 
@@ -145,6 +149,7 @@ data class TaskItem(
 
 data class AppSettings(
     val taskNotificationsEnabled: Boolean = true,
+    val tickSoundEnabled: Boolean = true,
     val motivationalEnabled: Boolean = false,
     val motivationalHour: Int = 8,
     val motivationalMinute: Int = 0,
@@ -154,6 +159,9 @@ data class AppSettings(
     val customQuotes: List<String> = emptyList(),
     val themePalette: AppThemePalette = AppThemePalette.EMERALD,
     val darkMode: Boolean = false,
+    val cardCornerDp: Int = 18,
+    val fontScale: Float = 1.0f,
+    val headerGradient: Boolean = true,
     val womenCycleEnabled: Boolean = false,
     val cycleStartDateKey: String? = null,
     val cycleLengthDays: Int = 30

@@ -30,11 +30,10 @@ fun SettingsDialog(
     onUpdateSettings: (AppSettings) -> Unit,
     onAddQuote: (String) -> Unit,
     onRemoveQuote: (String) -> Unit,
-    onTestNotification: (String) -> Unit,
+    onTestNotification: () -> Unit,
     onDismiss: () -> Unit
 ) {
     var newQuote by remember { mutableStateOf("") }
-    var testCategory by remember { mutableStateOf("AUTO") }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -45,19 +44,21 @@ fun SettingsDialog(
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Text("رنگ و تم برنامه", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    AppThemePalette.entries.forEach { pal ->
-                        val selected = settings.themePalette == pal
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            modifier = Modifier.clickable { onUpdateSettings(settings.copy(themePalette = pal)) }
-                        ) {
-                            Box(
-                                modifier = Modifier.size(32.dp).clip(CircleShape).background(Color(pal.primaryHex))
-                                    .border(if (selected) 3.dp else 0.dp, MaterialTheme.colorScheme.onSurface, CircleShape)
-                            )
-                            Spacer(modifier = Modifier.height(3.dp))
-                            Text(pal.labelFa, fontSize = 10.sp)
+                AppThemePalette.entries.chunked(4).forEach { rowPalettes ->
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        rowPalettes.forEach { pal ->
+                            val selected = settings.themePalette == pal
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                modifier = Modifier.weight(1f).clickable { onUpdateSettings(settings.copy(themePalette = pal)) }
+                            ) {
+                                Box(
+                                    modifier = Modifier.size(32.dp).clip(CircleShape).background(Color(pal.primaryHex))
+                                        .border(if (selected) 3.dp else 0.dp, MaterialTheme.colorScheme.onSurface, CircleShape)
+                                )
+                                Spacer(modifier = Modifier.height(3.dp))
+                                Text(pal.labelFa, fontSize = 10.sp)
+                            }
                         }
                     }
                 }
@@ -71,7 +72,53 @@ fun SettingsDialog(
                     Switch(checked = settings.darkMode, onCheckedChange = { onUpdateSettings(settings.copy(darkMode = it)) })
                 }
 
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("گرادیان رنگی هدر امروز", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                    Switch(checked = settings.headerGradient, onCheckedChange = { onUpdateSettings(settings.copy(headerGradient = it)) })
+                }
+
+                Text("انحنای گوشه کارت‌ها", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(10 to "تیز", 18 to "متعادل", 24 to "گرد").forEach { (dpVal, label) ->
+                        FilterChip(
+                            selected = settings.cardCornerDp == dpVal,
+                            onClick = { onUpdateSettings(settings.copy(cardCornerDp = dpVal)) },
+                            label = { Text(label, fontSize = 11.sp) }
+                        )
+                    }
+                }
+
+                Text("اندازه متن برنامه", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(0.9f to "کوچک", 1.0f to "عادی", 1.12f to "بزرگ").forEach { (sc, label) ->
+                        FilterChip(
+                            selected = kotlin.math.abs(settings.fontScale - sc) < 0.03f,
+                            onClick = { onUpdateSettings(settings.copy(fontScale = sc)) },
+                            label = { Text(label, fontSize = 11.sp) }
+                        )
+                    }
+                }
+
                 HorizontalDivider()
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("صدای تیک انجام کار", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                        Text("پخش صدای لطیف هنگام تیک زدن", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Switch(
+                        checked = settings.tickSoundEnabled,
+                        onCheckedChange = { onUpdateSettings(settings.copy(tickSoundEnabled = it)) }
+                    )
+                }
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -86,6 +133,16 @@ fun SettingsDialog(
                         checked = settings.taskNotificationsEnabled,
                         onCheckedChange = { onUpdateSettings(settings.copy(taskNotificationsEnabled = it)) }
                     )
+                }
+
+                OutlinedButton(
+                    onClick = onTestNotification,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Icon(Icons.Default.NotificationsActive, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("ارسال اعلان امتحانی")
                 }
 
                 HorizontalDivider()
@@ -156,33 +213,6 @@ fun SettingsDialog(
                             }
                         }
                     }
-                }
-
-                HorizontalDivider()
-
-                Text("امتحان نوتیفیکیشن", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    listOf(
-                        "AUTO" to "عمومی",
-                        "SPIRITUAL" to "معنوی",
-                        "MOTIVATIONAL" to "شخصی",
-                        "TASK" to "کار"
-                    ).forEach { (key, label) ->
-                        FilterChip(
-                            selected = testCategory == key,
-                            onClick = { testCategory = key },
-                            label = { Text(label, fontSize = 11.sp) }
-                        )
-                    }
-                }
-                OutlinedButton(
-                    onClick = { onTestNotification(testCategory) },
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp)
-                ) {
-                    Icon(Icons.Default.NotificationsActive, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text("ارسال اعلان امتحانی")
                 }
 
                 HorizontalDivider()

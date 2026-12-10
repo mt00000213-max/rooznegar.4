@@ -55,7 +55,10 @@ fun CalendarScreen(
     val dayTasks = tasks.filter { it.isDueOn(selectedDate) }
         .sortedWith(compareBy<TaskItem> { it.statusOn(selectedKey) == TaskStatus.DONE }.thenBy { it.priority.sortOrder })
 
-    val cycleStartDate = settings.cycleStartDateKey?.let { CalendarDate.fromKey(it) }
+    val cycleStartJdn = settings.cycleStartDateKey?.let { CalendarDate.fromKey(it) }?.let {
+        TripleCalendar.jalaliToJdn(it.year, it.month, it.day)
+    }
+    val cycleLen = settings.cycleLengthDays.coerceIn(24, 38)
 
     Column(modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
         Spacer(modifier = Modifier.height(8.dp))
@@ -99,21 +102,54 @@ fun CalendarScreen(
         }
 
         if (settings.womenCycleEnabled) {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    LegendDot(Color(0xFFF43F5E).copy(alpha = 0.45f), "۱ هفته بعد")
-                    LegendDot(Color(0xFFFACC15).copy(alpha = 0.55f), "۱ هفته قبل")
-                    LegendDot(Color(0xFF38BDF8).copy(alpha = 0.4f), "عادی")
-                }
-                TextButton(
-                    onClick = { onUpdateSettings(settings.copy(cycleStartDateKey = selectedDate.toKey())) },
-                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
+            Column(modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("ثبت شروع عادت در این روز", fontSize = 11.sp)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        LegendDot(Color(0xFFF43F5E).copy(alpha = 0.45f), "۱ هفته بعد")
+                        LegendDot(Color(0xFFFACC15).copy(alpha = 0.55f), "۱ هفته قبل")
+                        LegendDot(Color(0xFF38BDF8).copy(alpha = 0.4f), "عادی")
+                    }
+                    TextButton(
+                        onClick = { onUpdateSettings(settings.copy(cycleStartDateKey = selectedDate.toKey())) },
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
+                    ) {
+                        Text("ثبت شروع عادت در این روز", fontSize = 11.sp)
+                    }
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("طول سیکل ماهانه:", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        OutlinedButton(
+                            onClick = {
+                                val next = (cycleLen - 1).coerceIn(24, 38)
+                                onUpdateSettings(settings.copy(cycleLengthDays = next))
+                            },
+                            contentPadding = PaddingValues(0.dp),
+                            modifier = Modifier.size(26.dp)
+                        ) { Text("-") }
+                        Text(
+                            text = "${TripleCalendar.toPersianDigits(cycleLen)} روز",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                        OutlinedButton(
+                            onClick = {
+                                val next = (cycleLen + 1).coerceIn(24, 38)
+                                onUpdateSettings(settings.copy(cycleLengthDays = next))
+                            },
+                            contentPadding = PaddingValues(0.dp),
+                            modifier = Modifier.size(26.dp)
+                        ) { Text("+") }
+                    }
                 }
             }
         }
@@ -131,21 +167,6 @@ fun CalendarScreen(
         val totalCells = firstDayDow + daysInMonth
         val rows = (totalCells + 6) / 7
 
-        val prevY = if (displayMonth == 1) displayYear - 1 else displayYear
-        val prevM = if (displayMonth == 1) 12 else displayMonth - 1
-        val nextY = if (displayMonth == 12) displayYear + 1 else displayYear
-        val nextM = if (displayMonth == 12) 1 else displayMonth + 1
-
-        val prevAnchor = cycleStartDate?.let {
-            TripleCalendar.jalaliToJdn(prevY, prevM, minOf(it.day, TripleCalendar.jalaliMonthLength(prevY, prevM)))
-        }
-        val currAnchor = cycleStartDate?.let {
-            TripleCalendar.jalaliToJdn(displayYear, displayMonth, minOf(it.day, daysInMonth))
-        }
-        val nextAnchor = cycleStartDate?.let {
-            TripleCalendar.jalaliToJdn(nextY, nextM, minOf(it.day, TripleCalendar.jalaliMonthLength(nextY, nextM)))
-        }
-
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             for (r in 0 until rows) {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -160,12 +181,11 @@ fun CalendarScreen(
                             val isToday = cellDate == today
                             val hasTasks = tasks.any { it.isDueOn(cellDate) }
 
-                            val cycleTint = if (settings.womenCycleEnabled && prevAnchor != null && currAnchor != null && nextAnchor != null) {
-                                val isPeriodWeek = (cellJdn - prevAnchor in 0..6) || (cellJdn - currAnchor in 0..6)
-                                val isPreWeek = (currAnchor - cellJdn in 1..7) || (nextAnchor - cellJdn in 1..7)
+                            val cycleTint = if (settings.womenCycleEnabled && cycleStartJdn != null) {
+                                val diff = ((cellJdn - cycleStartJdn) % cycleLen + cycleLen) % cycleLen
                                 when {
-                                    isPeriodWeek -> Color(0xFFF43F5E).copy(alpha = 0.22f)
-                                    isPreWeek -> Color(0xFFFACC15).copy(alpha = 0.26f)
+                                    diff in 0..6 -> Color(0xFFF43F5E).copy(alpha = 0.22f)
+                                    diff in (cycleLen - 7) until cycleLen -> Color(0xFFFACC15).copy(alpha = 0.26f)
                                     else -> Color(0xFF38BDF8).copy(alpha = 0.16f)
                                 }
                             } else null

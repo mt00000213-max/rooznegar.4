@@ -62,6 +62,14 @@ class TaskRepository(private val context: Context) {
 
     init {
         load()
+        syncUiPrefs(_settings.value)
+    }
+
+    private fun syncUiPrefs(s: AppSettings) {
+        context.getSharedPreferences(TickFeedback.PREFS_UI, Context.MODE_PRIVATE)
+            .edit()
+            .putBoolean(TickFeedback.KEY_TICK_SOUND, s.tickSoundEnabled)
+            .apply()
     }
 
     fun loadSpiritualPackQuotes(): List<String> {
@@ -160,11 +168,6 @@ class TaskRepository(private val context: Context) {
         save()
     }
 
-    fun totalQazaCount(type: PrayerType): Int {
-        val fromDays = _prayers.value.values.count { day -> day[type]?.status == PrayerStatus.QAZA }
-        return fromDays + (_manualQaza.value[type] ?: 0)
-    }
-
     fun setMood(dateKey: String, mood: MoodLevel) {
         val m = _moods.value.toMutableMap()
         m[dateKey] = mood
@@ -191,13 +194,32 @@ class TaskRepository(private val context: Context) {
         val todayJdn = TripleCalendar.jalaliToJdn(today.year, today.month, today.day)
         val remaining = (project.totalTarget - project.currentProgress).coerceAtLeast(0)
         val isDoneToday = task.statusOn(todayKey) == TaskStatus.DONE
-        return if (remaining <= 0 || project.dailyQuota <= 0) {
-            if (isDoneToday) todayKey else TripleCalendar.jdnToJalali(todayJdn - 1).toKey()
-        } else {
-            val daysNeeded = ceil(remaining.toDouble() / project.dailyQuota.toDouble()).toInt().coerceAtLeast(1)
-            val offset = if (isDoneToday) daysNeeded else (daysNeeded - 1)
-            TripleCalendar.jdnToJalali(todayJdn + offset).toKey()
+        if (remaining <= 0 || project.dailyQuota <= 0) {
+            return if (isDoneToday) todayKey else TripleCalendar.jdnToJalali(todayJdn - 1).toKey()
         }
+
+        val sessionsNeeded = ceil(remaining.toDouble() / project.dailyQuota.toDouble()).toInt().coerceAtLeast(1)
+        val activeDays = project.dailyDaysOfWeek
+        if (activeDays.isEmpty()) {
+            val offset = if (isDoneToday) sessionsNeeded else (sessionsNeeded - 1)
+            return TripleCalendar.jdnToJalali(todayJdn + offset).toKey()
+        }
+
+        var count = 0
+        var offset = if (isDoneToday) 1 else 0
+        var lastMatchJdn = todayJdn
+        var guard = 0
+        while (count < sessionsNeeded && guard < 1500) {
+            val d = TripleCalendar.jdnToJalali(todayJdn + offset)
+            val dow = TripleCalendar.getTripleInfo(d).dayOfWeekIndex
+            if (activeDays.contains(dow)) {
+                count++
+                lastMatchJdn = todayJdn + offset
+            }
+            offset++
+            guard++
+        }
+        return TripleCalendar.jdnToJalali(lastMatchJdn).toKey()
     }
 
     fun addOrUpdateProject(project: ProjectItem, today: CalendarDate) {
@@ -209,12 +231,19 @@ class TaskRepository(private val context: Context) {
         val existingTask = _tasks.value.find { it.linkedProjectId == project.id }
         if (project.addToDailyTasks) {
             val taskTitle = "${project.title} (${TripleCalendar.toPersianDigits(project.dailyQuota)} ${project.unit.labelFa})"
+            val repType = if (project.dailyDaysOfWeek.isEmpty()) RepeatType.DAILY else RepeatType.WEEKLY
             val baseTask = (existingTask ?: TaskItem(
                 title = taskTitle,
                 startDateKey = today.toKey(),
-                repeatType = RepeatType.DAILY,
+                repeatType = repType,
+                repeatDaysOfWeek = project.dailyDaysOfWeek,
                 linkedProjectId = project.id
-            )).copy(title = taskTitle, repeatType = RepeatType.DAILY, linkedProjectId = project.id)
+            )).copy(
+                title = taskTitle,
+                repeatType = repType,
+                repeatDaysOfWeek = project.dailyDaysOfWeek,
+                linkedProjectId = project.id
+            )
             val endKey = computeProjectTaskEndDateKey(project, baseTask, today)
             val task = baseTask.copy(endDateKey = endKey)
             val tList = _tasks.value.toMutableList()
@@ -268,6 +297,7 @@ class TaskRepository(private val context: Context) {
 
     fun updateSettings(newSettings: AppSettings) {
         _settings.value = newSettings
+        syncUiPrefs(newSettings)
         save()
         NotificationScheduler.rescheduleAll(context, _tasks.value, newSettings)
     }
@@ -375,6 +405,7 @@ class TaskRepository(private val context: Context) {
                     put("id", p.id); put("title", p.title); put("unit", p.unit.name)
                     put("currentProgress", p.currentProgress); put("totalTarget", p.totalTarget)
                     put("addToDailyTasks", p.addToDailyTasks); put("dailyQuota", p.dailyQuota)
+                    put("dailyDaysOfWeek", JSONArray(p.dailyDaysOfWeek.toList()))
                 })
             }
             root.put("projects", projArr)
@@ -382,6 +413,7 @@ class TaskRepository(private val context: Context) {
             val s = _settings.value
             root.put("settings", JSONObject().apply {
                 put("taskNotificationsEnabled", s.taskNotificationsEnabled)
+                put("tickSoundEnabled", s.tickSoundEnabled)
                 put("motivationalEnabled", s.motivationalEnabled)
                 put("motivationalHour", s.motivationalHour); put("motivationalMinute", s.motivationalMinute)
                 put("spiritualPackEnabled", s.spiritualPackEnabled)
@@ -389,6 +421,9 @@ class TaskRepository(private val context: Context) {
                 put("hijriOffsetDays", s.hijriOffsetDays)
                 put("customQuotes", JSONArray(s.customQuotes))
                 put("themePalette", s.themePalette.name); put("darkMode", s.darkMode)
+                put("cardCornerDp", s.cardCornerDp)
+                put("fontScale", s.fontScale.toDouble())
+                put("headerGradient", s.headerGradient)
                 put("womenCycleEnabled", s.womenCycleEnabled)
                 put("cycleStartDateKey", s.cycleStartDateKey ?: JSONObject.NULL)
                 put("cycleLengthDays", s.cycleLengthDays)
@@ -503,11 +538,14 @@ class TaskRepository(private val context: Context) {
                 for (i in 0 until arr.length()) {
                     val o = arr.getJSONObject(i)
                     val u = try { ProjectUnit.valueOf(o.optString("unit", "PAGE")) } catch (_: Exception) { ProjectUnit.PAGE }
+                    val dowSet = mutableSetOf<Int>()
+                    o.optJSONArray("dailyDaysOfWeek")?.let { d -> for (j in 0 until d.length()) dowSet.add(d.getInt(j)) }
                     list.add(
                         ProjectItem(
                             id = o.getString("id"), title = o.getString("title"), unit = u,
                             currentProgress = o.optInt("currentProgress", 0), totalTarget = o.optInt("totalTarget", 100),
-                            addToDailyTasks = o.optBoolean("addToDailyTasks", false), dailyQuota = o.optInt("dailyQuota", 1)
+                            addToDailyTasks = o.optBoolean("addToDailyTasks", false), dailyQuota = o.optInt("dailyQuota", 1),
+                            dailyDaysOfWeek = dowSet
                         )
                     )
                 }
@@ -522,6 +560,7 @@ class TaskRepository(private val context: Context) {
 
                 _settings.value = AppSettings(
                     taskNotificationsEnabled = s.optBoolean("taskNotificationsEnabled", true),
+                    tickSoundEnabled = s.optBoolean("tickSoundEnabled", true),
                     motivationalEnabled = s.optBoolean("motivationalEnabled", false),
                     motivationalHour = s.optInt("motivationalHour", 8),
                     motivationalMinute = s.optInt("motivationalMinute", 0),
@@ -529,6 +568,9 @@ class TaskRepository(private val context: Context) {
                     spiritualDailyCount = s.optInt("spiritualDailyCount", 1),
                     hijriOffsetDays = s.optInt("hijriOffsetDays", 0),
                     customQuotes = quotes, themePalette = pal, darkMode = s.optBoolean("darkMode", false),
+                    cardCornerDp = s.optInt("cardCornerDp", 18),
+                    fontScale = s.optDouble("fontScale", 1.0).toFloat(),
+                    headerGradient = s.optBoolean("headerGradient", true),
                     womenCycleEnabled = s.optBoolean("womenCycleEnabled", false),
                     cycleStartDateKey = csKey,
                     cycleLengthDays = s.optInt("cycleLengthDays", 30)

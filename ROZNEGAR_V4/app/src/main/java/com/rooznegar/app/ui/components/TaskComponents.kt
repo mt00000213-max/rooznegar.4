@@ -30,6 +30,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.rooznegar.app.calendar.TripleCalendar
 import com.rooznegar.app.model.*
+import com.rooznegar.app.ui.theme.LocalCardCornerDp
 
 @Composable
 fun TaskCard(
@@ -41,6 +42,7 @@ fun TaskCard(
     onEdit: () -> Unit,
     onDelete: () -> Unit
 ) {
+    val cornerDp = LocalCardCornerDp.current.dp
     val status = task.statusOn(dateKey)
     val isDone = status == TaskStatus.DONE
     val isPartial = status == TaskStatus.PARTIAL
@@ -57,7 +59,7 @@ fun TaskCard(
 
     Card(
         modifier = Modifier.fillMaxWidth().clickable { onToggleDone() },
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(cornerDp),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
         colors = CardDefaults.cardColors(
             containerColor = if (isDone) MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)

@@ -13,6 +13,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.rooznegar.app.calendar.TripleCalendar
 import com.rooznegar.app.model.ProjectItem
 import com.rooznegar.app.model.ProjectUnit
 
@@ -28,6 +29,7 @@ fun AddEditProjectDialog(
     var totalStr by remember { mutableStateOf((existing?.totalTarget ?: 100).toString()) }
     var addToDaily by remember { mutableStateOf(existing?.addToDailyTasks ?: false) }
     var quotaStr by remember { mutableStateOf((existing?.dailyQuota ?: 1).toString()) }
+    var selectedDays by remember { mutableStateOf(existing?.dailyDaysOfWeek ?: emptySet()) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -72,17 +74,39 @@ fun AddEditProjectDialog(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("افزودن به کارهای روزانه", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                    Text("افزودن به کارهای امروز", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                     Switch(checked = addToDaily, onCheckedChange = { addToDaily = it })
                 }
 
                 if (addToDaily) {
                     OutlinedTextField(
                         value = quotaStr, onValueChange = { quotaStr = it.filter { c -> c.isDigit() } },
-                        label = { Text("تعداد روزانه (${unit.labelFa} در روز)") },
+                        label = { Text("تعداد در هر نوبت (${unit.labelFa})") },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         singleLine = true, modifier = Modifier.fillMaxWidth()
                     )
+
+                    Text("روزهای انجام در هفته:", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    Row(
+                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        FilterChip(
+                            selected = selectedDays.isEmpty(),
+                            onClick = { selectedDays = emptySet() },
+                            label = { Text("همه روزها", fontSize = 11.sp) }
+                        )
+                        TripleCalendar.weekDaysShort.forEachIndexed { idx, dayName ->
+                            val isSel = selectedDays.contains(idx)
+                            FilterChip(
+                                selected = isSel,
+                                onClick = {
+                                    selectedDays = if (isSel) selectedDays - idx else selectedDays + idx
+                                },
+                                label = { Text(dayName, fontSize = 11.sp) }
+                            )
+                        }
+                    }
                 }
             }
         },
@@ -94,7 +118,8 @@ fun AddEditProjectDialog(
                     val q = (quotaStr.toIntOrNull() ?: 1).coerceAtLeast(1)
                     val item = (existing ?: ProjectItem(title = title.trim())).copy(
                         title = title.trim(), unit = unit, currentProgress = cur,
-                        totalTarget = tot, addToDailyTasks = addToDaily, dailyQuota = q
+                        totalTarget = tot, addToDailyTasks = addToDaily, dailyQuota = q,
+                        dailyDaysOfWeek = if (addToDaily) selectedDays else emptySet()
                     )
                     onSave(item)
                 }

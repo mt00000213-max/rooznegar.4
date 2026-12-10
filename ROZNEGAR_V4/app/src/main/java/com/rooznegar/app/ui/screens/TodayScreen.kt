@@ -8,7 +8,6 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -18,9 +17,9 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -30,16 +29,17 @@ import androidx.compose.ui.unit.sp
 import com.rooznegar.app.calendar.CalendarDate
 import com.rooznegar.app.calendar.TripleCalendar
 import com.rooznegar.app.model.*
-import com.rooznegar.app.notifications.TickFeedback
 import com.rooznegar.app.ui.components.AddEditProjectDialog
 import com.rooznegar.app.ui.components.LabelFilterRow
 import com.rooznegar.app.ui.components.TaskCard
+import com.rooznegar.app.ui.theme.LocalCardCornerDp
 import kotlin.math.roundToInt
 
 @Composable
 fun TodayScreen(
     today: CalendarDate,
     hijriOffsetDays: Int,
+    headerGradient: Boolean,
     tasks: List<TaskItem>,
     labels: List<TaskLabel>,
     todayPrayers: Map<PrayerType, PrayerEntry>,
@@ -50,6 +50,7 @@ fun TodayScreen(
     onToggleDone: (String, String) -> Unit,
     onTogglePartial: (String, String) -> Unit,
     onResolveOverdue: (TaskItem, String) -> Unit,
+    onMoveOverdueCustomDate: (TaskItem, CalendarDate) -> Unit,
     onSaveProject: (ProjectItem) -> Unit,
     onUpdateProjectProgress: (String, Int) -> Unit,
     onDeleteProject: (String) -> Unit,
@@ -57,8 +58,8 @@ fun TodayScreen(
     onDeleteTask: (String) -> Unit,
     onOpenSettings: () -> Unit
 ) {
-    val context = LocalContext.current
     val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val cornerDp = LocalCardCornerDp.current.dp
 
     var selectedLabelId by remember { mutableStateOf<String?>(null) }
     var prayersExpanded by remember { mutableStateOf(false) }
@@ -68,6 +69,7 @@ fun TodayScreen(
     var editingProject by remember { mutableStateOf<ProjectItem?>(null) }
     var directInputProject by remember { mutableStateOf<ProjectItem?>(null) }
     var directInputText by remember { mutableStateOf("") }
+    var customMoveTask by remember { mutableStateOf<TaskItem?>(null) }
 
     val todayKey = today.toKey()
     val todayJdn = TripleCalendar.jalaliToJdn(today.year, today.month, today.day)
@@ -95,16 +97,24 @@ fun TodayScreen(
     val completedCount = dueToday.count { it.statusOn(todayKey) == TaskStatus.DONE }
     val totalCount = dueToday.size
 
+    val headerModifier = if (headerGradient) {
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(cornerDp + 4.dp)).background(
+            Brush.horizontalGradient(
+                listOf(MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.secondary)
+            )
+        ).padding(16.dp)
+    } else {
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(cornerDp + 4.dp))
+            .background(MaterialTheme.colorScheme.primary).padding(16.dp)
+    }
+
     LazyColumn(
         modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
         contentPadding = PaddingValues(top = 12.dp, bottom = 88.dp)
     ) {
         item {
-            Box(
-                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp))
-                    .background(MaterialTheme.colorScheme.primary).padding(16.dp)
-            ) {
+            Box(modifier = headerModifier) {
                 Column {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -146,7 +156,7 @@ fun TodayScreen(
             val performedCount = PrayerType.entries.count { todayPrayers[it]?.status == PrayerStatus.PERFORMED }
             Card(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
+                shape = RoundedCornerShape(cornerDp),
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
             ) {
@@ -176,7 +186,7 @@ fun TodayScreen(
         item {
             Card(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
+                shape = RoundedCornerShape(cornerDp),
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
             ) {
@@ -225,6 +235,7 @@ fun TodayScreen(
                                             DropdownMenu(expanded = showMoveMenu, onDismissRequest = { showMoveMenu = false }) {
                                                 DropdownMenuItem(text = { Text("انتقال به امروز") }, onClick = { showMoveMenu = false; onResolveOverdue(ot, "TODAY") })
                                                 DropdownMenuItem(text = { Text("انتقال به فردا") }, onClick = { showMoveMenu = false; onResolveOverdue(ot, "TOMORROW") })
+                                                DropdownMenuItem(text = { Text("انتقال به تاریخ دلخواه...") }, onClick = { showMoveMenu = false; customMoveTask = ot })
                                             }
                                         }
                                         IconButton(onClick = { onResolveOverdue(ot, "DISMISS") }, modifier = Modifier.size(32.dp)) {
@@ -245,7 +256,7 @@ fun TodayScreen(
         item {
             Card(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
+                shape = RoundedCornerShape(cornerDp),
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
             ) {
@@ -313,13 +324,10 @@ fun TodayScreen(
                                                         val f = if (isRtl) ((size.width - offset.x) / size.width) else (offset.x / size.width)
                                                         val v = (f.coerceIn(0f, 1f) * proj.totalTarget).roundToInt()
                                                         onUpdateProjectProgress(proj.id, v)
-                                                        TickFeedback.play(context)
                                                     }
                                                 }
                                                 .pointerInput(proj.id, proj.totalTarget, isRtl) {
-                                                    detectHorizontalDragGestures(
-                                                        onDragEnd = { TickFeedback.play(context) }
-                                                    ) { change, _ ->
+                                                    detectHorizontalDragGestures { change, _ ->
                                                         change.consume()
                                                         val f = if (isRtl) ((size.width - change.position.x) / size.width) else (change.position.x / size.width)
                                                         val v = (f.coerceIn(0f, 1f) * proj.totalTarget).roundToInt()
@@ -388,7 +396,7 @@ fun TodayScreen(
         item {
             Card(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
+                shape = RoundedCornerShape(cornerDp),
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
             ) {
@@ -450,6 +458,97 @@ fun TodayScreen(
             dismissButton = { TextButton(onClick = { directInputProject = null }) { Text("انصراف") } }
         )
     }
+
+    if (customMoveTask != null) {
+        val taskToMove = customMoveTask!!
+        JalaliDatePickerDialog(
+            initialDate = today,
+            onDismiss = { customMoveTask = null },
+            onSelectDate = { picked ->
+                onMoveOverdueCustomDate(taskToMove, picked)
+                customMoveTask = null
+            }
+        )
+    }
+}
+
+@Composable
+private fun JalaliDatePickerDialog(
+    initialDate: CalendarDate,
+    onDismiss: () -> Unit,
+    onSelectDate: (CalendarDate) -> Unit
+) {
+    var year by remember { mutableIntStateOf(initialDate.year) }
+    var month by remember { mutableIntStateOf(initialDate.month) }
+    var selected by remember { mutableStateOf(initialDate) }
+
+    val daysInMonth = TripleCalendar.jalaliMonthLength(year, month)
+    val firstDow = TripleCalendar.getTripleInfo(CalendarDate(year, month, 1)).dayOfWeekIndex
+    val totalCells = firstDow + daysInMonth
+    val rows = (totalCells + 6) / 7
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("انتخاب تاریخ دلخواه", fontWeight = FontWeight.Bold, fontSize = 17.sp) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    IconButton(onClick = {
+                        if (month == 1) { month = 12; year -= 1 } else month -= 1
+                    }, modifier = Modifier.size(32.dp)) {
+                        Icon(Icons.Default.ChevronRight, contentDescription = "ماه قبل")
+                    }
+                    Text("${TripleCalendar.jalaliMonths[month - 1]} ${TripleCalendar.toPersianDigits(year)}", fontWeight = FontWeight.Bold)
+                    IconButton(onClick = {
+                        if (month == 12) { month = 1; year += 1 } else month += 1
+                    }, modifier = Modifier.size(32.dp)) {
+                        Icon(Icons.Default.ChevronLeft, contentDescription = "ماه بعد")
+                    }
+                }
+                Row(modifier = Modifier.fillMaxWidth()) {
+                    TripleCalendar.weekDaysShort.forEach { w ->
+                        Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                            Text(w, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                }
+                for (r in 0 until rows) {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        for (c in 0 until 7) {
+                            val d = r * 7 + c - firstDow + 1
+                            if (d in 1..daysInMonth) {
+                                val cd = CalendarDate(year, month, d)
+                                val isSel = cd == selected
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(34.dp)
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .background(if (isSel) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
+                                        .clickable { selected = cd },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        TripleCalendar.toPersianDigits(d),
+                                        fontSize = 12.sp,
+                                        color = if (isSel) Color.White else MaterialTheme.colorScheme.onSurface
+                                    )
+                                }
+                            } else {
+                                Spacer(modifier = Modifier.weight(1f).height(34.dp))
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = { Button(onClick = { onSelectDate(selected) }) { Text("انتقال") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("انصراف") } }
+    )
 }
 
 @Composable

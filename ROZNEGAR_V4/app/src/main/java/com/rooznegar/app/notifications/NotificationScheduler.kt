@@ -16,7 +16,6 @@ import com.rooznegar.app.MainActivity
 import com.rooznegar.app.R
 import com.rooznegar.app.calendar.CalendarDate
 import com.rooznegar.app.calendar.TripleCalendar
-import com.rooznegar.app.data.TaskRepository
 import com.rooznegar.app.model.AppSettings
 import com.rooznegar.app.model.RepeatType
 import com.rooznegar.app.model.TaskItem
@@ -26,6 +25,7 @@ object NotificationScheduler {
     const val CHANNEL_TASKS = "rooznegar_tasks"
     const val CHANNEL_MOTIVATIONAL = "rooznegar_motivational"
     const val CHANNEL_SPIRITUAL = "rooznegar_spiritual"
+    const val CHANNEL_TEST = "rooznegar_test_high"
 
     const val EXTRA_TYPE = "extra_type"
     const val EXTRA_TASK_ID = "extra_task_id"
@@ -52,10 +52,15 @@ object NotificationScheduler {
             nm.createNotificationChannel(
                 NotificationChannel(CHANNEL_SPIRITUAL, "بسته جملات معنوی", NotificationManager.IMPORTANCE_DEFAULT)
             )
+            nm.createNotificationChannel(
+                NotificationChannel(CHANNEL_TEST, "اعلان امتحانی", NotificationManager.IMPORTANCE_HIGH).apply {
+                    enableVibration(true)
+                }
+            )
         }
     }
 
-    fun sendTestNotification(context: Context, category: String, repository: TaskRepository): Boolean {
+    fun sendTestNotification(context: Context): Boolean {
         ensureChannels(context)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             val granted = ContextCompat.checkSelfPermission(
@@ -64,45 +69,27 @@ object NotificationScheduler {
             if (!granted) return false
         }
 
-        val defaultTestBody = "این یک اعلان امتحانی است برای اطمینان از کارکرد صحیح یادآورها و صدای اعلان در روزنگار."
-        val (channel, title, body) = when (category) {
-            "SPIRITUAL" -> {
-                val quotes = repository.loadSpiritualPackQuotes()
-                val text = if (quotes.isNotEmpty()) quotes.random() else defaultTestBody
-                Triple(CHANNEL_SPIRITUAL, "امتحان اعلان • جرعه معنوی", text)
-            }
-            "MOTIVATIONAL" -> {
-                val custom = repository.settings.value.customQuotes
-                val text = if (custom.isNotEmpty()) custom.random() else defaultTestBody
-                Triple(CHANNEL_MOTIVATIONAL, "امتحان اعلان • انگیزشی", text)
-            }
-            "TASK" -> {
-                val sampleTask = repository.tasks.value.firstOrNull()?.title
-                val text = if (!sampleTask.isNullOrBlank()) "یادآور نمونه: $sampleTask" else defaultTestBody
-                Triple(CHANNEL_TASKS, "امتحان اعلان • یادآور کار", text)
-            }
-            else -> Triple(CHANNEL_TASKS, "امتحان اعلان روزنگار", defaultTestBody)
-        }
-
+        val body = "این یک اعلان امتحانی است تا مطمئن شوید یادآورهای روزنگار به‌درستی روی گوشی شما نمایش داده می‌شوند."
         val openAppIntent = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
         }
         val contentPi = PendingIntent.getActivity(
-            context, 9991, openAppIntent,
+            context, 9992, openAppIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        val notification = NotificationCompat.Builder(context, channel)
+        val notification = NotificationCompat.Builder(context, CHANNEL_TEST)
             .setSmallIcon(R.drawable.ic_launcher_foreground)
-            .setContentTitle(title)
+            .setContentTitle("اعلان امتحانی روزنگار")
             .setContentText(body)
             .setStyle(NotificationCompat.BigTextStyle().bigText(body))
             .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setDefaults(NotificationCompat.DEFAULT_ALL)
             .setAutoCancel(true)
             .setContentIntent(contentPi)
             .build()
 
-        NotificationManagerCompat.from(context).notify(999123, notification)
+        NotificationManagerCompat.from(context).notify((System.currentTimeMillis() % 100000).toInt(), notification)
         return true
     }
 

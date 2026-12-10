@@ -52,7 +52,12 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             val settings by repository.settings.collectAsState()
-            RoozNegarTheme(palette = settings.themePalette, darkMode = settings.darkMode) {
+            RoozNegarTheme(
+                palette = settings.themePalette,
+                darkMode = settings.darkMode,
+                fontScale = settings.fontScale,
+                cardCornerDp = settings.cardCornerDp
+            ) {
                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
                     RoozNegarApp(
                         repository = repository,
@@ -105,7 +110,11 @@ fun RoozNegarApp(
         }
     }
 
-    val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) {
+            NotificationScheduler.sendTestNotification(context)
+        }
+    }
 
     LaunchedEffect(Unit) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -142,6 +151,7 @@ fun RoozNegarApp(
                 0 -> TodayScreen(
                     today = today,
                     hijriOffsetDays = settings.hijriOffsetDays,
+                    headerGradient = settings.headerGradient,
                     tasks = tasks,
                     labels = labels,
                     todayPrayers = prayers[today.toKey()] ?: emptyMap(),
@@ -159,6 +169,7 @@ fun RoozNegarApp(
                             "TOMORROW" -> repository.moveTaskToDate(task.id, TripleCalendar.jdnToJalali(todayJdn + 1))
                         }
                     },
+                    onMoveOverdueCustomDate = { task, picked -> repository.moveTaskToDate(task.id, picked) },
                     onSaveProject = { p -> repository.addOrUpdateProject(p, today) },
                     onUpdateProjectProgress = { pid, v -> repository.updateProjectProgress(pid, v) },
                     onDeleteProject = { pid -> repository.deleteProject(pid) },
@@ -220,10 +231,16 @@ fun RoozNegarApp(
             onUpdateSettings = { repository.updateSettings(it) },
             onAddQuote = { repository.addCustomQuote(it) },
             onRemoveQuote = { repository.removeCustomQuote(it) },
-            onTestNotification = { category ->
-                val ok = NotificationScheduler.sendTestNotification(context, category, repository)
-                val msg = if (ok) "اعلان امتحانی ارسال شد" else "لطفاً مجوز اعلان را در تنظیمات گوشی فعال کنید"
-                Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+            onTestNotification = {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                    ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+                ) {
+                    permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                } else {
+                    val ok = NotificationScheduler.sendTestNotification(context)
+                    val msg = if (ok) "اعلان امتحانی ارسال شد" else "لطفاً مجوز اعلان را در تنظیمات گوشی فعال کنید"
+                    Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                }
             },
             onDismiss = { showSettings = false }
         )
