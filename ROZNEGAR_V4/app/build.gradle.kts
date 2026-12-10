@@ -12,8 +12,17 @@ android {
         applicationId = "com.rooznegar.app"
         minSdk = 24
         targetSdk = 34
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = (System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 10) + 10
+        versionName = "3.1"
+    }
+
+    signingConfigs {
+        getByName("debug") {
+            storeFile = file("rooznegar.keystore")
+            storePassword = "rooznegar123"
+            keyAlias = "rooznegar"
+            keyPassword = "rooznegar123"
+        }
     }
 
     buildTypes {

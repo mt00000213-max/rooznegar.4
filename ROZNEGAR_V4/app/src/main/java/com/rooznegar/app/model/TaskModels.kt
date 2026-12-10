@@ -95,6 +95,12 @@ enum class AppThemePalette(val labelFa: String, val primaryHex: Long, val accent
     SLATE("ذغالی مینیمال", 0xFF1E293B, 0xFF475569)
 }
 
+enum class CardVisualStyle(val labelFa: String) {
+    BORDERED("خطی مینیمال"),
+    ELEVATED("سایه‌دار لطیف"),
+    TINTED("شیشه‌ای ملایم")
+}
+
 data class TaskLabel(
     val id: String = UUID.randomUUID().toString(),
     val name: String,
@@ -132,6 +138,8 @@ data class TaskItem(
             }
         }
 
+        if (linkedProjectId != null && key == startDateKey) return true
+
         return when (repeatType) {
             RepeatType.NONE -> key == startDateKey
             RepeatType.DAILY -> true
@@ -153,8 +161,13 @@ data class AppSettings(
     val motivationalEnabled: Boolean = false,
     val motivationalHour: Int = 8,
     val motivationalMinute: Int = 0,
+    val motivationalTimes: List<String> = listOf("08:00"),
+    val motivationalOnlyCustom: Boolean = false,
+    val motivationalSequential: Boolean = false,
+    val motivationalCursor: Int = 0,
     val spiritualPackEnabled: Boolean = false,
     val spiritualDailyCount: Int = 1,
+    val spiritualTimes: List<String> = emptyList(),
     val hijriOffsetDays: Int = 0,
     val customQuotes: List<String> = emptyList(),
     val themePalette: AppThemePalette = AppThemePalette.EMERALD,
@@ -162,6 +175,8 @@ data class AppSettings(
     val cardCornerDp: Int = 18,
     val fontScale: Float = 1.0f,
     val headerGradient: Boolean = true,
+    val cardStyle: CardVisualStyle = CardVisualStyle.BORDERED,
+    val compactMode: Boolean = false,
     val womenCycleEnabled: Boolean = false,
     val cycleStartDateKey: String? = null,
     val cycleLengthDays: Int = 30

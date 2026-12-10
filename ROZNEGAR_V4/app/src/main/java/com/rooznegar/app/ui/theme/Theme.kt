@@ -15,6 +15,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import com.rooznegar.app.R
 import com.rooznegar.app.model.AppThemePalette
+import com.rooznegar.app.model.CardVisualStyle
 
 val VazirmatnFamily = FontFamily(
     Font(R.font.vazirmatn_regular, FontWeight.Normal),
@@ -23,6 +24,8 @@ val VazirmatnFamily = FontFamily(
 )
 
 val LocalCardCornerDp = compositionLocalOf { 18 }
+val LocalCardStyle = compositionLocalOf { CardVisualStyle.BORDERED }
+val LocalCompactMode = compositionLocalOf { false }
 
 private fun scaledTypography(scale: Float) = Typography(
     headlineMedium = TextStyle(fontFamily = VazirmatnFamily, fontWeight = FontWeight.Bold, fontSize = (22f * scale).sp, lineHeight = (30f * scale).sp),
@@ -42,6 +45,8 @@ fun RoozNegarTheme(
     darkMode: Boolean = false,
     fontScale: Float = 1.0f,
     cardCornerDp: Int = 18,
+    cardStyle: CardVisualStyle = CardVisualStyle.BORDERED,
+    compactMode: Boolean = false,
     content: @Composable () -> Unit
 ) {
     val primaryColor = Color(palette.primaryHex)
@@ -51,33 +56,37 @@ fun RoozNegarTheme(
         darkColorScheme(
             primary = accentColor,
             onPrimary = Color.White,
-            primaryContainer = primaryColor.copy(alpha = 0.25f),
+            primaryContainer = primaryColor.copy(alpha = 0.24f),
             onPrimaryContainer = accentColor,
             secondary = accentColor,
-            background = Color(0xFF0B1120),
-            surface = Color(0xFF1E293B),
+            background = Color(0xFF0A0F1C),
+            surface = Color(0xFF141C2F),
             onSurface = Color(0xFFF1F5F9),
-            surfaceVariant = Color(0xFF334155),
+            surfaceVariant = Color(0xFF232E47),
             onSurfaceVariant = Color(0xFF94A3B8),
-            outline = Color(0xFF334155)
+            outline = Color(0xFF26334D)
         )
     } else {
         lightColorScheme(
             primary = primaryColor,
             onPrimary = Color.White,
-            primaryContainer = primaryColor.copy(alpha = 0.1f),
+            primaryContainer = primaryColor.copy(alpha = 0.11f),
             onPrimaryContainer = primaryColor,
             secondary = accentColor,
-            background = Color(0xFFF8FAFC),
+            background = Color(0xFFF7F8FA),
             surface = Color.White,
             onSurface = Color(0xFF0F172A),
-            surfaceVariant = Color(0xFFF1F5F9),
+            surfaceVariant = Color(0xFFEEF2F6),
             onSurfaceVariant = Color(0xFF64748B),
-            outline = Color(0xFFE2E8F0)
+            outline = Color(0xFFE6EAF0)
         )
     }
 
-    CompositionLocalProvider(LocalCardCornerDp provides cardCornerDp) {
+    CompositionLocalProvider(
+        LocalCardCornerDp provides cardCornerDp,
+        LocalCardStyle provides cardStyle,
+        LocalCompactMode provides compactMode
+    ) {
         MaterialTheme(
             colorScheme = colors,
             typography = scaledTypography(fontScale.coerceIn(0.85f, 1.2f)),

@@ -31,6 +31,8 @@ import androidx.compose.ui.unit.dp
 import com.rooznegar.app.calendar.TripleCalendar
 import com.rooznegar.app.model.*
 import com.rooznegar.app.ui.theme.LocalCardCornerDp
+import com.rooznegar.app.ui.theme.LocalCardStyle
+import com.rooznegar.app.ui.theme.LocalCompactMode
 
 @Composable
 fun TaskCard(
@@ -43,6 +45,10 @@ fun TaskCard(
     onDelete: () -> Unit
 ) {
     val cornerDp = LocalCardCornerDp.current.dp
+    val cardStyle = LocalCardStyle.current
+    val compact = LocalCompactMode.current
+    val vPad = if (compact) 10.dp else 14.dp
+
     val status = task.statusOn(dateKey)
     val isDone = status == TaskStatus.DONE
     val isPartial = status == TaskStatus.PARTIAL
@@ -57,18 +63,27 @@ fun TaskCard(
         label = "checkBg"
     )
 
+    val containerColor = when {
+        isDone -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+        cardStyle == CardVisualStyle.TINTED -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.25f)
+        else -> MaterialTheme.colorScheme.surface
+    }
+    val borderStroke = when (cardStyle) {
+        CardVisualStyle.BORDERED -> BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+        CardVisualStyle.TINTED -> BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.16f))
+        CardVisualStyle.ELEVATED -> null
+    }
+    val elevation = if (cardStyle == CardVisualStyle.ELEVATED) 3.dp else 0.dp
+
     Card(
         modifier = Modifier.fillMaxWidth().clickable { onToggleDone() },
         shape = RoundedCornerShape(cornerDp),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-        colors = CardDefaults.cardColors(
-            containerColor = if (isDone) MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
-            else MaterialTheme.colorScheme.surface
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+        border = borderStroke,
+        colors = CardDefaults.cardColors(containerColor = containerColor),
+        elevation = CardDefaults.cardElevation(defaultElevation = elevation)
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 14.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = vPad),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(
@@ -112,7 +127,7 @@ fun TaskCard(
                     )
                 }
 
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(if (compact) 5.dp else 8.dp))
 
                 Row(
                     verticalAlignment = Alignment.CenterVertically,

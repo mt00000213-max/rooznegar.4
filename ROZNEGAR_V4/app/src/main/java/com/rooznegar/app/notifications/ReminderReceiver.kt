@@ -55,8 +55,8 @@ class ReminderReceiver : BroadcastReceiver() {
                 }
             }
             NotificationScheduler.TYPE_MOTIVATIONAL -> if (settings.motivationalEnabled) {
-                val quotes = repo.allPersonalQuotes()
-                val quote = if (quotes.isNotEmpty()) quotes.random() else "امروز روز توست!"
+                val quote = repo.nextPersonalQuote()
+                val slot = intent.getIntExtra(NotificationScheduler.EXTRA_SLOT_INDEX, 0)
                 val notification = NotificationCompat.Builder(context, NotificationScheduler.CHANNEL_MOTIVATIONAL)
                     .setSmallIcon(R.drawable.ic_launcher_foreground)
                     .setContentTitle("انگیزه امروز")
@@ -65,11 +65,8 @@ class ReminderReceiver : BroadcastReceiver() {
                     .setAutoCancel(true)
                     .setContentIntent(contentPi)
                     .build()
-                nm.notify(888111, notification)
-                NotificationScheduler.scheduleDailyAlarm(
-                    context, 900001, NotificationScheduler.TYPE_MOTIVATIONAL,
-                    settings.motivationalHour, settings.motivationalMinute, 0
-                )
+                nm.notify(888111 + slot, notification)
+                NotificationScheduler.rescheduleAll(context, repo.tasks.value, repo.settings.value)
             }
             NotificationScheduler.TYPE_SPIRITUAL -> if (settings.spiritualPackEnabled) {
                 val quotes = repo.loadSpiritualPackQuotes()

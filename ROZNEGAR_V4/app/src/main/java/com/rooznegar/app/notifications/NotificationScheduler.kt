@@ -35,10 +35,24 @@ object NotificationScheduler {
     const val TYPE_MOTIVATIONAL = "type_motivational"
     const val TYPE_SPIRITUAL = "type_spiritual"
 
-    private const val MOTIVATIONAL_REQ_CODE = 900001
+    private const val MOTIVATIONAL_BASE_REQ_CODE = 900000
     private const val SPIRITUAL_BASE_REQ_CODE = 910000
 
-    private val spiritualHours = listOf(9, 13, 17, 20, 22)
+    fun defaultSpiritualTimes(count: Int): List<Pair<Int, Int>> = when (count.coerceIn(1, 5)) {
+        1 -> listOf(10 to 0)
+        2 -> listOf(9 to 0, 19 to 0)
+        3 -> listOf(9 to 0, 14 to 30, 20 to 30)
+        4 -> listOf(8 to 30, 13 to 0, 17 to 30, 21 to 30)
+        else -> listOf(8 to 0, 11 to 30, 15 to 0, 18 to 30, 22 to 0)
+    }
+
+    fun parseTime(hhmm: String): Pair<Int, Int>? {
+        val parts = hhmm.trim().split(":")
+        if (parts.size != 2) return null
+        val h = parts[0].toIntOrNull()?.takeIf { it in 0..23 } ?: return null
+        val m = parts[1].toIntOrNull()?.takeIf { it in 0..59 } ?: return null
+        return h to m
+    }
 
     fun ensureChannels(context: Context) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -103,10 +117,17 @@ object NotificationScheduler {
             tasks.forEach { cancelTaskAlarm(context, it.id) }
         }
 
+        for (i in 0 until 20) {
+            cancelAlarmByCode(context, MOTIVATIONAL_BASE_REQ_CODE + i)
+        }
         if (settings.motivationalEnabled) {
-            scheduleDailyAlarm(context, MOTIVATIONAL_REQ_CODE, TYPE_MOTIVATIONAL, settings.motivationalHour, settings.motivationalMinute, 0)
-        } else {
-            cancelAlarmByCode(context, MOTIVATIONAL_REQ_CODE)
+            val times = settings.motivationalTimes.ifEmpty {
+                listOf("%02d:%02d".format(settings.motivationalHour, settings.motivationalMinute))
+            }.take(20)
+            times.forEachIndexed { idx, tStr ->
+                val (h, m) = parseTime(tStr) ?: (8 to 0)
+                scheduleDailyAlarm(context, MOTIVATIONAL_BASE_REQ_CODE + idx, TYPE_MOTIVATIONAL, h, m, idx)
+            }
         }
 
         for (i in 0 until 5) {
@@ -114,8 +135,11 @@ object NotificationScheduler {
         }
         if (settings.spiritualPackEnabled) {
             val count = settings.spiritualDailyCount.coerceIn(1, 5)
+            val defaults = defaultSpiritualTimes(count)
             for (i in 0 until count) {
-                scheduleDailyAlarm(context, SPIRITUAL_BASE_REQ_CODE + i, TYPE_SPIRITUAL, spiritualHours[i], 0, i)
+                val custom = settings.spiritualTimes.getOrNull(i)?.let { parseTime(it) }
+                val (h, m) = custom ?: defaults[i]
+                scheduleDailyAlarm(context, SPIRITUAL_BASE_REQ_CODE + i, TYPE_SPIRITUAL, h, m, i)
             }
         }
     }

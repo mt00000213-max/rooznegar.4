@@ -82,7 +82,29 @@ class TaskRepository(private val context: Context) {
         }
     }
 
-    fun allPersonalQuotes(): List<String> = (_settings.value.customQuotes + builtInQuotes).distinct()
+    fun allPersonalQuotes(): List<String> {
+        val s = _settings.value
+        return if (s.motivationalOnlyCustom && s.customQuotes.isNotEmpty()) {
+            s.customQuotes
+        } else {
+            (s.customQuotes + builtInQuotes).distinct()
+        }
+    }
+
+    fun nextPersonalQuote(): String {
+        val list = allPersonalQuotes()
+        if (list.isEmpty()) return "امروز روز توست!"
+        val s = _settings.value
+        return if (s.motivationalSequential) {
+            val idx = s.motivationalCursor % list.size
+            val q = list[idx]
+            _settings.value = s.copy(motivationalCursor = (idx + 1) % list.size)
+            save()
+            q
+        } else {
+            list.random()
+        }
+    }
 
     fun addOrUpdateTask(task: TaskItem) {
         val current = _tasks.value.toMutableList()
@@ -189,32 +211,32 @@ class TaskRepository(private val context: Context) {
         save()
     }
 
-    private fun computeProjectTaskEndDateKey(project: ProjectItem, task: TaskItem, today: CalendarDate): String {
-        val todayKey = today.toKey()
-        val todayJdn = TripleCalendar.jalaliToJdn(today.year, today.month, today.day)
+    private fun computeProjectTaskEndDateKey(project: ProjectItem, task: TaskItem, anchorDate: CalendarDate): String {
+        val anchorKey = anchorDate.toKey()
+        val anchorJdn = TripleCalendar.jalaliToJdn(anchorDate.year, anchorDate.month, anchorDate.day)
         val remaining = (project.totalTarget - project.currentProgress).coerceAtLeast(0)
-        val isDoneToday = task.statusOn(todayKey) == TaskStatus.DONE
+        val isDoneAnchor = task.statusOn(anchorKey) == TaskStatus.DONE
         if (remaining <= 0 || project.dailyQuota <= 0) {
-            return if (isDoneToday) todayKey else TripleCalendar.jdnToJalali(todayJdn - 1).toKey()
+            return if (isDoneAnchor) anchorKey else TripleCalendar.jdnToJalali(anchorJdn - 1).toKey()
         }
 
         val sessionsNeeded = ceil(remaining.toDouble() / project.dailyQuota.toDouble()).toInt().coerceAtLeast(1)
         val activeDays = project.dailyDaysOfWeek
         if (activeDays.isEmpty()) {
-            val offset = if (isDoneToday) sessionsNeeded else (sessionsNeeded - 1)
-            return TripleCalendar.jdnToJalali(todayJdn + offset).toKey()
+            val offset = if (isDoneAnchor) sessionsNeeded else (sessionsNeeded - 1)
+            return TripleCalendar.jdnToJalali(anchorJdn + offset).toKey()
         }
 
         var count = 0
-        var offset = if (isDoneToday) 1 else 0
-        var lastMatchJdn = todayJdn
+        var offset = if (isDoneAnchor) 1 else 0
+        var lastMatchJdn = anchorJdn
         var guard = 0
         while (count < sessionsNeeded && guard < 1500) {
-            val d = TripleCalendar.jdnToJalali(todayJdn + offset)
+            val d = TripleCalendar.jdnToJalali(anchorJdn + offset)
             val dow = TripleCalendar.getTripleInfo(d).dayOfWeekIndex
-            if (activeDays.contains(dow)) {
+            if ((offset == 0 && !isDoneAnchor) || activeDays.contains(dow)) {
                 count++
-                lastMatchJdn = todayJdn + offset
+                lastMatchJdn = anchorJdn + offset
             }
             offset++
             guard++
@@ -222,7 +244,7 @@ class TaskRepository(private val context: Context) {
         return TripleCalendar.jdnToJalali(lastMatchJdn).toKey()
     }
 
-    fun addOrUpdateProject(project: ProjectItem, today: CalendarDate) {
+    fun addOrUpdateProject(project: ProjectItem, anchorDate: CalendarDate) {
         val list = _projects.value.toMutableList()
         val idx = list.indexOfFirst { it.id == project.id }
         if (idx >= 0) list[idx] = project else list.add(0, project)
@@ -234,7 +256,7 @@ class TaskRepository(private val context: Context) {
             val repType = if (project.dailyDaysOfWeek.isEmpty()) RepeatType.DAILY else RepeatType.WEEKLY
             val baseTask = (existingTask ?: TaskItem(
                 title = taskTitle,
-                startDateKey = today.toKey(),
+                startDateKey = anchorDate.toKey(),
                 repeatType = repType,
                 repeatDaysOfWeek = project.dailyDaysOfWeek,
                 linkedProjectId = project.id
@@ -244,7 +266,8 @@ class TaskRepository(private val context: Context) {
                 repeatDaysOfWeek = project.dailyDaysOfWeek,
                 linkedProjectId = project.id
             )
-            val endKey = computeProjectTaskEndDateKey(project, baseTask, today)
+            val effectiveAnchor = CalendarDate.fromKey(baseTask.startDateKey) ?: anchorDate
+            val endKey = computeProjectTaskEndDateKey(project, baseTask, effectiveAnchor)
             val task = baseTask.copy(endDateKey = endKey)
             val tList = _tasks.value.toMutableList()
             val tIdx = tList.indexOfFirst { it.id == task.id }
@@ -416,14 +439,21 @@ class TaskRepository(private val context: Context) {
                 put("tickSoundEnabled", s.tickSoundEnabled)
                 put("motivationalEnabled", s.motivationalEnabled)
                 put("motivationalHour", s.motivationalHour); put("motivationalMinute", s.motivationalMinute)
+                put("motivationalTimes", JSONArray(s.motivationalTimes))
+                put("motivationalOnlyCustom", s.motivationalOnlyCustom)
+                put("motivationalSequential", s.motivationalSequential)
+                put("motivationalCursor", s.motivationalCursor)
                 put("spiritualPackEnabled", s.spiritualPackEnabled)
                 put("spiritualDailyCount", s.spiritualDailyCount)
+                put("spiritualTimes", JSONArray(s.spiritualTimes))
                 put("hijriOffsetDays", s.hijriOffsetDays)
                 put("customQuotes", JSONArray(s.customQuotes))
                 put("themePalette", s.themePalette.name); put("darkMode", s.darkMode)
                 put("cardCornerDp", s.cardCornerDp)
                 put("fontScale", s.fontScale.toDouble())
                 put("headerGradient", s.headerGradient)
+                put("cardStyle", s.cardStyle.name)
+                put("compactMode", s.compactMode)
                 put("womenCycleEnabled", s.womenCycleEnabled)
                 put("cycleStartDateKey", s.cycleStartDateKey ?: JSONObject.NULL)
                 put("cycleLengthDays", s.cycleLengthDays)
@@ -555,7 +585,13 @@ class TaskRepository(private val context: Context) {
             root.optJSONObject("settings")?.let { s ->
                 val quotes = mutableListOf<String>()
                 s.optJSONArray("customQuotes")?.let { qArr -> for (i in 0 until qArr.length()) quotes.add(qArr.getString(i)) }
+                val mTimes = mutableListOf<String>()
+                s.optJSONArray("motivationalTimes")?.let { tArr -> for (i in 0 until tArr.length()) mTimes.add(tArr.getString(i)) }
+                val spTimes = mutableListOf<String>()
+                s.optJSONArray("spiritualTimes")?.let { tArr -> for (i in 0 until tArr.length()) spTimes.add(tArr.getString(i)) }
+
                 val pal = try { AppThemePalette.valueOf(s.optString("themePalette", "EMERALD")) } catch (_: Exception) { AppThemePalette.EMERALD }
+                val cStyle = try { CardVisualStyle.valueOf(s.optString("cardStyle", "BORDERED")) } catch (_: Exception) { CardVisualStyle.BORDERED }
                 val csKey = if (s.isNull("cycleStartDateKey")) null else s.optString("cycleStartDateKey", "").takeIf { it.isNotBlank() }
 
                 _settings.value = AppSettings(
@@ -564,13 +600,20 @@ class TaskRepository(private val context: Context) {
                     motivationalEnabled = s.optBoolean("motivationalEnabled", false),
                     motivationalHour = s.optInt("motivationalHour", 8),
                     motivationalMinute = s.optInt("motivationalMinute", 0),
+                    motivationalTimes = if (mTimes.isNotEmpty()) mTimes else listOf("%02d:%02d".format(s.optInt("motivationalHour", 8), s.optInt("motivationalMinute", 0))),
+                    motivationalOnlyCustom = s.optBoolean("motivationalOnlyCustom", false),
+                    motivationalSequential = s.optBoolean("motivationalSequential", false),
+                    motivationalCursor = s.optInt("motivationalCursor", 0),
                     spiritualPackEnabled = s.optBoolean("spiritualPackEnabled", false),
                     spiritualDailyCount = s.optInt("spiritualDailyCount", 1),
+                    spiritualTimes = spTimes,
                     hijriOffsetDays = s.optInt("hijriOffsetDays", 0),
                     customQuotes = quotes, themePalette = pal, darkMode = s.optBoolean("darkMode", false),
                     cardCornerDp = s.optInt("cardCornerDp", 18),
                     fontScale = s.optDouble("fontScale", 1.0).toFloat(),
                     headerGradient = s.optBoolean("headerGradient", true),
+                    cardStyle = cStyle,
+                    compactMode = s.optBoolean("compactMode", false),
                     womenCycleEnabled = s.optBoolean("womenCycleEnabled", false),
                     cycleStartDateKey = csKey,
                     cycleLengthDays = s.optInt("cycleLengthDays", 30)

@@ -56,7 +56,9 @@ class MainActivity : ComponentActivity() {
                 palette = settings.themePalette,
                 darkMode = settings.darkMode,
                 fontScale = settings.fontScale,
-                cardCornerDp = settings.cardCornerDp
+                cardCornerDp = settings.cardCornerDp,
+                cardStyle = settings.cardStyle,
+                compactMode = settings.compactMode
             ) {
                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
                     RoozNegarApp(
@@ -192,6 +194,7 @@ fun RoozNegarApp(
                     onUpdateSettings = { repository.updateSettings(it) },
                     onSaveNotebook = { repository.addOrUpdateNotebook(it) },
                     onDeleteNotebook = { repository.deleteNotebook(it) },
+                    onSaveProjectOnDate = { p, date -> repository.addOrUpdateProject(p, date) },
                     onToggleDone = { id, key -> repository.toggleTaskDone(id, key) },
                     onTogglePartial = { id, key -> repository.toggleTaskPartial(id, key) },
                     onEditTask = { task ->

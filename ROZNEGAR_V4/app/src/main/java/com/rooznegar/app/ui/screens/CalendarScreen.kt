@@ -12,6 +12,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ChevronLeft
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.EditNote
+import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -24,6 +25,7 @@ import androidx.compose.ui.unit.sp
 import com.rooznegar.app.calendar.CalendarDate
 import com.rooznegar.app.calendar.TripleCalendar
 import com.rooznegar.app.model.*
+import com.rooznegar.app.ui.components.AddEditProjectDialog
 import com.rooznegar.app.ui.components.NotebooksDialog
 import com.rooznegar.app.ui.components.TaskCard
 
@@ -39,6 +41,7 @@ fun CalendarScreen(
     onUpdateSettings: (AppSettings) -> Unit,
     onSaveNotebook: (NotebookEntry) -> Unit,
     onDeleteNotebook: (String) -> Unit,
+    onSaveProjectOnDate: (ProjectItem, CalendarDate) -> Unit,
     onToggleDone: (String, String) -> Unit,
     onTogglePartial: (String, String) -> Unit,
     onEditTask: (TaskItem) -> Unit,
@@ -47,6 +50,7 @@ fun CalendarScreen(
     var displayYear by remember(selectedDate) { mutableIntStateOf(selectedDate.year) }
     var displayMonth by remember(selectedDate) { mutableIntStateOf(selectedDate.month) }
     var showNotebooks by remember { mutableStateOf(false) }
+    var showProjectDialog by remember { mutableStateOf(false) }
 
     val daysInMonth = TripleCalendar.jalaliMonthLength(displayYear, displayMonth)
     val firstDayDow = TripleCalendar.getTripleInfo(CalendarDate(displayYear, displayMonth, 1), settings.hijriOffsetDays).dayOfWeekIndex
@@ -92,12 +96,15 @@ fun CalendarScreen(
             }
 
             Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = { showNotebooks = true }) {
+                IconButton(onClick = { showProjectDialog = true }, modifier = Modifier.size(34.dp)) {
+                    Icon(Icons.Default.Flag, contentDescription = "تعریف پروژه برای این روز", tint = MaterialTheme.colorScheme.secondary, modifier = Modifier.size(20.dp))
+                }
+                IconButton(onClick = { showNotebooks = true }, modifier = Modifier.size(34.dp)) {
                     Icon(Icons.Default.EditNote, contentDescription = "دفترچه یادداشت", tint = MaterialTheme.colorScheme.primary)
                 }
                 IconButton(onClick = {
                     if (displayMonth == 12) { displayMonth = 1; displayYear += 1 } else displayMonth += 1
-                }) { Icon(Icons.Default.ChevronLeft, contentDescription = "ماه بعد") }
+                }, modifier = Modifier.size(34.dp)) { Icon(Icons.Default.ChevronLeft, contentDescription = "ماه بعد") }
             }
         }
 
@@ -289,6 +296,17 @@ fun CalendarScreen(
             onSaveNotebook = onSaveNotebook,
             onDeleteNotebook = onDeleteNotebook,
             onDismiss = { showNotebooks = false }
+        )
+    }
+
+    if (showProjectDialog) {
+        AddEditProjectDialog(
+            existing = null,
+            onDismiss = { showProjectDialog = false },
+            onSave = { p ->
+                onSaveProjectOnDate(p, selectedDate)
+                showProjectDialog = false
+            }
         )
     }
 }
