@@ -1,14 +1,22 @@
 package com.rooznegar.app.notifications
 
+import android.Manifest
 import android.app.AlarmManager
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.os.Build
+import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.ContextCompat
+import com.rooznegar.app.MainActivity
+import com.rooznegar.app.R
 import com.rooznegar.app.calendar.CalendarDate
 import com.rooznegar.app.calendar.TripleCalendar
+import com.rooznegar.app.data.TaskRepository
 import com.rooznegar.app.model.AppSettings
 import com.rooznegar.app.model.RepeatType
 import com.rooznegar.app.model.TaskItem
@@ -45,6 +53,57 @@ object NotificationScheduler {
                 NotificationChannel(CHANNEL_SPIRITUAL, "بسته جملات معنوی", NotificationManager.IMPORTANCE_DEFAULT)
             )
         }
+    }
+
+    fun sendTestNotification(context: Context, category: String, repository: TaskRepository): Boolean {
+        ensureChannels(context)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            val granted = ContextCompat.checkSelfPermission(
+                context, Manifest.permission.POST_NOTIFICATIONS
+            ) == PackageManager.PERMISSION_GRANTED
+            if (!granted) return false
+        }
+
+        val defaultTestBody = "این یک اعلان امتحانی است برای اطمینان از کارکرد صحیح یادآورها و صدای اعلان در روزنگار."
+        val (channel, title, body) = when (category) {
+            "SPIRITUAL" -> {
+                val quotes = repository.loadSpiritualPackQuotes()
+                val text = if (quotes.isNotEmpty()) quotes.random() else defaultTestBody
+                Triple(CHANNEL_SPIRITUAL, "امتحان اعلان • جرعه معنوی", text)
+            }
+            "MOTIVATIONAL" -> {
+                val custom = repository.settings.value.customQuotes
+                val text = if (custom.isNotEmpty()) custom.random() else defaultTestBody
+                Triple(CHANNEL_MOTIVATIONAL, "امتحان اعلان • انگیزشی", text)
+            }
+            "TASK" -> {
+                val sampleTask = repository.tasks.value.firstOrNull()?.title
+                val text = if (!sampleTask.isNullOrBlank()) "یادآور نمونه: $sampleTask" else defaultTestBody
+                Triple(CHANNEL_TASKS, "امتحان اعلان • یادآور کار", text)
+            }
+            else -> Triple(CHANNEL_TASKS, "امتحان اعلان روزنگار", defaultTestBody)
+        }
+
+        val openAppIntent = Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        }
+        val contentPi = PendingIntent.getActivity(
+            context, 9991, openAppIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
+        val notification = NotificationCompat.Builder(context, channel)
+            .setSmallIcon(R.drawable.ic_launcher_foreground)
+            .setContentTitle(title)
+            .setContentText(body)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setAutoCancel(true)
+            .setContentIntent(contentPi)
+            .build()
+
+        NotificationManagerCompat.from(context).notify(999123, notification)
+        return true
     }
 
     fun rescheduleAll(context: Context, tasks: List<TaskItem>, settings: AppSettings) {

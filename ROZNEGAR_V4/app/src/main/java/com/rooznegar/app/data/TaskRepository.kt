@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import kotlin.math.ceil
 
 class TaskRepository(private val context: Context) {
 
@@ -185,6 +186,20 @@ class TaskRepository(private val context: Context) {
         save()
     }
 
+    private fun computeProjectTaskEndDateKey(project: ProjectItem, task: TaskItem, today: CalendarDate): String {
+        val todayKey = today.toKey()
+        val todayJdn = TripleCalendar.jalaliToJdn(today.year, today.month, today.day)
+        val remaining = (project.totalTarget - project.currentProgress).coerceAtLeast(0)
+        val isDoneToday = task.statusOn(todayKey) == TaskStatus.DONE
+        return if (remaining <= 0 || project.dailyQuota <= 0) {
+            if (isDoneToday) todayKey else TripleCalendar.jdnToJalali(todayJdn - 1).toKey()
+        } else {
+            val daysNeeded = ceil(remaining.toDouble() / project.dailyQuota.toDouble()).toInt().coerceAtLeast(1)
+            val offset = if (isDoneToday) daysNeeded else (daysNeeded - 1)
+            TripleCalendar.jdnToJalali(todayJdn + offset).toKey()
+        }
+    }
+
     fun addOrUpdateProject(project: ProjectItem, today: CalendarDate) {
         val list = _projects.value.toMutableList()
         val idx = list.indexOfFirst { it.id == project.id }
@@ -194,12 +209,14 @@ class TaskRepository(private val context: Context) {
         val existingTask = _tasks.value.find { it.linkedProjectId == project.id }
         if (project.addToDailyTasks) {
             val taskTitle = "${project.title} (${TripleCalendar.toPersianDigits(project.dailyQuota)} ${project.unit.labelFa})"
-            val task = (existingTask ?: TaskItem(
+            val baseTask = (existingTask ?: TaskItem(
                 title = taskTitle,
                 startDateKey = today.toKey(),
                 repeatType = RepeatType.DAILY,
                 linkedProjectId = project.id
             )).copy(title = taskTitle, repeatType = RepeatType.DAILY, linkedProjectId = project.id)
+            val endKey = computeProjectTaskEndDateKey(project, baseTask, today)
+            val task = baseTask.copy(endDateKey = endKey)
             val tList = _tasks.value.toMutableList()
             val tIdx = tList.indexOfFirst { it.id == task.id }
             if (tIdx >= 0) tList[tIdx] = task else tList.add(0, task)
@@ -212,14 +229,27 @@ class TaskRepository(private val context: Context) {
     }
 
     private fun updateProjectProgressInternal(projectId: String, newValue: Int) {
+        var updatedProj: ProjectItem? = null
         _projects.value = _projects.value.map { p ->
-            if (p.id == projectId) p.copy(currentProgress = newValue.coerceIn(0, p.totalTarget)) else p
+            if (p.id == projectId) {
+                val np = p.copy(currentProgress = newValue.coerceIn(0, p.totalTarget))
+                updatedProj = np
+                np
+            } else p
+        }
+        val proj = updatedProj ?: return
+        val today = TripleCalendar.todayJalali()
+        _tasks.value = _tasks.value.map { t ->
+            if (t.linkedProjectId == projectId) {
+                t.copy(endDateKey = computeProjectTaskEndDateKey(proj, t, today))
+            } else t
         }
     }
 
     fun updateProjectProgress(projectId: String, newValue: Int) {
         updateProjectProgressInternal(projectId, newValue)
         save()
+        RoozNegarWidgetProvider.refreshAll(context)
     }
 
     fun deleteProject(projectId: String) {
@@ -296,7 +326,9 @@ class TaskRepository(private val context: Context) {
                     put("id", t.id); put("title", t.title); put("note", t.note)
                     put("labelId", t.labelId ?: JSONObject.NULL)
                     put("priority", t.priority.name)
-                    put("startDateKey", t.startDateKey); put("repeatType", t.repeatType.name)
+                    put("startDateKey", t.startDateKey)
+                    put("endDateKey", t.endDateKey ?: JSONObject.NULL)
+                    put("repeatType", t.repeatType.name)
                     put("repeatDaysOfWeek", JSONArray(t.repeatDaysOfWeek.toList()))
                     put("reminderEnabled", t.reminderEnabled)
                     put("reminderHour", t.reminderHour); put("reminderMinute", t.reminderMinute)
@@ -331,7 +363,8 @@ class TaskRepository(private val context: Context) {
             val nbArr = JSONArray()
             _notebooks.value.forEach { nb ->
                 nbArr.put(JSONObject().apply {
-                    put("id", nb.id); put("title", nb.title); put("content", nb.content); put("updatedAt", nb.updatedAt)
+                    put("id", nb.id); put("title", nb.title); put("content", nb.content)
+                    put("colorHex", nb.colorHex); put("updatedAt", nb.updatedAt)
                 })
             }
             root.put("notebooks", nbArr)
@@ -396,12 +429,14 @@ class TaskRepository(private val context: Context) {
                     val rep = try { RepeatType.valueOf(o.optString("repeatType", "NONE")) } catch (_: Exception) { RepeatType.NONE }
                     val prio = try { TaskPriority.valueOf(o.optString("priority", "NORMAL")) } catch (_: Exception) { TaskPriority.NORMAL }
                     val lblId = if (o.isNull("labelId")) null else o.optString("labelId", "").takeIf { it.isNotBlank() }
+                    val endKey = if (o.isNull("endDateKey")) null else o.optString("endDateKey", "").takeIf { it.isNotBlank() }
                     val lpId = if (o.isNull("linkedProjectId")) null else o.optString("linkedProjectId", "").takeIf { it.isNotBlank() }
 
                     list.add(
                         TaskItem(
                             id = o.getString("id"), title = o.getString("title"), note = o.optString("note", ""),
                             labelId = lblId, priority = prio, startDateKey = o.getString("startDateKey"),
+                            endDateKey = endKey,
                             repeatType = rep, repeatDaysOfWeek = dowSet,
                             reminderEnabled = o.optBoolean("reminderEnabled", false),
                             reminderHour = o.optInt("reminderHour", 9), reminderMinute = o.optInt("reminderMinute", 0),
@@ -450,7 +485,15 @@ class TaskRepository(private val context: Context) {
                 val list = mutableListOf<NotebookEntry>()
                 for (i in 0 until arr.length()) {
                     val o = arr.getJSONObject(i)
-                    list.add(NotebookEntry(o.getString("id"), o.getString("title"), o.optString("content", ""), o.optLong("updatedAt", 0L)))
+                    list.add(
+                        NotebookEntry(
+                            id = o.getString("id"),
+                            title = o.getString("title"),
+                            content = o.optString("content", ""),
+                            colorHex = o.optLong("colorHex", 0xFF0F766E),
+                            updatedAt = o.optLong("updatedAt", 0L)
+                        )
+                    )
                 }
                 _notebooks.value = list
             }
@@ -488,7 +531,7 @@ class TaskRepository(private val context: Context) {
                     customQuotes = quotes, themePalette = pal, darkMode = s.optBoolean("darkMode", false),
                     womenCycleEnabled = s.optBoolean("womenCycleEnabled", false),
                     cycleStartDateKey = csKey,
-                    cycleLengthDays = s.optInt("cycleLengthDays", 28)
+                    cycleLengthDays = s.optInt("cycleLengthDays", 30)
                 )
             }
         } catch (_: Exception) {}

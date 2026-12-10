@@ -6,9 +6,11 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -28,9 +30,11 @@ fun SettingsDialog(
     onUpdateSettings: (AppSettings) -> Unit,
     onAddQuote: (String) -> Unit,
     onRemoveQuote: (String) -> Unit,
+    onTestNotification: (String) -> Unit,
     onDismiss: () -> Unit
 ) {
     var newQuote by remember { mutableStateOf("") }
+    var testCategory by remember { mutableStateOf("AUTO") }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -152,6 +156,33 @@ fun SettingsDialog(
                             }
                         }
                     }
+                }
+
+                HorizontalDivider()
+
+                Text("امتحان نوتیفیکیشن", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf(
+                        "AUTO" to "عمومی",
+                        "SPIRITUAL" to "معنوی",
+                        "MOTIVATIONAL" to "شخصی",
+                        "TASK" to "کار"
+                    ).forEach { (key, label) ->
+                        FilterChip(
+                            selected = testCategory == key,
+                            onClick = { testCategory = key },
+                            label = { Text(label, fontSize = 11.sp) }
+                        )
+                    }
+                }
+                OutlinedButton(
+                    onClick = { onTestNotification(testCategory) },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Icon(Icons.Default.NotificationsActive, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("ارسال اعلان امتحانی")
                 }
 
                 HorizontalDivider()

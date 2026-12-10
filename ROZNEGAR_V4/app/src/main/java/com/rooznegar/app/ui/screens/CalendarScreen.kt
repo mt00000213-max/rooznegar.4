@@ -55,9 +55,7 @@ fun CalendarScreen(
     val dayTasks = tasks.filter { it.isDueOn(selectedDate) }
         .sortedWith(compareBy<TaskItem> { it.statusOn(selectedKey) == TaskStatus.DONE }.thenBy { it.priority.sortOrder })
 
-    val cycleStartJdn = settings.cycleStartDateKey?.let { CalendarDate.fromKey(it) }?.let {
-        TripleCalendar.jalaliToJdn(it.year, it.month, it.day)
-    }
+    val cycleStartDate = settings.cycleStartDateKey?.let { CalendarDate.fromKey(it) }
 
     Column(modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
         Spacer(modifier = Modifier.height(8.dp))
@@ -133,6 +131,21 @@ fun CalendarScreen(
         val totalCells = firstDayDow + daysInMonth
         val rows = (totalCells + 6) / 7
 
+        val prevY = if (displayMonth == 1) displayYear - 1 else displayYear
+        val prevM = if (displayMonth == 1) 12 else displayMonth - 1
+        val nextY = if (displayMonth == 12) displayYear + 1 else displayYear
+        val nextM = if (displayMonth == 12) 1 else displayMonth + 1
+
+        val prevAnchor = cycleStartDate?.let {
+            TripleCalendar.jalaliToJdn(prevY, prevM, minOf(it.day, TripleCalendar.jalaliMonthLength(prevY, prevM)))
+        }
+        val currAnchor = cycleStartDate?.let {
+            TripleCalendar.jalaliToJdn(displayYear, displayMonth, minOf(it.day, daysInMonth))
+        }
+        val nextAnchor = cycleStartDate?.let {
+            TripleCalendar.jalaliToJdn(nextY, nextM, minOf(it.day, TripleCalendar.jalaliMonthLength(nextY, nextM)))
+        }
+
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             for (r in 0 until rows) {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -147,12 +160,12 @@ fun CalendarScreen(
                             val isToday = cellDate == today
                             val hasTasks = tasks.any { it.isDueOn(cellDate) }
 
-                            val cycleTint = if (settings.womenCycleEnabled && cycleStartJdn != null) {
-                                val len = settings.cycleLengthDays.coerceIn(20, 45)
-                                val diff = ((cellJdn - cycleStartJdn) % len + len) % len
+                            val cycleTint = if (settings.womenCycleEnabled && prevAnchor != null && currAnchor != null && nextAnchor != null) {
+                                val isPeriodWeek = (cellJdn - prevAnchor in 0..6) || (cellJdn - currAnchor in 0..6)
+                                val isPreWeek = (currAnchor - cellJdn in 1..7) || (nextAnchor - cellJdn in 1..7)
                                 when {
-                                    diff in 0..6 -> Color(0xFFF43F5E).copy(alpha = 0.22f)
-                                    diff in (len - 7) until len -> Color(0xFFFACC15).copy(alpha = 0.25f)
+                                    isPeriodWeek -> Color(0xFFF43F5E).copy(alpha = 0.22f)
+                                    isPreWeek -> Color(0xFFFACC15).copy(alpha = 0.26f)
                                     else -> Color(0xFF38BDF8).copy(alpha = 0.16f)
                                 }
                             } else null

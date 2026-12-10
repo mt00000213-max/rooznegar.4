@@ -3,9 +3,12 @@ package com.rooznegar.app.ui.screens
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -16,16 +19,22 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.rooznegar.app.calendar.CalendarDate
 import com.rooznegar.app.calendar.TripleCalendar
 import com.rooznegar.app.model.*
+import com.rooznegar.app.notifications.TickFeedback
 import com.rooznegar.app.ui.components.AddEditProjectDialog
 import com.rooznegar.app.ui.components.LabelFilterRow
 import com.rooznegar.app.ui.components.TaskCard
+import kotlin.math.roundToInt
 
 @Composable
 fun TodayScreen(
@@ -48,6 +57,9 @@ fun TodayScreen(
     onDeleteTask: (String) -> Unit,
     onOpenSettings: () -> Unit
 ) {
+    val context = LocalContext.current
+    val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+
     var selectedLabelId by remember { mutableStateOf<String?>(null) }
     var prayersExpanded by remember { mutableStateOf(false) }
     var overdueExpanded by remember { mutableStateOf(false) }
@@ -126,38 +138,6 @@ fun TodayScreen(
                         text = "${TripleCalendar.toPersianDigits(completedCount)} از ${TripleCalendar.toPersianDigits(totalCount)} کار امروز انجام شده",
                         color = Color.White, style = MaterialTheme.typography.bodySmall
                     )
-                }
-            }
-        }
-
-        item {
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text("حالم چطوره؟", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
-                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        MoodLevel.entries.forEach { mood ->
-                            val selected = todayMood == mood
-                            Box(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent)
-                                    .clickable { onSelectMood(mood) }
-                                    .padding(horizontal = 7.dp, vertical = 4.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(mood.emoji, fontSize = 18.sp)
-                            }
-                        }
-                    }
                 }
             }
         }
@@ -294,6 +274,7 @@ fun TodayScreen(
                             Text("برای ثبت کتاب، دوره، مستند یا هدف عددی، + را بزنید", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         } else {
                             projects.forEach { proj ->
+                                val fraction = if (proj.totalTarget <= 0) 0f else (proj.currentProgress.toFloat() / proj.totalTarget).coerceIn(0f, 1f)
                                 Column(modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
@@ -322,10 +303,48 @@ fun TodayScreen(
                                             onClick = { onUpdateProjectProgress(proj.id, proj.currentProgress - 1) },
                                             contentPadding = PaddingValues(0.dp), modifier = Modifier.size(26.dp)
                                         ) { Text("-") }
-                                        LinearProgressIndicator(
-                                            progress = { proj.percent / 100f },
-                                            modifier = Modifier.weight(1f).height(7.dp).clip(RoundedCornerShape(4.dp))
-                                        )
+
+                                        Box(
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .height(26.dp)
+                                                .pointerInput(proj.id, proj.totalTarget, isRtl) {
+                                                    detectTapGestures { offset ->
+                                                        val f = if (isRtl) ((size.width - offset.x) / size.width) else (offset.x / size.width)
+                                                        val v = (f.coerceIn(0f, 1f) * proj.totalTarget).roundToInt()
+                                                        onUpdateProjectProgress(proj.id, v)
+                                                        TickFeedback.play(context)
+                                                    }
+                                                }
+                                                .pointerInput(proj.id, proj.totalTarget, isRtl) {
+                                                    detectHorizontalDragGestures(
+                                                        onDragEnd = { TickFeedback.play(context) }
+                                                    ) { change, _ ->
+                                                        change.consume()
+                                                        val f = if (isRtl) ((size.width - change.position.x) / size.width) else (change.position.x / size.width)
+                                                        val v = (f.coerceIn(0f, 1f) * proj.totalTarget).roundToInt()
+                                                        onUpdateProjectProgress(proj.id, v)
+                                                    }
+                                                },
+                                            contentAlignment = Alignment.CenterStart
+                                        ) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .height(9.dp)
+                                                    .clip(RoundedCornerShape(5.dp))
+                                                    .background(MaterialTheme.colorScheme.surfaceVariant)
+                                            ) {
+                                                Box(
+                                                    modifier = Modifier
+                                                        .fillMaxWidth(fraction)
+                                                        .fillMaxHeight()
+                                                        .clip(RoundedCornerShape(5.dp))
+                                                        .background(MaterialTheme.colorScheme.primary)
+                                                )
+                                            }
+                                        }
+
                                         OutlinedButton(
                                             onClick = { onUpdateProjectProgress(proj.id, proj.currentProgress + 1) },
                                             contentPadding = PaddingValues(0.dp), modifier = Modifier.size(26.dp)
@@ -363,6 +382,38 @@ fun TodayScreen(
                     onTogglePartial = { onTogglePartial(task.id, todayKey) },
                     onEdit = { onEditTask(task) }, onDelete = { onDeleteTask(task.id) }
                 )
+            }
+        }
+
+        item {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("حالم چطوره؟", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        MoodLevel.entries.forEach { mood ->
+                            val selected = todayMood == mood
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent)
+                                    .clickable { onSelectMood(mood) }
+                                    .padding(horizontal = 7.dp, vertical = 4.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(mood.emoji, fontSize = 18.sp)
+                            }
+                        }
+                    }
+                }
             }
         }
     }

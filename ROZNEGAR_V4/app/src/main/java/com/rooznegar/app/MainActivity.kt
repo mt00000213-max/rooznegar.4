@@ -5,6 +5,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -80,6 +81,7 @@ fun RoozNegarApp(
     val labels by repository.labels.collectAsState()
     val settings by repository.settings.collectAsState()
     val prayers by repository.prayers.collectAsState()
+    val manualQaza by repository.manualQaza.collectAsState()
     val moods by repository.moods.collectAsState()
     val notebooks by repository.notebooks.collectAsState()
     val projects by repository.projects.collectAsState()
@@ -193,7 +195,7 @@ fun RoozNegarApp(
                     tasks = tasks,
                     labels = labels,
                     prayers = prayers,
-                    totalQazaForType = { pt -> repository.totalQazaCount(pt) },
+                    manualQaza = manualQaza,
                     onAdjustManualQaza = { pt, delta -> repository.adjustManualQaza(pt, delta) },
                     computeStreak = { task -> repository.computeRoutineStreak(task, today) }
                 )
@@ -218,6 +220,11 @@ fun RoozNegarApp(
             onUpdateSettings = { repository.updateSettings(it) },
             onAddQuote = { repository.addCustomQuote(it) },
             onRemoveQuote = { repository.removeCustomQuote(it) },
+            onTestNotification = { category ->
+                val ok = NotificationScheduler.sendTestNotification(context, category, repository)
+                val msg = if (ok) "اعلان امتحانی ارسال شد" else "لطفاً مجوز اعلان را در تنظیمات گوشی فعال کنید"
+                Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+            },
             onDismiss = { showSettings = false }
         )
     }

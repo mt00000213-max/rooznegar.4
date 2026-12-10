@@ -21,7 +21,7 @@ enum class TaskStatus(val labelFa: String) {
 enum class TaskPriority(val labelFa: String, val sortOrder: Int, val colorHex: Long) {
     HIGH("مهم", 0, 0xFFEF4444),
     NORMAL("معمولی", 1, 0xFF64748B),
-    LOW("غیرامهم", 2, 0xFF94A3B8)
+    LOW("غیر مهم", 2, 0xFF94A3B8)
 }
 
 enum class MoodLevel(val emoji: String, val labelFa: String) {
@@ -59,6 +59,7 @@ data class NotebookEntry(
     val id: String = UUID.randomUUID().toString(),
     val title: String,
     val content: String = "",
+    val colorHex: Long = 0xFF0F766E,
     val updatedAt: Long = System.currentTimeMillis()
 )
 
@@ -103,6 +104,7 @@ data class TaskItem(
     val labelId: String? = null,
     val priority: TaskPriority = TaskPriority.NORMAL,
     val startDateKey: String,
+    val endDateKey: String? = null,
     val repeatType: RepeatType = RepeatType.NONE,
     val repeatDaysOfWeek: Set<Int> = emptySet(),
     val reminderEnabled: Boolean = false,
@@ -117,6 +119,14 @@ data class TaskItem(
         val targetJdn = TripleCalendar.jalaliToJdn(date.year, date.month, date.day)
         val startJdn = TripleCalendar.jalaliToJdn(start.year, start.month, start.day)
         if (targetJdn < startJdn) return false
+
+        if (endDateKey != null) {
+            val end = CalendarDate.fromKey(endDateKey)
+            if (end != null) {
+                val endJdn = TripleCalendar.jalaliToJdn(end.year, end.month, end.day)
+                if (targetJdn > endJdn) return false
+            }
+        }
 
         return when (repeatType) {
             RepeatType.NONE -> key == startDateKey
@@ -146,5 +156,5 @@ data class AppSettings(
     val darkMode: Boolean = false,
     val womenCycleEnabled: Boolean = false,
     val cycleStartDateKey: String? = null,
-    val cycleLengthDays: Int = 28
+    val cycleLengthDays: Int = 30
 )

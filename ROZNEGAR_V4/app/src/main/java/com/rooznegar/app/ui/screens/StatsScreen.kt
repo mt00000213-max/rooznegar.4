@@ -26,7 +26,7 @@ fun StatsScreen(
     tasks: List<TaskItem>,
     labels: List<TaskLabel>,
     prayers: Map<String, Map<PrayerType, PrayerEntry>>,
-    totalQazaForType: (PrayerType) -> Int,
+    manualQaza: Map<PrayerType, Int>,
     onAdjustManualQaza: (PrayerType, Int) -> Unit,
     computeStreak: (TaskItem) -> Int
 ) {
@@ -51,7 +51,6 @@ fun StatsScreen(
     val (weekDone, weekPartial, weekTotal) = periodStats(7)
     val (monthDone, monthPartial, monthTotal) = periodStats(30)
 
-    // Prayer stats (30 days)
     var totalPerformed = 0
     var totalOnTime = 0
     var totalWithPresence = 0
@@ -86,7 +85,6 @@ fun StatsScreen(
             }
         }
 
-        // Prayer Stats & Qaza Section
         item {
             Text("آمار نماز و قضا (۳۰ روز اخیر)", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
         }
@@ -111,7 +109,8 @@ fun StatsScreen(
                     Text("تعداد و نوع نمازهای قضا:", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
 
                     PrayerType.entries.forEach { pt ->
-                        val qCount = totalQazaForType(pt)
+                        val fromDays = prayers.values.count { day -> day[pt]?.status == PrayerStatus.QAZA }
+                        val qCount = fromDays + (manualQaza[pt] ?: 0)
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
