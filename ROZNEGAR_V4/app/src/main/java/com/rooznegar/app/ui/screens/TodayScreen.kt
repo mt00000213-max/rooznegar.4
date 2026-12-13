@@ -45,6 +45,11 @@ fun TodayScreen(
     todayPrayers: Map<PrayerType, PrayerEntry>,
     todayMood: MoodLevel?,
     projects: List<ProjectItem>,
+    deepWorkMinutesToday: Int,
+    onOpenDeepWork: () -> Unit,
+    onToggleProjectActive: (String) -> Unit,
+    missedMuhasabahDates: List<CalendarDate>,
+    onOpenMissedMuhasabah: (CalendarDate) -> Unit,
     onSelectMood: (MoodLevel) -> Unit,
     onUpdatePrayer: (PrayerType, PrayerEntry) -> Unit,
     onToggleDone: (String, String) -> Unit,
@@ -153,6 +158,46 @@ fun TodayScreen(
         }
 
         item {
+            Card(
+                modifier = Modifier.fillMaxWidth().clickable { onOpenDeepWork() },
+                shape = RoundedCornerShape(cornerDp),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.28f)),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.26f))
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Box(
+                            modifier = Modifier.size(38.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(Icons.Default.Timer, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
+                        }
+                        Column {
+                            Text("کار عمیق و تمرکز", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                            Text(
+                                if (deepWorkMinutesToday > 0) "امروز ${TripleCalendar.toPersianDigits(deepWorkMinutesToday)} دقیقه تمرکز ثبت شده"
+                                else "شروع یک جلسه تمرکز با زمان‌سنج",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                    FilledTonalButton(
+                        onClick = onOpenDeepWork,
+                        shape = RoundedCornerShape(12.dp),
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)
+                    ) {
+                        Text("شروع", fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        }
+
+        item {
             val performedCount = PrayerType.entries.count { todayPrayers[it]?.status == PrayerStatus.PERFORMED }
             Card(
                 modifier = Modifier.fillMaxWidth(),
@@ -198,11 +243,12 @@ fun TodayScreen(
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text("کارهای عقب‌افتاده", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                            if (overdueTasks.isNotEmpty()) {
+                            val totalOverdueCount = overdueTasks.size + missedMuhasabahDates.size
+                            if (totalOverdueCount > 0) {
                                 Box(
                                     modifier = Modifier.clip(RoundedCornerShape(10.dp)).background(Color(0xFFEF4444).copy(alpha = 0.14f)).padding(horizontal = 8.dp, vertical = 2.dp)
                                 ) {
-                                    Text(TripleCalendar.toPersianDigits(overdueTasks.size), fontSize = 11.sp, color = Color(0xFFEF4444), fontWeight = FontWeight.Bold)
+                                    Text(TripleCalendar.toPersianDigits(totalOverdueCount), fontSize = 11.sp, color = Color(0xFFEF4444), fontWeight = FontWeight.Bold)
                                 }
                             }
                         }
@@ -211,9 +257,26 @@ fun TodayScreen(
 
                     if (overdueExpanded) {
                         Spacer(modifier = Modifier.height(8.dp))
-                        if (overdueTasks.isEmpty()) {
+                        if (overdueTasks.isEmpty() && missedMuhasabahDates.isEmpty()) {
                             Text("کار عقب‌افتاده‌ای ندارید!", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         } else {
+                            missedMuhasabahDates.forEach { md ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text("محاسبه جاافتاده", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, color = Color(0xFFB45309))
+                                        Text(TripleCalendar.formatJalaliFull(md), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                    OutlinedButton(
+                                        onClick = { onOpenMissedMuhasabah(md) },
+                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                        modifier = Modifier.height(32.dp)
+                                    ) { Text("تکمیل سریع", fontSize = 11.sp) }
+                                }
+                            }
                             overdueTasks.forEach { ot ->
                                 var showMoveMenu by remember { mutableStateOf(false) }
                                 Row(
@@ -268,7 +331,7 @@ fun TodayScreen(
                     ) {
                         Column {
                             Text("پروژه‌ها و مسیرهای پیشرفت", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                            Text("${TripleCalendar.toPersianDigits(projects.size)} پروژه فعال", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("${TripleCalendar.toPersianDigits(projects.count { it.isActive })} پروژه فعال از ${TripleCalendar.toPersianDigits(projects.size)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             IconButton(
@@ -292,11 +355,33 @@ fun TodayScreen(
                                         horizontalArrangement = Arrangement.SpaceBetween,
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        Text(
-                                            text = proj.title,
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            fontWeight = FontWeight.SemiBold,
-                                            modifier = Modifier.weight(1f).clickable { editingProject = proj; showProjectDialog = true }
+                                        Row(
+                                            modifier = Modifier.weight(1f).clickable { editingProject = proj; showProjectDialog = true },
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                        ) {
+                                            Text(
+                                                text = proj.title,
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = if (proj.isActive) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                            if (!proj.isActive) {
+                                                Text(
+                                                    "غیرفعال",
+                                                    fontSize = 10.sp,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    modifier = Modifier
+                                                        .clip(RoundedCornerShape(8.dp))
+                                                        .background(MaterialTheme.colorScheme.surfaceVariant)
+                                                        .padding(horizontal = 6.dp, vertical = 1.dp)
+                                                )
+                                            }
+                                        }
+                                        Switch(
+                                            checked = proj.isActive,
+                                            onCheckedChange = { onToggleProjectActive(proj.id) },
+                                            modifier = Modifier.padding(end = 6.dp)
                                         )
                                         Text(
                                             text = "${TripleCalendar.toPersianDigits(proj.currentProgress)}/${TripleCalendar.toPersianDigits(proj.totalTarget)} ${proj.unit.labelFa} (${TripleCalendar.toPersianDigits(proj.percent)}٪)",
@@ -571,11 +656,6 @@ private fun PrayerRow(prayerType: PrayerType, entry: PrayerEntry, onUpdate: (Pra
                 )
             }
         }
-        if (isPerformed) {
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(selected = entry.onTime, onClick = { onUpdate(entry.copy(onTime = !entry.onTime)) }, label = { Text("اول وقت", fontSize = 11.sp) })
-                FilterChip(selected = entry.withPresence, onClick = { onUpdate(entry.copy(withPresence = !entry.withPresence)) }, label = { Text("با حضور قلب", fontSize = 11.sp) })
-            }
-        }
+
     }
 }

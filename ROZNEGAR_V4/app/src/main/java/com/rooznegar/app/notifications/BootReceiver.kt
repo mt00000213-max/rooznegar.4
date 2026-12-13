@@ -9,7 +9,7 @@ class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action == Intent.ACTION_BOOT_COMPLETED) {
             val repo = TaskRepository(context)
-            NotificationScheduler.rescheduleAll(context, repo.tasks.value, repo.settings.value)
+            NotificationScheduler.rescheduleAll(context, repo.tasks.value, repo.settings.value, repo.moralSettings.value)
         }
     }
 }

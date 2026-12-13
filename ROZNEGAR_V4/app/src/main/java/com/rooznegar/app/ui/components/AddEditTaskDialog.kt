@@ -12,6 +12,13 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -31,6 +38,8 @@ fun AddEditTaskDialog(
     onDismiss: () -> Unit,
     onSave: (TaskItem) -> Unit
 ) {
+    val focusManager = LocalFocusManager.current
+    val keyboardController = LocalSoftwareKeyboardController.current
     var title by remember { mutableStateOf(existingTask?.title ?: "") }
     var note by remember { mutableStateOf(existingTask?.note ?: "") }
     var selectedLabelId by remember { mutableStateOf(existingTask?.labelId) }
@@ -62,19 +71,31 @@ fun AddEditTaskDialog(
         },
         text = {
             Column(
-                modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .pointerInput(Unit) {
+                        detectTapGestures(onTap = {
+                            focusManager.clearFocus()
+                            keyboardController?.hide()
+                        })
+                    }
+                    .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Text("تاریخ شروع: ${TripleCalendar.formatJalaliFull(initialDate)}", fontSize = 12.sp, color = MaterialTheme.colorScheme.primary)
 
                 OutlinedTextField(
                     value = title, onValueChange = { title = it },
-                    label = { Text("عنوان کار") }, singleLine = true, modifier = Modifier.fillMaxWidth()
+                    label = { Text("عنوان کار") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus(); keyboardController?.hide() })
                 )
 
                 OutlinedTextField(
                     value = note, onValueChange = { note = it },
-                    label = { Text("توضیحات (اختیاری)") }, maxLines = 2, modifier = Modifier.fillMaxWidth()
+                    label = { Text("توضیحات (اختیاری)") }, maxLines = 2, modifier = Modifier.fillMaxWidth(),
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus(); keyboardController?.hide() })
                 )
 
                 Text("اولویت (اختیاری):", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
@@ -96,9 +117,9 @@ fun AddEditTaskDialog(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("لیبل (اختیاری):", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                    Text("برچسب (اختیاری):", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
                     TextButton(onClick = { showNewLabelBox = !showNewLabelBox }) {
-                        Text(if (showNewLabelBox) "بستن" else "+ لیبل جدید", fontSize = 12.sp)
+                        Text(if (showNewLabelBox) "بستن" else "+ برچسب جدید", fontSize = 12.sp)
                     }
                 }
 
@@ -109,7 +130,7 @@ fun AddEditTaskDialog(
                     ) {
                         OutlinedTextField(
                             value = newLabelName, onValueChange = { newLabelName = it },
-                            label = { Text("نام لیبل جدید") }, singleLine = true, modifier = Modifier.fillMaxWidth()
+                            label = { Text("نام برچسب جدید") }, singleLine = true, modifier = Modifier.fillMaxWidth()
                         )
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             palette.forEach { c ->
@@ -130,7 +151,7 @@ fun AddEditTaskDialog(
                                 }
                             },
                             modifier = Modifier.align(Alignment.End)
-                        ) { Text("ثبت لیبل") }
+                        ) { Text("ثبت برچسب") }
                     }
                 }
 
@@ -141,7 +162,7 @@ fun AddEditTaskDialog(
                     FilterChip(
                         selected = selectedLabelId == null,
                         onClick = { selectedLabelId = null },
-                        label = { Text("بدون لیبل", fontSize = 12.sp) }
+                        label = { Text("بدون برچسب", fontSize = 12.sp) }
                     )
                     labels.forEach { lbl ->
                         FilterChip(
@@ -184,7 +205,7 @@ fun AddEditTaskDialog(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("یادآور نوتیفیکیشن (اختیاری)", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                    Text("یادآور اعلان (اختیاری)", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                     Switch(checked = reminderEnabled, onCheckedChange = { reminderEnabled = it })
                 }
 

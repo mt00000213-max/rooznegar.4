@@ -3,6 +3,8 @@ package com.rooznegar.app.ui.screens
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -96,9 +98,6 @@ fun CalendarScreen(
             }
 
             Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = { showProjectDialog = true }, modifier = Modifier.size(34.dp)) {
-                    Icon(Icons.Default.Flag, contentDescription = "تعریف پروژه برای این روز", tint = MaterialTheme.colorScheme.secondary, modifier = Modifier.size(20.dp))
-                }
                 IconButton(onClick = { showNotebooks = true }, modifier = Modifier.size(34.dp)) {
                     Icon(Icons.Default.EditNote, contentDescription = "دفترچه یادداشت", tint = MaterialTheme.colorScheme.primary)
                 }
@@ -174,7 +173,24 @@ fun CalendarScreen(
         val totalCells = firstDayDow + daysInMonth
         val rows = (totalCells + 6) / 7
 
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        var swipeAccum by remember { mutableFloatStateOf(0f) }
+        Column(
+            modifier = Modifier.pointerInput(displayYear, displayMonth) {
+                detectHorizontalDragGestures(
+                    onDragStart = { swipeAccum = 0f },
+                    onHorizontalDrag = { _, dragAmount -> swipeAccum += dragAmount },
+                    onDragEnd = {
+                        if (swipeAccum > 70f) {
+                            if (displayMonth == 12) { displayMonth = 1; displayYear += 1 } else displayMonth += 1
+                        } else if (swipeAccum < -70f) {
+                            if (displayMonth == 1) { displayMonth = 12; displayYear -= 1 } else displayMonth -= 1
+                        }
+                        swipeAccum = 0f
+                    }
+                )
+            },
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
             for (r in 0 until rows) {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     for (c in 0 until 7) {

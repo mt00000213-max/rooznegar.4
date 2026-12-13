@@ -60,6 +60,21 @@ class TaskRepository(private val context: Context) {
     private val _projects = MutableStateFlow<List<ProjectItem>>(emptyList())
     val projects: StateFlow<List<ProjectItem>> = _projects.asStateFlow()
 
+    private val _covenants = MutableStateFlow<List<CovenantItem>>(emptyList())
+    val covenants: StateFlow<List<CovenantItem>> = _covenants.asStateFlow()
+
+    private val _covenantLogs = MutableStateFlow<Map<String, CovenantDailyLog>>(emptyMap())
+    val covenantLogs: StateFlow<Map<String, CovenantDailyLog>> = _covenantLogs.asStateFlow()
+
+    private val _muraqabahNotes = MutableStateFlow<List<MuraqabahNote>>(emptyList())
+    val muraqabahNotes: StateFlow<List<MuraqabahNote>> = _muraqabahNotes.asStateFlow()
+
+    private val _moralSettings = MutableStateFlow(MoralModuleSettings())
+    val moralSettings: StateFlow<MoralModuleSettings> = _moralSettings.asStateFlow()
+
+    private val _deepWorkSessions = MutableStateFlow<List<DeepWorkSession>>(emptyList())
+    val deepWorkSessions: StateFlow<List<DeepWorkSession>> = _deepWorkSessions.asStateFlow()
+
     init {
         load()
         syncUiPrefs(_settings.value)
@@ -234,7 +249,7 @@ class TaskRepository(private val context: Context) {
         while (count < sessionsNeeded && guard < 1500) {
             val d = TripleCalendar.jdnToJalali(anchorJdn + offset)
             val dow = TripleCalendar.getTripleInfo(d).dayOfWeekIndex
-            if ((offset == 0 && !isDoneAnchor) || activeDays.contains(dow)) {
+            if (activeDays.contains(dow)) {
                 count++
                 lastMatchJdn = anchorJdn + offset
             }
@@ -251,7 +266,7 @@ class TaskRepository(private val context: Context) {
         _projects.value = list
 
         val existingTask = _tasks.value.find { it.linkedProjectId == project.id }
-        if (project.addToDailyTasks) {
+        if (project.isActive && project.addToDailyTasks) {
             val taskTitle = "${project.title} (${TripleCalendar.toPersianDigits(project.dailyQuota)} ${project.unit.labelFa})"
             val repType = if (project.dailyDaysOfWeek.isEmpty()) RepeatType.DAILY else RepeatType.WEEKLY
             val baseTask = (existingTask ?: TaskItem(
@@ -278,6 +293,18 @@ class TaskRepository(private val context: Context) {
         }
         save()
         RoozNegarWidgetProvider.refreshAll(context)
+    }
+
+    fun toggleProjectActive(projectId: String, anchorDate: CalendarDate = TripleCalendar.todayJalali()) {
+        val proj = _projects.value.find { it.id == projectId } ?: return
+        addOrUpdateProject(proj.copy(isActive = !proj.isActive), anchorDate)
+    }
+
+    fun addDeepWorkSession(dateKey: String, minutes: Int, taskTitle: String = "") {
+        if (minutes <= 0) return
+        val session = DeepWorkSession(dateKey = dateKey, minutes = minutes, taskTitle = taskTitle.trim())
+        _deepWorkSessions.value = listOf(session) + _deepWorkSessions.value
+        save()
     }
 
     private fun updateProjectProgressInternal(projectId: String, newValue: Int) {
@@ -337,6 +364,167 @@ class TaskRepository(private val context: Context) {
         updateSettings(s.copy(customQuotes = s.customQuotes.filterNot { it == quote }))
     }
 
+    private fun logKey(covenantId: String, dateKey: String) = "${covenantId}__${dateKey}"
+
+    fun getCovenantLog(covenantId: String, dateKey: String): CovenantDailyLog =
+        _covenantLogs.value[logKey(covenantId, dateKey)] ?: CovenantDailyLog(covenantId = covenantId, dateKey = dateKey)
+
+    fun updateMoralSettings(
+        newSettings: MoralModuleSettings,
+        sectionTaskTemplate: TaskItem? = null,
+        forMusharatah: Boolean? = null
+    ) {
+        var updated = newSettings
+        if (forMusharatah != null) {
+            if (forMusharatah) {
+                if (updated.musharatahInDailyTasks && sectionTaskTemplate != null) {
+                    val taskId = updated.musharatahTaskId ?: sectionTaskTemplate.id
+                    val t = sectionTaskTemplate.copy(id = taskId)
+                    addOrUpdateTask(t)
+                    updated = updated.copy(musharatahTaskId = taskId)
+                } else if (!updated.musharatahInDailyTasks && updated.musharatahTaskId != null) {
+                    deleteTask(updated.musharatahTaskId!!)
+                    updated = updated.copy(musharatahTaskId = null)
+                }
+            } else {
+                if (updated.muhasabahInDailyTasks && sectionTaskTemplate != null) {
+                    val taskId = updated.muhasabahTaskId ?: sectionTaskTemplate.id
+                    val t = sectionTaskTemplate.copy(id = taskId)
+                    addOrUpdateTask(t)
+                    updated = updated.copy(muhasabahTaskId = taskId)
+                } else if (!updated.muhasabahInDailyTasks && updated.muhasabahTaskId != null) {
+                    deleteTask(updated.muhasabahTaskId!!)
+                    updated = updated.copy(muhasabahTaskId = null)
+                }
+            }
+        }
+        _moralSettings.value = updated
+        save()
+        NotificationScheduler.rescheduleAll(context, _tasks.value, _settings.value, _moralSettings.value)
+    }
+
+    fun addOrUpdateCovenant(covenant: CovenantItem, linkedTaskTemplate: TaskItem? = null) {
+        var finalCov = covenant
+        if (finalCov.addToDailyTasks && linkedTaskTemplate != null) {
+            val tid = finalCov.linkedTaskId ?: linkedTaskTemplate.id
+            addOrUpdateTask(linkedTaskTemplate.copy(id = tid))
+            finalCov = finalCov.copy(linkedTaskId = tid)
+        } else if (!finalCov.addToDailyTasks && finalCov.linkedTaskId != null) {
+            deleteTask(finalCov.linkedTaskId!!)
+            finalCov = finalCov.copy(linkedTaskId = null)
+        }
+        val list = _covenants.value.toMutableList()
+        val idx = list.indexOfFirst { it.id == finalCov.id }
+        if (idx >= 0) list[idx] = finalCov else list.add(0, finalCov)
+        _covenants.value = list
+        save()
+    }
+
+    fun toggleCovenantArchive(covenantId: String) {
+        _covenants.value = _covenants.value.map {
+            if (it.id == covenantId) it.copy(isArchived = !it.isArchived) else it
+        }
+        save()
+    }
+
+    fun deleteCovenant(covenantId: String) {
+        val target = _covenants.value.find { it.id == covenantId }
+        if (target?.linkedTaskId != null) {
+            deleteTask(target.linkedTaskId)
+        }
+        _covenants.value = _covenants.value.filterNot { it.id == covenantId }
+        save()
+    }
+
+    fun updateCovenantLog(log: CovenantDailyLog) {
+        val map = _covenantLogs.value.toMutableMap()
+        map[logKey(log.covenantId, log.dateKey)] = log
+        _covenantLogs.value = map
+        save()
+    }
+
+    fun addMuraqabahNote(dateKey: String, text: String) {
+        val clean = text.trim()
+        if (clean.isBlank()) return
+        val cal = java.util.Calendar.getInstance()
+        val timeText = "%02d:%02d".format(cal.get(java.util.Calendar.HOUR_OF_DAY), cal.get(java.util.Calendar.MINUTE))
+        _muraqabahNotes.value = listOf(
+            MuraqabahNote(dateKey = dateKey, timeText = timeText, text = clean)
+        ) + _muraqabahNotes.value
+        save()
+    }
+
+    fun deleteMuraqabahNote(noteId: String) {
+        _muraqabahNotes.value = _muraqabahNotes.value.filterNot { it.id == noteId }
+        save()
+    }
+
+    fun pledgeToday(dateKey: String) {
+        val cur = _moralSettings.value
+        _moralSettings.value = cur.copy(pledgedDates = cur.pledgedDates + dateKey)
+        save()
+    }
+
+    fun completeMuhasabah(dateKey: String) {
+        val cur = _moralSettings.value
+        _moralSettings.value = cur.copy(muhasabahCompletedDates = cur.muhasabahCompletedDates + dateKey)
+        save()
+    }
+
+    fun applyMuaqabah(
+        covenant: CovenantItem,
+        logDateKey: String,
+        targetDate: CalendarDate,
+        target: MuaqabahTarget
+    ) {
+        val titleText = covenant.muaqabahTitle.trim().ifBlank { "جبران: ${covenant.title}" }
+        if (target == MuaqabahTarget.TOMORROW_DAILY || target == MuaqabahTarget.BOTH) {
+            addOrUpdateTask(
+                TaskItem(
+                    title = if (titleText.startsWith("جبران")) titleText else "جبران: $titleText",
+                    note = "معاتبه مربوط به «${covenant.title}»",
+                    priority = TaskPriority.HIGH,
+                    startDateKey = targetDate.toKey(),
+                    repeatType = RepeatType.NONE,
+                    isMuaqabah = true
+                )
+            )
+        }
+        if (target == MuaqabahTarget.TOMORROW_MUHASABAH || target == MuaqabahTarget.BOTH) {
+            addOrUpdateCovenant(
+                CovenantItem(
+                    title = if (titleText.startsWith("جبران")) titleText else "جبران: $titleText",
+                    description = "معاتبه مربوط به «${covenant.title}»",
+                    type = CovenantType.YES_NO,
+                    minThreshold = 1,
+                    periodType = CovenantPeriodType.CUSTOM,
+                    durationDays = 1,
+                    startDateKey = targetDate.toKey(),
+                    isPinned = true,
+                    isMuaqabahCompensation = true
+                )
+            )
+        }
+        val existing = getCovenantLog(covenant.id, logDateKey)
+        updateCovenantLog(existing.copy(muaqabahApplied = true))
+    }
+
+    fun missedMuhasabahDates(today: CalendarDate, lookbackDays: Int = 7): List<CalendarDate> {
+        val covs = _covenants.value.filter { !it.isArchived }
+        if (covs.isEmpty()) return emptyList()
+        val todayJdn = TripleCalendar.jalaliToJdn(today.year, today.month, today.day)
+        val completed = _moralSettings.value.muhasabahCompletedDates
+        val result = mutableListOf<CalendarDate>()
+        for (offset in 1..lookbackDays) {
+            val d = TripleCalendar.jdnToJalali(todayJdn - offset)
+            val key = d.toKey()
+            if (key !in completed && covs.any { it.isActiveOn(d) }) {
+                result.add(d)
+            }
+        }
+        return result
+    }
+
     fun computeRoutineStreak(task: TaskItem, today: CalendarDate): Int {
         if (task.repeatType == RepeatType.NONE) return 0
         var streak = 0
@@ -386,6 +574,7 @@ class TaskRepository(private val context: Context) {
                     put("reminderEnabled", t.reminderEnabled)
                     put("reminderHour", t.reminderHour); put("reminderMinute", t.reminderMinute)
                     put("linkedProjectId", t.linkedProjectId ?: JSONObject.NULL)
+                    put("isMuaqabah", t.isMuaqabah)
                     val stObj = JSONObject()
                     t.statusByDate.forEach { (k, v) -> stObj.put(k, v.name) }
                     put("statusByDate", stObj)
@@ -429,6 +618,7 @@ class TaskRepository(private val context: Context) {
                     put("currentProgress", p.currentProgress); put("totalTarget", p.totalTarget)
                     put("addToDailyTasks", p.addToDailyTasks); put("dailyQuota", p.dailyQuota)
                     put("dailyDaysOfWeek", JSONArray(p.dailyDaysOfWeek.toList()))
+                    put("isActive", p.isActive)
                 })
             }
             root.put("projects", projArr)
@@ -458,6 +648,71 @@ class TaskRepository(private val context: Context) {
                 put("cycleStartDateKey", s.cycleStartDateKey ?: JSONObject.NULL)
                 put("cycleLengthDays", s.cycleLengthDays)
             })
+
+            val covArr = JSONArray()
+            _covenants.value.forEach { c ->
+                covArr.put(JSONObject().apply {
+                    put("id", c.id); put("title", c.title); put("description", c.description)
+                    put("type", c.type.name); put("unit", c.unit.name)
+                    put("targetValue", c.targetValue); put("minThreshold", c.minThreshold)
+                    put("periodType", c.periodType.name); put("durationDays", c.durationDays)
+                    put("startDateKey", c.startDateKey); put("isPinned", c.isPinned)
+                    put("isArchived", c.isArchived); put("isMuaqabahCompensation", c.isMuaqabahCompensation)
+                    put("muaqabahTitle", c.muaqabahTitle); put("muaqabahTarget", c.muaqabahTarget.name)
+                    put("addToDailyTasks", c.addToDailyTasks)
+                    put("linkedTaskId", c.linkedTaskId ?: JSONObject.NULL)
+                })
+            }
+            root.put("covenants", covArr)
+
+            val logArr = JSONArray()
+            _covenantLogs.value.values.forEach { l ->
+                logArr.put(JSONObject().apply {
+                    put("covenantId", l.covenantId); put("dateKey", l.dateKey)
+                    put("done", l.done); put("value", l.value)
+                    put("abstinenceOutcome", l.abstinenceOutcome.name)
+                    put("slipCount", l.slipCount); put("qualityRating", l.qualityRating)
+                    put("triggerNote", l.triggerNote); put("muaqabahApplied", l.muaqabahApplied)
+                })
+            }
+            root.put("covenantLogs", logArr)
+
+            val mnArr = JSONArray()
+            _muraqabahNotes.value.forEach { n ->
+                mnArr.put(JSONObject().apply {
+                    put("id", n.id); put("dateKey", n.dateKey); put("timeText", n.timeText); put("text", n.text)
+                })
+            }
+            root.put("muraqabahNotes", mnArr)
+
+            val ms = _moralSettings.value
+            root.put("moralSettings", JSONObject().apply {
+                put("musharatahNotifEnabled", ms.musharatahNotifEnabled)
+                put("musharatahTitle", ms.musharatahTitle)
+                put("musharatahBody", ms.musharatahBody)
+                put("musharatahHour", ms.musharatahHour); put("musharatahMinute", ms.musharatahMinute)
+                put("musharatahInDailyTasks", ms.musharatahInDailyTasks)
+                put("musharatahTaskId", ms.musharatahTaskId ?: JSONObject.NULL)
+                put("muraqabahMiddayEnabled", ms.muraqabahMiddayEnabled)
+                put("muraqabahMiddayTimes", JSONArray(ms.muraqabahMiddayTimes))
+                put("muhasabahNotifEnabled", ms.muhasabahNotifEnabled)
+                put("muhasabahTitle", ms.muhasabahTitle)
+                put("muhasabahBody", ms.muhasabahBody)
+                put("muhasabahHour", ms.muhasabahHour); put("muhasabahMinute", ms.muhasabahMinute)
+                put("muhasabahInDailyTasks", ms.muhasabahInDailyTasks)
+                put("muhasabahTaskId", ms.muhasabahTaskId ?: JSONObject.NULL)
+                put("pledgedDates", JSONArray(ms.pledgedDates.toList()))
+                put("muhasabahCompletedDates", JSONArray(ms.muhasabahCompletedDates.toList()))
+            })
+
+            val dwArr = JSONArray()
+            _deepWorkSessions.value.forEach { d ->
+                dwArr.put(JSONObject().apply {
+                    put("id", d.id); put("dateKey", d.dateKey); put("minutes", d.minutes)
+                    put("taskTitle", d.taskTitle); put("completedAt", d.completedAt)
+                })
+            }
+            root.put("deepWorkSessions", dwArr)
 
             dataFile.writeText(root.toString(), Charsets.UTF_8)
         } catch (_: Exception) {}
@@ -505,7 +760,7 @@ class TaskRepository(private val context: Context) {
                             repeatType = rep, repeatDaysOfWeek = dowSet,
                             reminderEnabled = o.optBoolean("reminderEnabled", false),
                             reminderHour = o.optInt("reminderHour", 9), reminderMinute = o.optInt("reminderMinute", 0),
-                            linkedProjectId = lpId, statusByDate = stMap
+                            linkedProjectId = lpId, isMuaqabah = o.optBoolean("isMuaqabah", false), statusByDate = stMap
                         )
                     )
                 }
@@ -575,7 +830,8 @@ class TaskRepository(private val context: Context) {
                             id = o.getString("id"), title = o.getString("title"), unit = u,
                             currentProgress = o.optInt("currentProgress", 0), totalTarget = o.optInt("totalTarget", 100),
                             addToDailyTasks = o.optBoolean("addToDailyTasks", false), dailyQuota = o.optInt("dailyQuota", 1),
-                            dailyDaysOfWeek = dowSet
+                            dailyDaysOfWeek = dowSet,
+                            isActive = o.optBoolean("isActive", true)
                         )
                     )
                 }
@@ -618,6 +874,118 @@ class TaskRepository(private val context: Context) {
                     cycleStartDateKey = csKey,
                     cycleLengthDays = s.optInt("cycleLengthDays", 30)
                 )
+            }
+
+            root.optJSONArray("covenants")?.let { arr ->
+                val list = mutableListOf<CovenantItem>()
+                for (i in 0 until arr.length()) {
+                    val o = arr.getJSONObject(i)
+                    val t = try { CovenantType.valueOf(o.optString("type", "YES_NO")) } catch (_: Exception) { CovenantType.YES_NO }
+                    val u = try { CovenantUnit.valueOf(o.optString("unit", "COUNT")) } catch (_: Exception) { CovenantUnit.COUNT }
+                    val pt = try { CovenantPeriodType.valueOf(o.optString("periodType", "ONGOING")) } catch (_: Exception) { CovenantPeriodType.ONGOING }
+                    val mt = try { MuaqabahTarget.valueOf(o.optString("muaqabahTarget", "TOMORROW_DAILY")) } catch (_: Exception) { MuaqabahTarget.TOMORROW_DAILY }
+                    val ltId = if (o.isNull("linkedTaskId")) null else o.optString("linkedTaskId", "").takeIf { it.isNotBlank() }
+                    list.add(
+                        CovenantItem(
+                            id = o.getString("id"),
+                            title = o.getString("title"),
+                            description = o.optString("description", ""),
+                            type = t, unit = u,
+                            targetValue = o.optInt("targetValue", 100),
+                            minThreshold = o.optInt("minThreshold", 1),
+                            periodType = pt,
+                            durationDays = o.optInt("durationDays", 0),
+                            startDateKey = o.optString("startDateKey", TripleCalendar.todayJalali().toKey()),
+                            isPinned = o.optBoolean("isPinned", false),
+                            isArchived = o.optBoolean("isArchived", false),
+                            isMuaqabahCompensation = o.optBoolean("isMuaqabahCompensation", false),
+                            muaqabahTitle = o.optString("muaqabahTitle", ""),
+                            muaqabahTarget = mt,
+                            addToDailyTasks = o.optBoolean("addToDailyTasks", false),
+                            linkedTaskId = ltId
+                        )
+                    )
+                }
+                _covenants.value = list
+            }
+
+            root.optJSONArray("covenantLogs")?.let { arr ->
+                val map = mutableMapOf<String, CovenantDailyLog>()
+                for (i in 0 until arr.length()) {
+                    val o = arr.getJSONObject(i)
+                    val ao = try { AbstinenceOutcome.valueOf(o.optString("abstinenceOutcome", "NONE")) } catch (_: Exception) { AbstinenceOutcome.NONE }
+                    val log = CovenantDailyLog(
+                        covenantId = o.getString("covenantId"),
+                        dateKey = o.getString("dateKey"),
+                        done = o.optBoolean("done", false),
+                        value = o.optInt("value", 0),
+                        abstinenceOutcome = ao,
+                        slipCount = o.optInt("slipCount", 0),
+                        qualityRating = o.optInt("qualityRating", 0),
+                        triggerNote = o.optString("triggerNote", ""),
+                        muaqabahApplied = o.optBoolean("muaqabahApplied", false)
+                    )
+                    map[logKey(log.covenantId, log.dateKey)] = log
+                }
+                _covenantLogs.value = map
+            }
+
+            root.optJSONArray("muraqabahNotes")?.let { arr ->
+                val list = mutableListOf<MuraqabahNote>()
+                for (i in 0 until arr.length()) {
+                    val o = arr.getJSONObject(i)
+                    list.add(MuraqabahNote(o.getString("id"), o.getString("dateKey"), o.optString("timeText", ""), o.getString("text")))
+                }
+                _muraqabahNotes.value = list
+            }
+
+            root.optJSONObject("moralSettings")?.let { ms ->
+                val midTimes = mutableListOf<String>()
+                ms.optJSONArray("muraqabahMiddayTimes")?.let { a -> for (i in 0 until a.length()) midTimes.add(a.getString(i)) }
+                val pledged = mutableSetOf<String>()
+                ms.optJSONArray("pledgedDates")?.let { a -> for (i in 0 until a.length()) pledged.add(a.getString(i)) }
+                val comp = mutableSetOf<String>()
+                ms.optJSONArray("muhasabahCompletedDates")?.let { a -> for (i in 0 until a.length()) comp.add(a.getString(i)) }
+                val mTaskId = if (ms.isNull("musharatahTaskId")) null else ms.optString("musharatahTaskId", "").takeIf { it.isNotBlank() }
+                val muTaskId = if (ms.isNull("muhasabahTaskId")) null else ms.optString("muhasabahTaskId", "").takeIf { it.isNotBlank() }
+
+                _moralSettings.value = MoralModuleSettings(
+                    musharatahNotifEnabled = ms.optBoolean("musharatahNotifEnabled", false),
+                    musharatahTitle = ms.optString("musharatahTitle", "مشارطه صبح"),
+                    musharatahBody = ms.optString("musharatahBody", "امروز با خودت عهد ببند و نیتت را تازه کن"),
+                    musharatahHour = ms.optInt("musharatahHour", 7),
+                    musharatahMinute = ms.optInt("musharatahMinute", 30),
+                    musharatahInDailyTasks = ms.optBoolean("musharatahInDailyTasks", false),
+                    musharatahTaskId = mTaskId,
+                    muraqabahMiddayEnabled = ms.optBoolean("muraqabahMiddayEnabled", false),
+                    muraqabahMiddayTimes = if (midTimes.isNotEmpty()) midTimes else listOf("13:00"),
+                    muhasabahNotifEnabled = ms.optBoolean("muhasabahNotifEnabled", false),
+                    muhasabahTitle = ms.optString("muhasabahTitle", "محاسبه شب"),
+                    muhasabahBody = ms.optString("muhasabahBody", "وقت مرور عهدهای امروز و ثبت محاسبه نفس است"),
+                    muhasabahHour = ms.optInt("muhasabahHour", 22),
+                    muhasabahMinute = ms.optInt("muhasabahMinute", 0),
+                    muhasabahInDailyTasks = ms.optBoolean("muhasabahInDailyTasks", false),
+                    muhasabahTaskId = muTaskId,
+                    pledgedDates = pledged,
+                    muhasabahCompletedDates = comp
+                )
+            }
+
+            root.optJSONArray("deepWorkSessions")?.let { arr ->
+                val list = mutableListOf<DeepWorkSession>()
+                for (i in 0 until arr.length()) {
+                    val o = arr.getJSONObject(i)
+                    list.add(
+                        DeepWorkSession(
+                            id = o.getString("id"),
+                            dateKey = o.getString("dateKey"),
+                            minutes = o.optInt("minutes", 0),
+                            taskTitle = o.optString("taskTitle", ""),
+                            completedAt = o.optLong("completedAt", 0L)
+                        )
+                    )
+                }
+                _deepWorkSessions.value = list
             }
         } catch (_: Exception) {}
     }

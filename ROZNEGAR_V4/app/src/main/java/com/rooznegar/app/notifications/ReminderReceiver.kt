@@ -12,6 +12,7 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.rooznegar.app.MainActivity
 import com.rooznegar.app.R
+import com.rooznegar.app.calendar.TripleCalendar
 import com.rooznegar.app.data.TaskRepository
 
 class ReminderReceiver : BroadcastReceiver() {
@@ -27,6 +28,7 @@ class ReminderReceiver : BroadcastReceiver() {
         val type = intent.getStringExtra(NotificationScheduler.EXTRA_TYPE) ?: return
         val repo = TaskRepository(context)
         val settings = repo.settings.value
+        val moral = repo.moralSettings.value
 
         val openAppIntent = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
@@ -66,7 +68,7 @@ class ReminderReceiver : BroadcastReceiver() {
                     .setContentIntent(contentPi)
                     .build()
                 nm.notify(888111 + slot, notification)
-                NotificationScheduler.rescheduleAll(context, repo.tasks.value, repo.settings.value)
+                NotificationScheduler.rescheduleAll(context, repo.tasks.value, repo.settings.value, moral)
             }
             NotificationScheduler.TYPE_SPIRITUAL -> if (settings.spiritualPackEnabled) {
                 val quotes = repo.loadSpiritualPackQuotes()
@@ -82,8 +84,62 @@ class ReminderReceiver : BroadcastReceiver() {
                         .setContentIntent(contentPi)
                         .build()
                     nm.notify(889000 + slot, notification)
-                    NotificationScheduler.rescheduleAll(context, repo.tasks.value, settings)
+                    NotificationScheduler.rescheduleAll(context, repo.tasks.value, settings, moral)
                 }
+            }
+            NotificationScheduler.TYPE_MUSHARATAH -> if (moral.musharatahNotifEnabled) {
+                val title = moral.musharatahTitle.ifBlank { "مشارطه صبح" }
+                val body = moral.musharatahBody.ifBlank { "امروز با خودت عهد ببند و نیتت را تازه کن" }
+                val notification = NotificationCompat.Builder(context, NotificationScheduler.CHANNEL_MORAL)
+                    .setSmallIcon(R.drawable.ic_launcher_foreground)
+                    .setContentTitle(title)
+                    .setContentText(body)
+                    .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+                    .setPriority(NotificationCompat.PRIORITY_HIGH)
+                    .setAutoCancel(true)
+                    .setContentIntent(contentPi)
+                    .build()
+                nm.notify(920001, notification)
+                NotificationScheduler.rescheduleAll(context, repo.tasks.value, settings, moral)
+            }
+            NotificationScheduler.TYPE_MUHASABAH -> if (moral.muhasabahNotifEnabled) {
+                val title = moral.muhasabahTitle.ifBlank { "محاسبه شب" }
+                val body = moral.muhasabahBody.ifBlank { "وقت مرور عهدهای امروز و ثبت محاسبه نفس است" }
+                val notification = NotificationCompat.Builder(context, NotificationScheduler.CHANNEL_MORAL)
+                    .setSmallIcon(R.drawable.ic_launcher_foreground)
+                    .setContentTitle(title)
+                    .setContentText(body)
+                    .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+                    .setPriority(NotificationCompat.PRIORITY_HIGH)
+                    .setAutoCancel(true)
+                    .setContentIntent(contentPi)
+                    .build()
+                nm.notify(920002, notification)
+                NotificationScheduler.rescheduleAll(context, repo.tasks.value, settings, moral)
+            }
+            NotificationScheduler.TYPE_MURAQABAH -> if (moral.muraqabahMiddayEnabled) {
+                val today = TripleCalendar.todayJalali()
+                val activeTitles = repo.covenants.value
+                    .filter { it.isActiveOn(today) }
+                    .take(3)
+                    .map { it.title }
+                val body = if (activeTitles.isNotEmpty()) {
+                    "یادآوری مراقبه امروز: ${activeTitles.joinToString(" • ")}"
+                } else {
+                    "لحظه‌ای درنگ کن و مراقب عهدهای امروزت باش"
+                }
+                val slot = intent.getIntExtra(NotificationScheduler.EXTRA_SLOT_INDEX, 0)
+                val notification = NotificationCompat.Builder(context, NotificationScheduler.CHANNEL_MORAL)
+                    .setSmallIcon(R.drawable.ic_launcher_foreground)
+                    .setContentTitle("مراقبه میان‌روز")
+                    .setContentText(body)
+                    .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+                    .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+                    .setAutoCancel(true)
+                    .setContentIntent(contentPi)
+                    .build()
+                nm.notify(920100 + slot, notification)
+                NotificationScheduler.rescheduleAll(context, repo.tasks.value, settings, moral)
             }
         }
     }

@@ -33,6 +33,7 @@ fun AddEditProjectDialog(
     var addToDaily by remember { mutableStateOf(existing?.addToDailyTasks ?: defaultAddToDaily) }
     var quotaStr by remember { mutableStateOf((existing?.dailyQuota ?: 1).toString()) }
     var selectedDays by remember { mutableStateOf(existing?.dailyDaysOfWeek ?: emptySet()) }
+    var isActive by remember { mutableStateOf(existing?.isActive ?: true) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -116,6 +117,15 @@ fun AddEditProjectDialog(
                             }
                         }
                     }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("پروژه فعال است", fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                        Switch(checked = isActive, onCheckedChange = { isActive = it })
+                    }
                 }
             }
         },
@@ -128,7 +138,8 @@ fun AddEditProjectDialog(
                     val item = (existing ?: ProjectItem(title = title.trim())).copy(
                         title = title.trim(), unit = unit, currentProgress = cur,
                         totalTarget = tot, addToDailyTasks = addToDaily, dailyQuota = q,
-                        dailyDaysOfWeek = if (addToDaily) selectedDays else emptySet()
+                        dailyDaysOfWeek = if (addToDaily) selectedDays else emptySet(),
+                        isActive = isActive
                     )
                     onSave(item)
                 }

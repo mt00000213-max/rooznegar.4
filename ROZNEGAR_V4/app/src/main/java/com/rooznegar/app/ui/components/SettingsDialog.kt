@@ -65,7 +65,7 @@ fun SettingsDialog(
                     ) {
                         Column {
                             Text("تنظیمات روزنگار", fontWeight = FontWeight.Bold, fontSize = 18.sp)
-                            Text("نسخه ۴.۰ • شخصی‌سازی کامل", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("نسخه ۵.۰ • شخصی‌سازی کامل", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         IconButton(onClick = onDismiss, modifier = Modifier.size(32.dp)) {
                             Icon(Icons.Default.Close, contentDescription = "بستن")
@@ -236,7 +236,7 @@ fun SettingsDialog(
 
                             1 -> {
                                 SettingSwitchRow(
-                                    title = "نوتیفیکیشن وظایف",
+                                    title = "اعلان وظایف",
                                     subtitle = "ارسال یادآور برای کارهای زمان‌دار",
                                     checked = settings.taskNotificationsEnabled,
                                     onCheckedChange = { onUpdateSettings(settings.copy(taskNotificationsEnabled = it)) }
@@ -292,7 +292,7 @@ fun SettingsDialog(
                                 HorizontalDivider()
 
                                 SettingSwitchRow(
-                                    title = "نوتیفیکیشن جملات شخصی",
+                                    title = "اعلان جملات شخصی",
                                     subtitle = "${TripleCalendar.toPersianDigits(settings.customQuotes.size)} جمله شخصی ثبت شده",
                                     checked = settings.motivationalEnabled,
                                     onCheckedChange = { onUpdateSettings(settings.copy(motivationalEnabled = it)) }

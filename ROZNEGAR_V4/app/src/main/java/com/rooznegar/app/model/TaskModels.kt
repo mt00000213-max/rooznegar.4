@@ -50,7 +50,8 @@ data class ProjectItem(
     val totalTarget: Int = 100,
     val addToDailyTasks: Boolean = false,
     val dailyQuota: Int = 1,
-    val dailyDaysOfWeek: Set<Int> = emptySet()
+    val dailyDaysOfWeek: Set<Int> = emptySet(),
+    val isActive: Boolean = true
 ) {
     val percent: Int
         get() = if (totalTarget <= 0) 0 else ((currentProgress * 100) / totalTarget).coerceIn(0, 100)
@@ -121,6 +122,7 @@ data class TaskItem(
     val reminderHour: Int = 9,
     val reminderMinute: Int = 0,
     val linkedProjectId: String? = null,
+    val isMuaqabah: Boolean = false,
     val statusByDate: Map<String, TaskStatus> = emptyMap()
 ) {
     fun isDueOn(date: CalendarDate): Boolean {
@@ -138,8 +140,6 @@ data class TaskItem(
             }
         }
 
-        if (linkedProjectId != null && key == startDateKey) return true
-
         return when (repeatType) {
             RepeatType.NONE -> key == startDateKey
             RepeatType.DAILY -> true
@@ -154,6 +154,168 @@ data class TaskItem(
     fun statusOn(dateKey: String): TaskStatus = statusByDate[dateKey] ?: TaskStatus.NONE
     fun isCompletedOn(dateKey: String): Boolean = statusOn(dateKey) == TaskStatus.DONE
 }
+
+enum class CovenantType(
+    val labelFa: String,
+    val descriptionFa: String,
+    val exampleFa: String
+) {
+    YES_NO(
+        "بله / خیر",
+        "انجام دادن یا ندادن یک کار مشخص در طول روز",
+        "مثال: نماز اول وقت، صدقه روزانه، خواندن یک صفحه قرآن"
+    ),
+    COUNT_TIME(
+        "تعدادی / زمانی",
+        "کارهایی که با عدد یا دقیقه شمرده می‌شوند و هدف مشخص دارند",
+        "مثال: ۱۰۰ صلوات، ۳۰ دقیقه مطالعه، ۵۰ استغفار"
+    ),
+    ABSTINENCE(
+        "تَرکی / صیانتی",
+        "حفظ پاکی و نقض نکردن یک عهد در طول روز",
+        "مثال: ترک غیبت، حفظ اخلاص، کنترل خشم"
+    ),
+    QUALITY(
+        "کیفی (۱ تا ۵)",
+        "سنجش کیفیت و حال درونی در یک طیف ۵ درجه‌ای",
+        "مثال: حضور قلب در نماز، خوش‌خلقی با خانواده"
+    )
+}
+
+enum class CovenantUnit(val labelFa: String) {
+    COUNT("عدد"),
+    MINUTE("دقیقه")
+}
+
+enum class AbstinenceOutcome(val labelFa: String) {
+    NONE("ثبت نشده"),
+    CLEAN("کامل و پاک"),
+    MINOR_SLIP("لغزش جزئی"),
+    BROKEN("نقض شد"),
+    NO_SITUATION("موقعیتش پیش نیامد")
+}
+
+enum class CovenantPeriodType(val labelFa: String, val defaultDays: Int) {
+    ONGOING("همیشگی", 0),
+    CHELLAH("چله ۴۰ روزه", 40),
+    TWO_WEEKS("دوره ۱۴ روزه", 14),
+    CUSTOM("مدت دلخواه", 7)
+}
+
+enum class MuaqabahTarget(val labelFa: String) {
+    TOMORROW_MUHASABAH("لیست محاسبه فردا"),
+    TOMORROW_DAILY("کارهای روزانه فردا"),
+    BOTH("هر دو")
+}
+
+data class CovenantItem(
+    val id: String = UUID.randomUUID().toString(),
+    val title: String,
+    val description: String = "",
+    val type: CovenantType = CovenantType.YES_NO,
+    val unit: CovenantUnit = CovenantUnit.COUNT,
+    val targetValue: Int = 100,
+    val minThreshold: Int = 1,
+    val periodType: CovenantPeriodType = CovenantPeriodType.ONGOING,
+    val durationDays: Int = 0,
+    val startDateKey: String = TripleCalendar.todayJalali().toKey(),
+    val isPinned: Boolean = false,
+    val isArchived: Boolean = false,
+    val isMuaqabahCompensation: Boolean = false,
+    val muaqabahTitle: String = "",
+    val muaqabahTarget: MuaqabahTarget = MuaqabahTarget.TOMORROW_DAILY,
+    val addToDailyTasks: Boolean = false,
+    val linkedTaskId: String? = null
+) {
+    fun isActiveOn(date: CalendarDate): Boolean {
+        if (isArchived) return false
+        val start = CalendarDate.fromKey(startDateKey) ?: return true
+        val startJdn = TripleCalendar.jalaliToJdn(start.year, start.month, start.day)
+        val targetJdn = TripleCalendar.jalaliToJdn(date.year, date.month, date.day)
+        if (targetJdn < startJdn) return false
+        val effectiveDays = when (periodType) {
+            CovenantPeriodType.ONGOING -> 0
+            CovenantPeriodType.CHELLAH -> if (durationDays > 0) durationDays else 40
+            CovenantPeriodType.TWO_WEEKS -> if (durationDays > 0) durationDays else 14
+            CovenantPeriodType.CUSTOM -> durationDays.coerceAtLeast(1)
+        }
+        if (effectiveDays <= 0) return true
+        return (targetJdn - startJdn) < effectiveDays
+    }
+
+    fun dayNumberOn(date: CalendarDate): Pair<Int, Int>? {
+        val effectiveDays = when (periodType) {
+            CovenantPeriodType.ONGOING -> 0
+            CovenantPeriodType.CHELLAH -> if (durationDays > 0) durationDays else 40
+            CovenantPeriodType.TWO_WEEKS -> if (durationDays > 0) durationDays else 14
+            CovenantPeriodType.CUSTOM -> durationDays.coerceAtLeast(1)
+        }
+        if (effectiveDays <= 0) return null
+        val start = CalendarDate.fromKey(startDateKey) ?: return null
+        val startJdn = TripleCalendar.jalaliToJdn(start.year, start.month, start.day)
+        val targetJdn = TripleCalendar.jalaliToJdn(date.year, date.month, date.day)
+        val dayNum = (targetJdn - startJdn + 1).coerceIn(1, effectiveDays)
+        return dayNum to effectiveDays
+    }
+}
+
+data class CovenantDailyLog(
+    val covenantId: String,
+    val dateKey: String,
+    val done: Boolean = false,
+    val value: Int = 0,
+    val abstinenceOutcome: AbstinenceOutcome = AbstinenceOutcome.NONE,
+    val slipCount: Int = 0,
+    val qualityRating: Int = 0,
+    val triggerNote: String = "",
+    val muaqabahApplied: Boolean = false
+) {
+    fun isRecorded(covenant: CovenantItem): Boolean = when (covenant.type) {
+        CovenantType.YES_NO -> done || triggerNote.isNotBlank() || muaqabahApplied
+        CovenantType.COUNT_TIME -> value > 0 || triggerNote.isNotBlank() || muaqabahApplied
+        CovenantType.ABSTINENCE -> abstinenceOutcome != AbstinenceOutcome.NONE
+        CovenantType.QUALITY -> qualityRating > 0
+    }
+
+    fun meetsThreshold(covenant: CovenantItem): Boolean = when (covenant.type) {
+        CovenantType.YES_NO -> done
+        CovenantType.COUNT_TIME -> value >= covenant.minThreshold.coerceAtLeast(1)
+        CovenantType.ABSTINENCE -> when (abstinenceOutcome) {
+            AbstinenceOutcome.CLEAN, AbstinenceOutcome.NO_SITUATION -> true
+            AbstinenceOutcome.MINOR_SLIP -> slipCount <= covenant.minThreshold.coerceAtLeast(0)
+            AbstinenceOutcome.BROKEN, AbstinenceOutcome.NONE -> false
+        }
+        CovenantType.QUALITY -> qualityRating >= covenant.minThreshold.coerceIn(1, 5)
+    }
+}
+
+data class MuraqabahNote(
+    val id: String = UUID.randomUUID().toString(),
+    val dateKey: String,
+    val timeText: String,
+    val text: String
+)
+
+data class MoralModuleSettings(
+    val musharatahNotifEnabled: Boolean = false,
+    val musharatahTitle: String = "مشارطه صبح",
+    val musharatahBody: String = "امروز با خودت عهد ببند و نیتت را تازه کن",
+    val musharatahHour: Int = 7,
+    val musharatahMinute: Int = 30,
+    val musharatahInDailyTasks: Boolean = false,
+    val musharatahTaskId: String? = null,
+    val muraqabahMiddayEnabled: Boolean = false,
+    val muraqabahMiddayTimes: List<String> = listOf("13:00"),
+    val muhasabahNotifEnabled: Boolean = false,
+    val muhasabahTitle: String = "محاسبه شب",
+    val muhasabahBody: String = "وقت مرور عهدهای امروز و ثبت محاسبه نفس است",
+    val muhasabahHour: Int = 22,
+    val muhasabahMinute: Int = 0,
+    val muhasabahInDailyTasks: Boolean = false,
+    val muhasabahTaskId: String? = null,
+    val pledgedDates: Set<String> = emptySet(),
+    val muhasabahCompletedDates: Set<String> = emptySet()
+)
 
 data class AppSettings(
     val taskNotificationsEnabled: Boolean = true,
@@ -180,4 +342,13 @@ data class AppSettings(
     val womenCycleEnabled: Boolean = false,
     val cycleStartDateKey: String? = null,
     val cycleLengthDays: Int = 30
+)
+
+
+data class DeepWorkSession(
+    val id: String = UUID.randomUUID().toString(),
+    val dateKey: String,
+    val minutes: Int,
+    val taskTitle: String = "",
+    val completedAt: Long = System.currentTimeMillis()
 )

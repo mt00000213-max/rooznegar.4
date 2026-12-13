@@ -19,6 +19,7 @@ import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.TaskAlt
+import androidx.compose.material.icons.filled.SelfImprovement
 import androidx.compose.material.icons.filled.Today
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -36,9 +37,12 @@ import com.rooznegar.app.model.TaskStatus
 import com.rooznegar.app.notifications.NotificationScheduler
 import com.rooznegar.app.ui.components.AddEditProjectDialog
 import com.rooznegar.app.ui.components.AddEditTaskDialog
+import com.rooznegar.app.ui.components.DeepWorkDialog
 import com.rooznegar.app.ui.components.SettingsDialog
 import com.rooznegar.app.ui.screens.CalendarScreen
 import com.rooznegar.app.ui.screens.StatsScreen
+import com.rooznegar.app.ui.screens.FocusMuhasabahDialog
+import com.rooznegar.app.ui.screens.MoralScreen
 import com.rooznegar.app.ui.screens.TodayScreen
 import com.rooznegar.app.ui.theme.RoozNegarTheme
 import com.rooznegar.app.widget.RoozNegarWidgetProvider
@@ -96,6 +100,11 @@ fun RoozNegarApp(
     val moods by repository.moods.collectAsState()
     val notebooks by repository.notebooks.collectAsState()
     val projects by repository.projects.collectAsState()
+    val covenants by repository.covenants.collectAsState()
+    val covenantLogs by repository.covenantLogs.collectAsState()
+    val muraqabahNotes by repository.muraqabahNotes.collectAsState()
+    val moralSettings by repository.moralSettings.collectAsState()
+    val deepWorkSessions by repository.deepWorkSessions.collectAsState()
 
     val today = remember { TripleCalendar.todayJalali() }
     val todayJdn = TripleCalendar.jalaliToJdn(today.year, today.month, today.day)
@@ -108,6 +117,11 @@ fun RoozNegarApp(
     var editingTask by remember { mutableStateOf<TaskItem?>(null) }
     var dialogTargetDate by remember { mutableStateOf(today) }
     var showSettings by remember { mutableStateOf(false) }
+    var showDeepWorkDialog by remember { mutableStateOf(false) }
+    var missedMuhasabahDate by remember { mutableStateOf<CalendarDate?>(null) }
+    val missedMuhasabahDates = remember(covenants, moralSettings, today) {
+        repository.missedMuhasabahDates(today)
+    }
 
     LaunchedEffect(widgetAddDateKey) {
         if (widgetAddDateKey != null) {
@@ -180,7 +194,8 @@ fun RoozNegarApp(
             NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
                 NavigationBarItem(selected = currentTab == 0, onClick = { currentTab = 0 }, icon = { Icon(Icons.Default.Today, null) }, label = { Text("امروز") })
                 NavigationBarItem(selected = currentTab == 1, onClick = { currentTab = 1 }, icon = { Icon(Icons.Default.CalendarMonth, null) }, label = { Text("تقویم") })
-                NavigationBarItem(selected = currentTab == 2, onClick = { currentTab = 2 }, icon = { Icon(Icons.Default.BarChart, null) }, label = { Text("آمار") })
+                NavigationBarItem(selected = currentTab == 2, onClick = { currentTab = 2 }, icon = { Icon(Icons.Default.SelfImprovement, null) }, label = { Text("خودنگار") })
+                NavigationBarItem(selected = currentTab == 3, onClick = { currentTab = 3 }, icon = { Icon(Icons.Default.BarChart, null) }, label = { Text("آمار") })
             }
         }
     ) { innerPadding ->
@@ -195,6 +210,11 @@ fun RoozNegarApp(
                     todayPrayers = prayers[today.toKey()] ?: emptyMap(),
                     todayMood = moods[today.toKey()],
                     projects = projects,
+                    deepWorkMinutesToday = deepWorkSessions.filter { it.dateKey == today.toKey() }.sumOf { it.minutes },
+                    onOpenDeepWork = { showDeepWorkDialog = true },
+                    onToggleProjectActive = { pid -> repository.toggleProjectActive(pid, today) },
+                    missedMuhasabahDates = missedMuhasabahDates,
+                    onOpenMissedMuhasabah = { d -> missedMuhasabahDate = d },
                     onSelectMood = { m -> repository.setMood(today.toKey(), m) },
                     onUpdatePrayer = { pt, entry -> repository.updatePrayer(today.toKey(), pt, entry) },
                     onToggleDone = { id, key -> repository.toggleTaskDone(id, key) },
@@ -240,12 +260,37 @@ fun RoozNegarApp(
                     },
                     onDeleteTask = { id -> repository.deleteTask(id) }
                 )
-                2 -> StatsScreen(
+                2 -> MoralScreen(
+                    today = today,
+                    covenants = covenants,
+                    covenantLogs = covenantLogs,
+                    muraqabahNotes = muraqabahNotes,
+                    moralSettings = moralSettings,
+                    tasks = tasks,
+                    labels = labels,
+                    onCreateLabel = { name, color -> repository.addLabel(name, color) },
+                    onSaveCovenant = { cov, task -> repository.addOrUpdateCovenant(cov, task) },
+                    onToggleArchive = { cid -> repository.toggleCovenantArchive(cid) },
+                    onDeleteCovenant = { cid -> repository.deleteCovenant(cid) },
+                    onUpdateLog = { log -> repository.updateCovenantLog(log) },
+                    onAddMuraqabahNote = { text -> repository.addMuraqabahNote(today.toKey(), text) },
+                    onDeleteMuraqabahNote = { nid -> repository.deleteMuraqabahNote(nid) },
+                    onPledgeToday = { repository.pledgeToday(today.toKey()) },
+                    onCompleteMuhasabah = { repository.completeMuhasabah(today.toKey()) },
+                    onApplyMuaqabah = { cov, logDk, targetDate, target -> repository.applyMuaqabah(cov, logDk, targetDate, target) },
+                    onUpdateMoralSettings = { ms, task, forMush -> repository.updateMoralSettings(ms, task, forMush) }
+                )
+                3 -> StatsScreen(
                     today = today,
                     tasks = tasks,
                     labels = labels,
                     prayers = prayers,
                     manualQaza = manualQaza,
+                    moods = moods,
+                    deepWorkSessions = deepWorkSessions,
+                    covenants = covenants,
+                    covenantLogs = covenantLogs,
+                    moralSettings = moralSettings,
                     onAdjustManualQaza = { pt, delta -> repository.adjustManualQaza(pt, delta) },
                     computeStreak = { task -> repository.computeRoutineStreak(task, today) }
                 )
@@ -273,6 +318,42 @@ fun RoozNegarApp(
                 repository.addOrUpdateProject(proj, selectedCalendarDate)
                 showCalendarProjectDialog = false
             }
+        )
+    }
+
+    missedMuhasabahDate?.let { mDate ->
+        val mCovs = covenants.filter { it.isActiveOn(mDate) }
+        val nextJdn = TripleCalendar.jalaliToJdn(mDate.year, mDate.month, mDate.day) + 1
+        val nextDay = TripleCalendar.jdnToJalali(nextJdn)
+        if (mCovs.isNotEmpty()) {
+            FocusMuhasabahDialog(
+                targetDate = mDate,
+                nextDay = nextDay,
+                covenants = mCovs,
+                covenantLogs = covenantLogs,
+                onUpdateLog = { log -> repository.updateCovenantLog(log) },
+                onApplyMuaqabah = { cov, target -> repository.applyMuaqabah(cov, mDate.toKey(), TripleCalendar.jdnToJalali(todayJdn + 1), target) },
+                onCompleteDay = {
+                    repository.completeMuhasabah(mDate.toKey())
+                    missedMuhasabahDate = null
+                },
+                onDismiss = { missedMuhasabahDate = null }
+            )
+        } else {
+            missedMuhasabahDate = null
+        }
+    }
+
+    if (showDeepWorkDialog) {
+        val todayTasks = tasks.filter { it.isDueOn(today) }
+        DeepWorkDialog(
+            todayTasks = todayTasks,
+            onFinishSession = { mins, tTitle ->
+                repository.addDeepWorkSession(today.toKey(), mins, tTitle)
+                showDeepWorkDialog = false
+                Toast.makeText(context, "${TripleCalendar.toPersianDigits(mins)} دقیقه کار عمیق ثبت شد", Toast.LENGTH_SHORT).show()
+            },
+            onDismiss = { showDeepWorkDialog = false }
         )
     }
 

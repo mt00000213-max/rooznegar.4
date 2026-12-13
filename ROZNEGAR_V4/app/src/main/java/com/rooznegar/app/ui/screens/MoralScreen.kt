@@ -1,0 +1,1650 @@
+package com.rooznegar.app.ui.screens
+
+import android.app.TimePickerDialog
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import com.rooznegar.app.calendar.CalendarDate
+import com.rooznegar.app.calendar.TripleCalendar
+import com.rooznegar.app.model.*
+import com.rooznegar.app.ui.components.AddEditTaskDialog
+import com.rooznegar.app.ui.theme.LocalCardCornerDp
+import kotlinx.coroutines.delay
+
+private val QUICK_CAUSE_TAGS = listOf("خستگی", "عجله", "گوشی", "جمع", "استرس")
+
+private data class CovenantTemplate(
+    val title: String,
+    val description: String,
+    val type: CovenantType,
+    val unit: CovenantUnit = CovenantUnit.COUNT,
+    val targetValue: Int = 100,
+    val minThreshold: Int = 1,
+    val periodType: CovenantPeriodType = CovenantPeriodType.ONGOING,
+    val muaqabahTitle: String = ""
+)
+
+private val BUILTIN_TEMPLATES = listOf(
+    CovenantTemplate(
+        title = "ذکر صلوات روزانه",
+        description = "فرستادن صلوات با توجه قلبی در طول روز",
+        type = CovenantType.COUNT_TIME,
+        unit = CovenantUnit.COUNT,
+        targetValue = 100,
+        minThreshold = 30,
+        periodType = CovenantPeriodType.CHELLAH,
+        muaqabahTitle = "۱۰۰ صلوات جبرانی فردا"
+    ),
+    CovenantTemplate(
+        title = "ترک غیبت و صیانت زبان",
+        description = "پرهیز از غیبت، کنایه و قضاوت دیگران",
+        type = CovenantType.ABSTINENCE,
+        minThreshold = 0,
+        periodType = CovenantPeriodType.CHELLAH,
+        muaqabahTitle = "استغفار و دعای خیر در حق فرد مقابل"
+    ),
+    CovenantTemplate(
+        title = "حضور قلب در نماز",
+        description = "توجه و آرامش در هنگام ادای نمازهای روزانه",
+        type = CovenantType.QUALITY,
+        minThreshold = 3,
+        periodType = CovenantPeriodType.ONGOING,
+        muaqabahTitle = "۲ رکعت نماز با تمرکز و آرامش"
+    ),
+    CovenantTemplate(
+        title = "مطالعه و انس با قرآن یا کتاب اخلاقی",
+        description = "تخصیص زمان مشخص به تلاوت و تدبر",
+        type = CovenantType.COUNT_TIME,
+        unit = CovenantUnit.MINUTE,
+        targetValue = 20,
+        minThreshold = 10,
+        periodType = CovenantPeriodType.TWO_WEEKS,
+        muaqabahTitle = "جبران زمان مطالعه فردا"
+    ),
+    CovenantTemplate(
+        title = "نماز اول وقت",
+        description = "ادای نماز در ابتدای وقت فضیلت",
+        type = CovenantType.YES_NO,
+        minThreshold = 1,
+        periodType = CovenantPeriodType.CHELLAH,
+        muaqabahTitle = "تسبیحات حضرت زهرا (س) و ۵۰ صلوات"
+    )
+)
+
+@Composable
+fun MoralScreen(
+    today: CalendarDate,
+    covenants: List<CovenantItem>,
+    covenantLogs: Map<String, CovenantDailyLog>,
+    muraqabahNotes: List<MuraqabahNote>,
+    moralSettings: MoralModuleSettings,
+    tasks: List<TaskItem>,
+    labels: List<TaskLabel>,
+    onCreateLabel: (String, Long) -> TaskLabel,
+    onSaveCovenant: (CovenantItem, TaskItem?) -> Unit,
+    onToggleArchive: (String) -> Unit,
+    onDeleteCovenant: (String) -> Unit,
+    onUpdateLog: (CovenantDailyLog) -> Unit,
+    onAddMuraqabahNote: (String) -> Unit,
+    onDeleteMuraqabahNote: (String) -> Unit,
+    onPledgeToday: () -> Unit,
+    onCompleteMuhasabah: () -> Unit,
+    onApplyMuaqabah: (CovenantItem, String, CalendarDate, MuaqabahTarget) -> Unit,
+    onUpdateMoralSettings: (MoralModuleSettings, TaskItem?, Boolean?) -> Unit
+) {
+    val todayKey = today.toKey()
+    val tomorrow = remember(today) {
+        val jdn = TripleCalendar.jalaliToJdn(today.year, today.month, today.day)
+        TripleCalendar.jdnToJalali(jdn + 1)
+    }
+    val cornerDp = LocalCardCornerDp.current.dp
+
+    var selectedSubTab by remember { mutableIntStateOf(0) }
+    var showAddEditDialog by remember { mutableStateOf(false) }
+    var editingCovenant by remember { mutableStateOf<CovenantItem?>(null) }
+    var showTemplatesDialog by remember { mutableStateOf(false) }
+    var showMoralSettingsDialog by remember { mutableStateOf(false) }
+    var showFocusReview by remember { mutableStateOf(false) }
+    var showArchived by remember { mutableStateOf(false) }
+    var quickLinkCovenant by remember { mutableStateOf<CovenantItem?>(null) }
+
+    val activeToday = remember(covenants, todayKey) {
+        covenants.filter { it.isActiveOn(today) }
+            .sortedWith(compareByDescending<CovenantItem> { it.isPinned }.thenByDescending { it.isMuaqabahCompensation })
+    }
+    val archivedList = remember(covenants) { covenants.filter { it.isArchived } }
+
+    val isPledgedToday = todayKey in moralSettings.pledgedDates
+    val isMuhasabahDoneToday = todayKey in moralSettings.muhasabahCompletedDates
+
+    val getLog: (String) -> CovenantDailyLog = { cid ->
+        covenantLogs["${cid}__${todayKey}"] ?: CovenantDailyLog(covenantId = cid, dateKey = todayKey)
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(horizontal = 16.dp)
+    ) {
+        Spacer(modifier = Modifier.height(14.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column {
+                Text("خودنگار", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                Text(
+                    TripleCalendar.formatJalaliFull(today),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            IconButton(onClick = { showMoralSettingsDialog = true }) {
+                Icon(Icons.Default.NotificationsActive, contentDescription = "تنظیمات اعلان و کار روزانه", tint = MaterialTheme.colorScheme.primary)
+            }
+        }
+
+        Spacer(modifier = Modifier.height(10.dp))
+
+        // 3 clean pill tabs
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(14.dp),
+            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
+        ) {
+            Row(modifier = Modifier.padding(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                listOf("مشارطه", "مراقبه", "محاسبه").forEachIndexed { idx, label ->
+                    val selected = selectedSubTab == idx
+                    Surface(
+                        modifier = Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).clickable { selectedSubTab = idx },
+                        shape = RoundedCornerShape(10.dp),
+                        color = if (selected) MaterialTheme.colorScheme.primary else Color.Transparent
+                    ) {
+                        Box(modifier = Modifier.padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
+                            Text(
+                                text = label,
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                color = if (selected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        when (selectedSubTab) {
+            // ================= TAB 1: MUSHARATAH =================
+            0 -> LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+                contentPadding = PaddingValues(bottom = 28.dp)
+            ) {
+                item {
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(cornerDp),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.28f)),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.28f))
+                    ) {
+                        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text("پیمان امروز", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                                Text(
+                                    "${TripleCalendar.toPersianDigits(activeToday.size)} عهد فعال",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                            Text(
+                                "صبح عهدهای خودت را مرور کن و با نیت روشن روزت را آغاز کن.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            if (isPledgedToday) {
+                                Row(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(Color(0xFF16A34A).copy(alpha = 0.14f))
+                                        .padding(horizontal = 12.dp, vertical = 7.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Icon(Icons.Default.Verified, contentDescription = null, tint = Color(0xFF15803D), modifier = Modifier.size(18.dp))
+                                    Text("عهد امروز بسته شد", color = Color(0xFF15803D), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelLarge)
+                                }
+                            } else {
+                                Button(
+                                    onClick = onPledgeToday,
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = RoundedCornerShape(12.dp)
+                                ) {
+                                    Icon(Icons.Default.Handshake, contentDescription = null, modifier = Modifier.size(18.dp))
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text("امروز عهد می‌بندم")
+                                }
+                            }
+                        }
+                    }
+                }
+
+                item {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(
+                            onClick = { editingCovenant = null; showAddEditDialog = true },
+                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text("عهد جدید")
+                        }
+                        OutlinedButton(
+                            onClick = { showTemplatesDialog = true },
+                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            Icon(Icons.Default.AutoAwesome, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text("الگوهای آماده")
+                        }
+                    }
+                }
+
+                if (activeToday.isEmpty()) {
+                    item {
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(cornerDp),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+                        ) {
+                            Text(
+                                "هنوز عهدی تعریف نکرده‌اید. از «عهد جدید» یا «الگوهای آماده» شروع کنید.",
+                                modifier = Modifier.padding(16.dp),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                } else {
+                    items(activeToday, key = { it.id }) { cov ->
+                        CovenantOverviewCard(
+                            covenant = cov,
+                            today = today,
+                            cornerDp = cornerDp,
+                            onEdit = { editingCovenant = cov; showAddEditDialog = true },
+                            onLinkDaily = { quickLinkCovenant = cov },
+                            onToggleArchive = { onToggleArchive(cov.id) },
+                            onDelete = { onDeleteCovenant(cov.id) }
+                        )
+                    }
+                }
+
+                if (archivedList.isNotEmpty()) {
+                    item {
+                        TextButton(onClick = { showArchived = !showArchived }) {
+                            Icon(if (showArchived) Icons.Default.ExpandLess else Icons.Default.ExpandMore, contentDescription = null)
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text("عهدهای بایگانی / متوقف (${TripleCalendar.toPersianDigits(archivedList.size)})")
+                        }
+                    }
+                    if (showArchived) {
+                        items(archivedList, key = { "arch_${it.id}" }) { cov ->
+                            Card(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(cornerDp),
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.6f)),
+                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f))
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().padding(12.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(cov.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Medium)
+                                        Text(cov.type.labelFa, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                    Row {
+                                        TextButton(onClick = { onToggleArchive(cov.id) }) { Text("بازگردانی") }
+                                        IconButton(onClick = { onDeleteCovenant(cov.id) }) {
+                                            Icon(Icons.Default.DeleteOutline, contentDescription = "حذف", tint = Color(0xFFEF4444))
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // ================= TAB 2: MURAQABAH =================
+            1 -> {
+                val metCount = activeToday.count { getLog(it.id).meetsThreshold(it) }
+                val todayNotes = remember(muraqabahNotes, todayKey) { muraqabahNotes.filter { it.dateKey == todayKey } }
+                var noteDraft by remember { mutableStateOf("") }
+
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    contentPadding = PaddingValues(bottom = 28.dp)
+                ) {
+                    item {
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(cornerDp),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(12.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text("نبض مراقبه امروز", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                                Text(
+                                    "${TripleCalendar.toPersianDigits(metCount)} از ${TripleCalendar.toPersianDigits(activeToday.size)} در حد مطلوب",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                        }
+                    }
+
+                    if (activeToday.isEmpty()) {
+                        item {
+                            Text(
+                                "ابتدا در تب «مشارطه» عهدهای امروزت را ثبت کن.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    } else {
+                        items(activeToday, key = { "mur_${it.id}" }) { cov ->
+                            val log = getLog(cov.id)
+                            MuraqabahCovenantCard(
+                                covenant = cov,
+                                log = log,
+                                today = today,
+                                cornerDp = cornerDp,
+                                onUpdateLog = onUpdateLog
+                            )
+                        }
+                    }
+
+                    item {
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(cornerDp),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+                        ) {
+                            Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text("یادداشت کوتاه مراقبه", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    OutlinedTextField(
+                                        value = noteDraft,
+                                        onValueChange = { noteDraft = it },
+                                        placeholder = { Text("یک خط درباره حال یا حواس‌پرتی الان...") },
+                                        modifier = Modifier.weight(1f),
+                                        singleLine = true
+                                    )
+                                    Button(
+                                        onClick = {
+                                            if (noteDraft.isNotBlank()) {
+                                                onAddMuraqabahNote(noteDraft)
+                                                noteDraft = ""
+                                            }
+                                        },
+                                        shape = RoundedCornerShape(10.dp)
+                                    ) { Text("ثبت") }
+                                }
+                                todayNotes.forEach { n ->
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            "${TripleCalendar.toPersianDigits(n.timeText)} — ${n.text}",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        IconButton(onClick = { onDeleteMuraqabahNote(n.id) }, modifier = Modifier.size(26.dp)) {
+                                            Icon(Icons.Default.Close, contentDescription = "حذف", modifier = Modifier.size(14.dp))
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // ================= TAB 3: MUHASABAH =================
+            else -> {
+                val metCount = activeToday.count { getLog(it.id).meetsThreshold(it) }
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    contentPadding = PaddingValues(bottom = 28.dp)
+                ) {
+                    item {
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(cornerDp),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)),
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.22f))
+                        ) {
+                            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text("محاسبه امشب", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                                    Text(
+                                        "${TripleCalendar.toPersianDigits(metCount)} از ${TripleCalendar.toPersianDigits(activeToday.size)} موفق",
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = MaterialTheme.colorScheme.primary,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    OutlinedButton(
+                                        onClick = { if (activeToday.isNotEmpty()) showFocusReview = true },
+                                        modifier = Modifier.weight(1f),
+                                        shape = RoundedCornerShape(10.dp),
+                                        enabled = activeToday.isNotEmpty()
+                                    ) {
+                                        Icon(Icons.Default.CenterFocusStrong, contentDescription = null, modifier = Modifier.size(16.dp))
+                                        Spacer(modifier = Modifier.width(4.dp))
+                                        Text("مرور تک‌کارته", fontSize = 12.sp)
+                                    }
+                                    Button(
+                                        onClick = onCompleteMuhasabah,
+                                        modifier = Modifier.weight(1f),
+                                        shape = RoundedCornerShape(10.dp),
+                                        enabled = activeToday.isNotEmpty()
+                                    ) {
+                                        Icon(Icons.Default.DoneAll, contentDescription = null, modifier = Modifier.size(16.dp))
+                                        Spacer(modifier = Modifier.width(4.dp))
+                                        Text(if (isMuhasabahDoneToday) "به‌روزرسانی ثبت" else "ثبت محاسبه امشب", fontSize = 12.sp)
+                                    }
+                                }
+                                if (isMuhasabahDoneToday) {
+                                    Text(
+                                        "محاسبه امشب ثبت شده است ✓",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = Color(0xFF15803D),
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    items(activeToday, key = { "muh_${it.id}" }) { cov ->
+                        val log = getLog(cov.id)
+                        MuhasabahCovenantCard(
+                            covenant = cov,
+                            log = log,
+                            tomorrow = tomorrow,
+                            cornerDp = cornerDp,
+                            onUpdateLog = onUpdateLog,
+                            onApplyMuaqabah = { target -> onApplyMuaqabah(cov, todayKey, tomorrow, target) }
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    if (showAddEditDialog) {
+        AddEditCovenantDialog(
+            initialDate = today,
+            existing = editingCovenant,
+            existingLinkedTask = editingCovenant?.linkedTaskId?.let { tid -> tasks.find { it.id == tid } },
+            labels = labels,
+            onCreateLabel = onCreateLabel,
+            onDismiss = { showAddEditDialog = false },
+            onSave = { cov, linkedTask ->
+                onSaveCovenant(cov, linkedTask)
+                showAddEditDialog = false
+            }
+        )
+    }
+
+    if (quickLinkCovenant != null) {
+        val cov = quickLinkCovenant!!
+        val existingTask = cov.linkedTaskId?.let { tid -> tasks.find { it.id == tid } } ?: TaskItem(
+            title = cov.title,
+            note = cov.description,
+            startDateKey = todayKey,
+            repeatType = RepeatType.DAILY
+        )
+        AddEditTaskDialog(
+            initialDate = today,
+            existingTask = existingTask,
+            labels = labels,
+            onCreateLabel = onCreateLabel,
+            onDismiss = { quickLinkCovenant = null },
+            onSave = { task ->
+                onSaveCovenant(cov.copy(addToDailyTasks = true), task)
+                quickLinkCovenant = null
+            }
+        )
+    }
+
+    if (showTemplatesDialog) {
+        CovenantTemplatesDialog(
+            onDismiss = { showTemplatesDialog = false },
+            onSelectTemplate = { tpl ->
+                onSaveCovenant(
+                    CovenantItem(
+                        title = tpl.title,
+                        description = tpl.description,
+                        type = tpl.type,
+                        unit = tpl.unit,
+                        targetValue = tpl.targetValue,
+                        minThreshold = tpl.minThreshold,
+                        periodType = tpl.periodType,
+                        durationDays = tpl.periodType.defaultDays,
+                        startDateKey = todayKey,
+                        muaqabahTitle = tpl.muaqabahTitle
+                    ),
+                    null
+                )
+                showTemplatesDialog = false
+            }
+        )
+    }
+
+    if (showMoralSettingsDialog) {
+        MoralNotificationSettingsDialog(
+            today = today,
+            moralSettings = moralSettings,
+            tasks = tasks,
+            labels = labels,
+            onCreateLabel = onCreateLabel,
+            onSave = { updated, taskTemplate, forMush ->
+                onUpdateMoralSettings(updated, taskTemplate, forMush)
+            },
+            onDismiss = { showMoralSettingsDialog = false }
+        )
+    }
+
+    if (showFocusReview && activeToday.isNotEmpty()) {
+        FocusMuhasabahDialog(
+            targetDate = today,
+            nextDay = tomorrow,
+            covenants = activeToday,
+            covenantLogs = covenantLogs,
+            onUpdateLog = onUpdateLog,
+            onApplyMuaqabah = { cov, target -> onApplyMuaqabah(cov, todayKey, tomorrow, target) },
+            onCompleteDay = {
+                onCompleteMuhasabah()
+                showFocusReview = false
+            },
+            onDismiss = { showFocusReview = false }
+        )
+    }
+}
+
+@Composable
+private fun CovenantOverviewCard(
+    covenant: CovenantItem,
+    today: CalendarDate,
+    cornerDp: androidx.compose.ui.unit.Dp,
+    onEdit: () -> Unit,
+    onLinkDaily: () -> Unit,
+    onToggleArchive: () -> Unit,
+    onDelete: () -> Unit
+) {
+    val dayInfo = covenant.dayNumberOn(today)
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(cornerDp),
+        border = BorderStroke(
+            1.dp,
+            if (covenant.isPinned) MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)
+            else MaterialTheme.colorScheme.outline
+        ),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+    ) {
+        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(modifier = Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    if (covenant.isPinned) {
+                        Icon(Icons.Default.Star, contentDescription = "محوری", tint = Color(0xFFD97706), modifier = Modifier.size(16.dp))
+                    }
+                    Text(covenant.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                Row {
+                    IconButton(onClick = onLinkDaily, modifier = Modifier.size(30.dp)) {
+                        Icon(
+                            Icons.Default.Today,
+                            contentDescription = "تنظیم در کارهای روزانه",
+                            tint = if (covenant.addToDailyTasks) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                    IconButton(onClick = onEdit, modifier = Modifier.size(30.dp)) {
+                        Icon(Icons.Default.Edit, contentDescription = "ویرایش", modifier = Modifier.size(18.dp))
+                    }
+                    IconButton(onClick = onToggleArchive, modifier = Modifier.size(30.dp)) {
+                        Icon(Icons.Default.Inventory2, contentDescription = "بایگانی", modifier = Modifier.size(18.dp))
+                    }
+                    IconButton(onClick = onDelete, modifier = Modifier.size(30.dp)) {
+                        Icon(Icons.Default.DeleteOutline, contentDescription = "حذف", tint = Color(0xFFEF4444), modifier = Modifier.size(18.dp))
+                    }
+                }
+            }
+
+            if (covenant.description.isNotBlank()) {
+                Text(covenant.description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+
+            Row(
+                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                SmallBadge(covenant.type.labelFa, MaterialTheme.colorScheme.primary)
+                if (dayInfo != null) {
+                    SmallBadge("روز ${TripleCalendar.toPersianDigits(dayInfo.first)} از ${TripleCalendar.toPersianDigits(dayInfo.second)}", Color(0xFF0369A1))
+                } else {
+                    SmallBadge("همیشگی", Color(0xFF64748B))
+                }
+                if (covenant.addToDailyTasks) {
+                    SmallBadge("در کارهای روزانه", Color(0xFF15803D))
+                }
+                if (covenant.isMuaqabahCompensation) {
+                    SmallBadge("جبران", Color(0xFFB45309))
+                }
+            }
+
+            val thresholdText = when (covenant.type) {
+                CovenantType.YES_NO -> "حد کف: انجام کامل"
+                CovenantType.COUNT_TIME -> "مطلوب: ${TripleCalendar.toPersianDigits(covenant.targetValue)} ${covenant.unit.labelFa} • حد کف: ${TripleCalendar.toPersianDigits(covenant.minThreshold)}"
+                CovenantType.ABSTINENCE -> if (covenant.minThreshold == 0) "حد کف: پاکِ کامل (۰ لغزش)" else "حد کف: حداکثر ${TripleCalendar.toPersianDigits(covenant.minThreshold)} لغزش جزئی"
+                CovenantType.QUALITY -> "حد کف: امتیاز ${TripleCalendar.toPersianDigits(covenant.minThreshold)} از ۵"
+            }
+            Text(thresholdText, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+
+            if (covenant.muaqabahTitle.isNotBlank()) {
+                Text("معاتبه: ${covenant.muaqabahTitle}", style = MaterialTheme.typography.labelSmall, color = Color(0xFFB45309))
+            }
+        }
+    }
+}
+
+@Composable
+private fun MuraqabahCovenantCard(
+    covenant: CovenantItem,
+    log: CovenantDailyLog,
+    today: CalendarDate,
+    cornerDp: androidx.compose.ui.unit.Dp,
+    onUpdateLog: (CovenantDailyLog) -> Unit
+) {
+    var timerRunning by remember { mutableStateOf(false) }
+    var elapsedSeconds by remember { mutableIntStateOf(0) }
+
+    LaunchedEffect(timerRunning) {
+        while (timerRunning) {
+            delay(1000L)
+            elapsedSeconds++
+        }
+    }
+
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(cornerDp),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+    ) {
+        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(covenant.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                covenant.dayNumberOn(today)?.let { (d, tot) ->
+                    Text("${TripleCalendar.toPersianDigits(d)}/${TripleCalendar.toPersianDigits(tot)}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                }
+            }
+
+            when (covenant.type) {
+                CovenantType.YES_NO -> {
+                    FilterChip(
+                        selected = log.done,
+                        onClick = { onUpdateLog(log.copy(done = !log.done)) },
+                        label = { Text(if (log.done) "انجام شد ✓" else "ثبت انجام") }
+                    )
+                }
+                CovenantType.COUNT_TIME -> {
+                    val progress = if (covenant.targetValue <= 0) 0f else (log.value.toFloat() / covenant.targetValue).coerceIn(0f, 1f)
+                    LinearProgressIndicator(
+                        progress = { progress },
+                        modifier = Modifier.fillMaxWidth().height(7.dp).clip(RoundedCornerShape(4.dp))
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            "${TripleCalendar.toPersianDigits(log.value)} از ${TripleCalendar.toPersianDigits(covenant.targetValue)} ${covenant.unit.labelFa}",
+                            style = MaterialTheme.typography.bodySmall,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            OutlinedButton(
+                                onClick = { onUpdateLog(log.copy(value = (log.value - 1).coerceAtLeast(0))) },
+                                contentPadding = PaddingValues(horizontal = 10.dp),
+                                modifier = Modifier.height(32.dp)
+                            ) { Text("-۱") }
+                            Button(
+                                onClick = { onUpdateLog(log.copy(value = log.value + 1)) },
+                                contentPadding = PaddingValues(horizontal = 10.dp),
+                                modifier = Modifier.height(32.dp)
+                            ) { Text("+۱") }
+                            if (covenant.targetValue >= 20) {
+                                OutlinedButton(
+                                    onClick = { onUpdateLog(log.copy(value = log.value + 10)) },
+                                    contentPadding = PaddingValues(horizontal = 10.dp),
+                                    modifier = Modifier.height(32.dp)
+                                ) { Text("+۱۰") }
+                            }
+                        }
+                    }
+                    if (covenant.unit == CovenantUnit.MINUTE) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton(
+                                onClick = {
+                                    if (timerRunning) {
+                                        val mins = (elapsedSeconds / 60).coerceAtLeast(1)
+                                        onUpdateLog(log.copy(value = log.value + mins))
+                                        elapsedSeconds = 0
+                                        timerRunning = false
+                                    } else {
+                                        timerRunning = true
+                                    }
+                                },
+                                modifier = Modifier.height(32.dp),
+                                contentPadding = PaddingValues(horizontal = 12.dp)
+                            ) {
+                                Icon(if (timerRunning) Icons.Default.Stop else Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text(if (timerRunning) "توقف و افزودن (${TripleCalendar.toPersianDigits(elapsedSeconds / 60)}:${TripleCalendar.toPersianDigits("%02d".format(elapsedSeconds % 60))})" else "زمان‌سنج دقیقه‌ای", fontSize = 11.sp)
+                            }
+                        }
+                    }
+                }
+                CovenantType.ABSTINENCE -> {
+                    Row(
+                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        FilterChip(
+                            selected = log.abstinenceOutcome == AbstinenceOutcome.CLEAN,
+                            onClick = { onUpdateLog(log.copy(abstinenceOutcome = AbstinenceOutcome.CLEAN, slipCount = 0)) },
+                            label = { Text("پاک و در حال مراقبت", fontSize = 11.sp) }
+                        )
+                        FilterChip(
+                            selected = log.abstinenceOutcome == AbstinenceOutcome.MINOR_SLIP,
+                            onClick = {
+                                onUpdateLog(log.copy(abstinenceOutcome = AbstinenceOutcome.MINOR_SLIP, slipCount = (log.slipCount + 1).coerceAtLeast(1)))
+                            },
+                            label = { Text("لغزش (${TripleCalendar.toPersianDigits(log.slipCount)})", fontSize = 11.sp) }
+                        )
+                    }
+                }
+                CovenantType.QUALITY -> {
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        for (star in 1..5) {
+                            IconButton(onClick = { onUpdateLog(log.copy(qualityRating = star)) }, modifier = Modifier.size(34.dp)) {
+                                Icon(
+                                    if (star <= log.qualityRating) Icons.Default.Star else Icons.Default.StarBorder,
+                                    contentDescription = null,
+                                    tint = if (star <= log.qualityRating) Color(0xFFF59E0B) else MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MuhasabahCovenantCard(
+    covenant: CovenantItem,
+    log: CovenantDailyLog,
+    tomorrow: CalendarDate,
+    cornerDp: androidx.compose.ui.unit.Dp,
+    onUpdateLog: (CovenantDailyLog) -> Unit,
+    onApplyMuaqabah: (MuaqabahTarget) -> Unit
+) {
+    val recorded = log.isRecorded(covenant)
+    val met = log.meetsThreshold(covenant)
+    val needsMuaqabah = recorded && !met
+
+    val borderCol = when {
+        !recorded -> MaterialTheme.colorScheme.outline
+        met -> Color(0xFF0F766E).copy(alpha = 0.45f)
+        else -> Color(0xFFD97706).copy(alpha = 0.55f)
+    }
+
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(cornerDp),
+        border = BorderStroke(1.dp, borderCol),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+    ) {
+        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Text(covenant.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                if (recorded) {
+                    SmallBadge(
+                        if (met) "موفق ✓" else "نیاز به جبران",
+                        if (met) Color(0xFF0F766E) else Color(0xFFD97706)
+                    )
+                }
+            }
+
+            MuhasabahInputControls(covenant = covenant, log = log, onUpdateLog = onUpdateLog)
+
+            if (needsMuaqabah) {
+                HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
+                Text("ریشه‌یابی لغزش (اختیاری):", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Medium)
+                Row(
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    QUICK_CAUSE_TAGS.forEach { tag ->
+                        val selected = log.triggerNote.contains(tag)
+                        FilterChip(
+                            selected = selected,
+                            onClick = {
+                                val nextNote = if (selected) log.triggerNote else if (log.triggerNote.isBlank()) tag else "${log.triggerNote}، $tag"
+                                onUpdateLog(log.copy(triggerNote = nextNote))
+                            },
+                            label = { Text(tag, fontSize = 11.sp) }
+                        )
+                    }
+                }
+                OutlinedTextField(
+                    value = log.triggerNote,
+                    onValueChange = { onUpdateLog(log.copy(triggerNote = it)) },
+                    placeholder = { Text("محرک یا علت کوتاه...") },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true
+                )
+
+                val mTitle = covenant.muaqabahTitle.ifBlank { "جبران: ${covenant.title}" }
+                if (log.muaqabahApplied) {
+                    Text(
+                        "معاتبه برای فردا (${TripleCalendar.formatJalaliShort(tomorrow)}) ثبت شد ✓",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = Color(0xFF15803D),
+                        fontWeight = FontWeight.Bold
+                    )
+                } else {
+                    Text("معاتبه: $mTitle", style = MaterialTheme.typography.labelMedium, color = Color(0xFFB45309), fontWeight = FontWeight.Bold)
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        OutlinedButton(
+                            onClick = { onApplyMuaqabah(MuaqabahTarget.TOMORROW_MUHASABAH) },
+                            modifier = Modifier.weight(1f),
+                            contentPadding = PaddingValues(horizontal = 6.dp)
+                        ) { Text("محاسبه فردا", fontSize = 11.sp) }
+                        OutlinedButton(
+                            onClick = { onApplyMuaqabah(MuaqabahTarget.TOMORROW_DAILY) },
+                            modifier = Modifier.weight(1f),
+                            contentPadding = PaddingValues(horizontal = 6.dp)
+                        ) { Text("کارهای فردا", fontSize = 11.sp) }
+                        Button(
+                            onClick = { onApplyMuaqabah(MuaqabahTarget.BOTH) },
+                            modifier = Modifier.weight(1f),
+                            contentPadding = PaddingValues(horizontal = 6.dp)
+                        ) { Text("هر دو", fontSize = 11.sp) }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MuhasabahInputControls(
+    covenant: CovenantItem,
+    log: CovenantDailyLog,
+    onUpdateLog: (CovenantDailyLog) -> Unit
+) {
+    when (covenant.type) {
+        CovenantType.YES_NO -> {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(
+                    selected = log.done,
+                    onClick = { onUpdateLog(log.copy(done = true)) },
+                    label = { Text("انجام شد") }
+                )
+                FilterChip(
+                    selected = !log.done && log.triggerNote.isNotBlank() || (!log.done && log.muaqabahApplied),
+                    onClick = { onUpdateLog(log.copy(done = false, triggerNote = log.triggerNote.ifBlank { "انجام نشد" })) },
+                    label = { Text("انجام نشد") }
+                )
+            }
+        }
+        CovenantType.COUNT_TIME -> {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    "${TripleCalendar.toPersianDigits(log.value)} / ${TripleCalendar.toPersianDigits(covenant.targetValue)} ${covenant.unit.labelFa} (کف: ${TripleCalendar.toPersianDigits(covenant.minThreshold)})",
+                    style = MaterialTheme.typography.bodySmall
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    OutlinedButton(
+                        onClick = { onUpdateLog(log.copy(value = (log.value - 1).coerceAtLeast(0))) },
+                        contentPadding = PaddingValues(horizontal = 10.dp),
+                        modifier = Modifier.height(32.dp)
+                    ) { Text("-۱") }
+                    Button(
+                        onClick = { onUpdateLog(log.copy(value = log.value + 1)) },
+                        contentPadding = PaddingValues(horizontal = 10.dp),
+                        modifier = Modifier.height(32.dp)
+                    ) { Text("+۱") }
+                    OutlinedButton(
+                        onClick = { onUpdateLog(log.copy(value = covenant.targetValue)) },
+                        contentPadding = PaddingValues(horizontal = 8.dp),
+                        modifier = Modifier.height(32.dp)
+                    ) { Text("کامل", fontSize = 11.sp) }
+                }
+            }
+        }
+        CovenantType.ABSTINENCE -> {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    listOf(
+                        AbstinenceOutcome.CLEAN,
+                        AbstinenceOutcome.MINOR_SLIP,
+                        AbstinenceOutcome.BROKEN,
+                        AbstinenceOutcome.NO_SITUATION
+                    ).forEach { outcome ->
+                        FilterChip(
+                            selected = log.abstinenceOutcome == outcome,
+                            onClick = {
+                                val nextSlips = if (outcome == AbstinenceOutcome.MINOR_SLIP) log.slipCount.coerceAtLeast(1) else 0
+                                onUpdateLog(log.copy(abstinenceOutcome = outcome, slipCount = nextSlips))
+                            },
+                            label = { Text(outcome.labelFa, fontSize = 11.sp) }
+                        )
+                    }
+                }
+                if (log.abstinenceOutcome == AbstinenceOutcome.MINOR_SLIP) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("تعداد لغزش:", style = MaterialTheme.typography.labelMedium)
+                        OutlinedButton(onClick = { onUpdateLog(log.copy(slipCount = (log.slipCount - 1).coerceAtLeast(1))) }, modifier = Modifier.height(30.dp), contentPadding = PaddingValues(horizontal = 10.dp)) { Text("-") }
+                        Text(TripleCalendar.toPersianDigits(log.slipCount), fontWeight = FontWeight.Bold)
+                        OutlinedButton(onClick = { onUpdateLog(log.copy(slipCount = log.slipCount + 1)) }, modifier = Modifier.height(30.dp), contentPadding = PaddingValues(horizontal = 10.dp)) { Text("+") }
+                    }
+                }
+            }
+        }
+        CovenantType.QUALITY -> {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                for (star in 1..5) {
+                    IconButton(onClick = { onUpdateLog(log.copy(qualityRating = star)) }, modifier = Modifier.size(34.dp)) {
+                        Icon(
+                            if (star <= log.qualityRating) Icons.Default.Star else Icons.Default.StarBorder,
+                            contentDescription = null,
+                            tint = if (star <= log.qualityRating) Color(0xFFF59E0B) else MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+                if (log.qualityRating > 0) {
+                    Text("${TripleCalendar.toPersianDigits(log.qualityRating)} از ۵", style = MaterialTheme.typography.labelMedium)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun FocusMuhasabahDialog(
+    targetDate: CalendarDate,
+    nextDay: CalendarDate,
+    covenants: List<CovenantItem>,
+    covenantLogs: Map<String, CovenantDailyLog>,
+    onUpdateLog: (CovenantDailyLog) -> Unit,
+    onApplyMuaqabah: (CovenantItem, MuaqabahTarget) -> Unit,
+    onCompleteDay: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val dateKey = targetDate.toKey()
+    var index by remember { mutableIntStateOf(0) }
+    val safeIdx = index.coerceIn(0, (covenants.size - 1).coerceAtLeast(0))
+    val cov = covenants[safeIdx]
+    val log = covenantLogs["${cov.id}__${dateKey}"] ?: CovenantDailyLog(covenantId = cov.id, dateKey = dateKey)
+
+    Dialog(onDismissRequest = onDismiss) {
+        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(22.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+            ) {
+                Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            "محاسبه ${TripleCalendar.formatJalaliShort(targetDate)}",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            "${TripleCalendar.toPersianDigits(safeIdx + 1)} از ${TripleCalendar.toPersianDigits(covenants.size)}",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                    LinearProgressIndicator(
+                        progress = { (safeIdx + 1).toFloat() / covenants.size.coerceAtLeast(1) },
+                        modifier = Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(4.dp))
+                    )
+
+                    MuhasabahCovenantCard(
+                        covenant = cov,
+                        log = log,
+                        tomorrow = nextDay,
+                        cornerDp = 16.dp,
+                        onUpdateLog = onUpdateLog,
+                        onApplyMuaqabah = { target -> onApplyMuaqabah(cov, target) }
+                    )
+
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        TextButton(onClick = onDismiss) { Text("بستن") }
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            if (safeIdx > 0) {
+                                OutlinedButton(onClick = { index = safeIdx - 1 }) { Text("قبلی") }
+                            }
+                            if (safeIdx < covenants.lastIndex) {
+                                Button(onClick = { index = safeIdx + 1 }) { Text("بعدی") }
+                            } else {
+                                Button(onClick = onCompleteDay) { Text("ثبت نهایی محاسبه") }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AddEditCovenantDialog(
+    initialDate: CalendarDate,
+    existing: CovenantItem?,
+    existingLinkedTask: TaskItem?,
+    labels: List<TaskLabel>,
+    onCreateLabel: (String, Long) -> TaskLabel,
+    onDismiss: () -> Unit,
+    onSave: (CovenantItem, TaskItem?) -> Unit
+) {
+    var title by remember { mutableStateOf(existing?.title ?: "") }
+    var description by remember { mutableStateOf(existing?.description ?: "") }
+    var type by remember { mutableStateOf(existing?.type ?: CovenantType.YES_NO) }
+    var unit by remember { mutableStateOf(existing?.unit ?: CovenantUnit.COUNT) }
+    var targetValueText by remember { mutableStateOf((existing?.targetValue ?: 100).toString()) }
+    var minThresholdText by remember {
+        mutableStateOf(
+            when (existing?.type ?: CovenantType.YES_NO) {
+                CovenantType.YES_NO -> "1"
+                CovenantType.COUNT_TIME -> (existing?.minThreshold ?: 30).toString()
+                CovenantType.ABSTINENCE -> (existing?.minThreshold ?: 0).toString()
+                CovenantType.QUALITY -> (existing?.minThreshold ?: 3).toString()
+            }
+        )
+    }
+    var periodType by remember { mutableStateOf(existing?.periodType ?: CovenantPeriodType.ONGOING) }
+    var customDaysText by remember { mutableStateOf((existing?.durationDays?.takeIf { it > 0 } ?: 7).toString()) }
+    var isPinned by remember { mutableStateOf(existing?.isPinned ?: false) }
+    var muaqabahTitle by remember { mutableStateOf(existing?.muaqabahTitle ?: "") }
+    var muaqabahTarget by remember { mutableStateOf(existing?.muaqabahTarget ?: MuaqabahTarget.TOMORROW_DAILY) }
+
+    var addToDailyTasks by remember { mutableStateOf(existing?.addToDailyTasks ?: false) }
+    var linkedTaskTemplate by remember {
+        mutableStateOf(
+            existingLinkedTask ?: TaskItem(
+                title = title,
+                note = description,
+                startDateKey = initialDate.toKey(),
+                repeatType = RepeatType.DAILY
+            )
+        )
+    }
+    var showDailyTaskEditor by remember { mutableStateOf(false) }
+
+    Dialog(onDismissRequest = onDismiss) {
+        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+            Card(
+                modifier = Modifier.fillMaxWidth().heightIn(max = 640.dp),
+                shape = RoundedCornerShape(22.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+            ) {
+                Column(
+                    modifier = Modifier.padding(18.dp).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text(
+                        if (existing == null) "افزودن عهد جدید" else "ویرایش عهد",
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold
+                    )
+
+                    OutlinedTextField(
+                        value = title,
+                        onValueChange = { title = it },
+                        label = { Text("عنوان عهد") },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true
+                    )
+
+                    OutlinedTextField(
+                        value = description,
+                        onValueChange = { description = it },
+                        label = { Text("توضیح کوتاه (اختیاری)") },
+                        modifier = Modifier.fillMaxWidth(),
+                        maxLines = 2
+                    )
+
+                    Text("مدل محاسبه:", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                    CovenantType.entries.forEachIndexed { idx, ct ->
+                        val selected = type == ct
+                        Surface(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .clickable {
+                                    type = ct
+                                    minThresholdText = when (ct) {
+                                        CovenantType.YES_NO -> "1"
+                                        CovenantType.COUNT_TIME -> "30"
+                                        CovenantType.ABSTINENCE -> "0"
+                                        CovenantType.QUALITY -> "3"
+                                    }
+                                },
+                            shape = RoundedCornerShape(12.dp),
+                            border = BorderStroke(
+                                1.dp,
+                                if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
+                            ),
+                            color = if (selected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f) else MaterialTheme.colorScheme.surface
+                        ) {
+                            Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text("${TripleCalendar.toPersianDigits(idx + 1)}. ${ct.labelFa}", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleSmall)
+                                Text(ct.descriptionFa, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(ct.exampleFa, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                            }
+                        }
+                    }
+
+                    if (type == CovenantType.COUNT_TIME) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            CovenantUnit.entries.forEach { u ->
+                                FilterChip(selected = unit == u, onClick = { unit = u }, label = { Text(u.labelFa) })
+                            }
+                        }
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedTextField(
+                                value = targetValueText,
+                                onValueChange = { targetValueText = it.filter { ch -> ch.isDigit() } },
+                                label = { Text("عدد مطلوب") },
+                                modifier = Modifier.weight(1f),
+                                singleLine = true
+                            )
+                            OutlinedTextField(
+                                value = minThresholdText,
+                                onValueChange = { minThresholdText = it.filter { ch -> ch.isDigit() } },
+                                label = { Text("حد کف معاتبه") },
+                                modifier = Modifier.weight(1f),
+                                singleLine = true
+                            )
+                        }
+                    } else if (type == CovenantType.ABSTINENCE) {
+                        OutlinedTextField(
+                            value = minThresholdText,
+                            onValueChange = { minThresholdText = it.filter { ch -> ch.isDigit() } },
+                            label = { Text("حد کف لغزش مجاز (۰ = پاکِ کامل)") },
+                            modifier = Modifier.fillMaxWidth(),
+                            singleLine = true
+                        )
+                    } else if (type == CovenantType.QUALITY) {
+                        Text("حد کف امتیاز (۱ تا ۵):", style = MaterialTheme.typography.labelMedium)
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            for (q in 1..5) {
+                                FilterChip(
+                                    selected = (minThresholdText.toIntOrNull() ?: 3) == q,
+                                    onClick = { minThresholdText = q.toString() },
+                                    label = { Text(TripleCalendar.toPersianDigits(q)) }
+                                )
+                            }
+                        }
+                    }
+
+                    Text("دوره / چله:", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                    Row(
+                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        CovenantPeriodType.entries.forEach { pt ->
+                            FilterChip(
+                                selected = periodType == pt,
+                                onClick = { periodType = pt },
+                                label = { Text(pt.labelFa, fontSize = 11.sp) }
+                            )
+                        }
+                    }
+                    if (periodType == CovenantPeriodType.CUSTOM) {
+                        OutlinedTextField(
+                            value = customDaysText,
+                            onValueChange = { customDaysText = it.filter { ch -> ch.isDigit() } },
+                            label = { Text("تعداد روز دوره") },
+                            modifier = Modifier.fillMaxWidth(),
+                            singleLine = true
+                        )
+                    }
+
+                    OutlinedTextField(
+                        value = muaqabahTitle,
+                        onValueChange = { muaqabahTitle = it },
+                        label = { Text("معاتبه در صورت نرسیدن به حد کف (اختیاری)") },
+                        placeholder = { Text("مثلاً: ۵۰ صلوات یا ۲ رکعت نماز جبرانی") },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true
+                    )
+
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+                        Text("ستاره‌دار (عهد محوری)", style = MaterialTheme.typography.bodyMedium)
+                        Switch(checked = isPinned, onCheckedChange = { isPinned = it })
+                    }
+
+                    HorizontalDivider()
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                        Checkbox(checked = addToDailyTasks, onCheckedChange = { addToDailyTasks = it })
+                        Text("افزودن به کارهای روزانه", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                        if (addToDailyTasks) {
+                            TextButton(onClick = { showDailyTaskEditor = true }) { Text("جزئیات کار") }
+                        }
+                    }
+
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                        TextButton(onClick = onDismiss) { Text("انصراف") }
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Button(
+                            onClick = {
+                                val cleanTitle = title.trim()
+                                if (cleanTitle.isEmpty()) return@Button
+                                val duration = when (periodType) {
+                                    CovenantPeriodType.ONGOING -> 0
+                                    CovenantPeriodType.CHELLAH -> 40
+                                    CovenantPeriodType.TWO_WEEKS -> 14
+                                    CovenantPeriodType.CUSTOM -> (customDaysText.toIntOrNull() ?: 7).coerceAtLeast(1)
+                                }
+                                val targetVal = (targetValueText.toIntOrNull() ?: 100).coerceAtLeast(1)
+                                val minThr = when (type) {
+                                    CovenantType.YES_NO -> 1
+                                    CovenantType.COUNT_TIME -> (minThresholdText.toIntOrNull() ?: 1).coerceIn(1, targetVal)
+                                    CovenantType.ABSTINENCE -> (minThresholdText.toIntOrNull() ?: 0).coerceAtLeast(0)
+                                    CovenantType.QUALITY -> (minThresholdText.toIntOrNull() ?: 3).coerceIn(1, 5)
+                                }
+                                val cov = CovenantItem(
+                                    id = existing?.id ?: java.util.UUID.randomUUID().toString(),
+                                    title = cleanTitle,
+                                    description = description.trim(),
+                                    type = type,
+                                    unit = unit,
+                                    targetValue = targetVal,
+                                    minThreshold = minThr,
+                                    periodType = periodType,
+                                    durationDays = duration,
+                                    startDateKey = existing?.startDateKey ?: initialDate.toKey(),
+                                    isPinned = isPinned,
+                                    isArchived = existing?.isArchived ?: false,
+                                    isMuaqabahCompensation = existing?.isMuaqabahCompensation ?: false,
+                                    muaqabahTitle = muaqabahTitle.trim(),
+                                    muaqabahTarget = muaqabahTarget,
+                                    addToDailyTasks = addToDailyTasks,
+                                    linkedTaskId = existing?.linkedTaskId
+                                )
+                                val taskToSave = if (addToDailyTasks) {
+                                    linkedTaskTemplate.copy(
+                                        title = linkedTaskTemplate.title.ifBlank { cleanTitle },
+                                        note = linkedTaskTemplate.note.ifBlank { description.trim() }
+                                    )
+                                } else null
+                                onSave(cov, taskToSave)
+                            }
+                        ) { Text("ذخیره") }
+                    }
+                }
+            }
+        }
+    }
+
+    if (showDailyTaskEditor) {
+        AddEditTaskDialog(
+            initialDate = initialDate,
+            existingTask = linkedTaskTemplate.copy(title = linkedTaskTemplate.title.ifBlank { title }),
+            labels = labels,
+            onCreateLabel = onCreateLabel,
+            onDismiss = { showDailyTaskEditor = false },
+            onSave = { t ->
+                linkedTaskTemplate = t
+                addToDailyTasks = true
+                showDailyTaskEditor = false
+            }
+        )
+    }
+}
+
+@Composable
+private fun CovenantTemplatesDialog(
+    onDismiss: () -> Unit,
+    onSelectTemplate: (CovenantTemplate) -> Unit
+) {
+    Dialog(onDismissRequest = onDismiss) {
+        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+            Card(
+                modifier = Modifier.fillMaxWidth().heightIn(max = 560.dp),
+                shape = RoundedCornerShape(22.dp)
+            ) {
+                Column(
+                    modifier = Modifier.padding(18.dp).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text("الگوهای آماده مشارطه", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                    BUILTIN_TEMPLATES.forEach { tpl ->
+                        Card(
+                            modifier = Modifier.fillMaxWidth().clickable { onSelectTemplate(tpl) },
+                            shape = RoundedCornerShape(14.dp),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+                        ) {
+                            Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Text(tpl.title, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleSmall)
+                                Text(tpl.description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text("${tpl.type.labelFa} • ${tpl.periodType.labelFa}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                            }
+                        }
+                    }
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                        TextButton(onClick = onDismiss) { Text("بستن") }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MoralNotificationSettingsDialog(
+    today: CalendarDate,
+    moralSettings: MoralModuleSettings,
+    tasks: List<TaskItem>,
+    labels: List<TaskLabel>,
+    onCreateLabel: (String, Long) -> TaskLabel,
+    onSave: (MoralModuleSettings, TaskItem?, Boolean?) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val context = LocalContext.current
+    var state by remember { mutableStateOf(moralSettings) }
+    var editingDailyForMusharatah by remember { mutableStateOf<Boolean?>(null) }
+
+    Dialog(onDismissRequest = onDismiss) {
+        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+            Card(
+                modifier = Modifier.fillMaxWidth().heightIn(max = 640.dp),
+                shape = RoundedCornerShape(22.dp)
+            ) {
+                Column(
+                    modifier = Modifier.padding(18.dp).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Text("تنظیمات اعلان و کار روزانه", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+
+                    // Musharatah section
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Text("اعلان مشارطه صبح", fontWeight = FontWeight.Bold)
+                        Switch(checked = state.musharatahNotifEnabled, onCheckedChange = {
+                            state = state.copy(musharatahNotifEnabled = it)
+                            onSave(state, null, null)
+                        })
+                    }
+                    OutlinedTextField(
+                        value = state.musharatahTitle,
+                        onValueChange = { state = state.copy(musharatahTitle = it) },
+                        label = { Text("عنوان اعلان مشارطه") },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true
+                    )
+                    OutlinedTextField(
+                        value = state.musharatahBody,
+                        onValueChange = { state = state.copy(musharatahBody = it) },
+                        label = { Text("متن توضیح اعلان مشارطه") },
+                        modifier = Modifier.fillMaxWidth(),
+                        maxLines = 2
+                    )
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        OutlinedButton(onClick = {
+                            TimePickerDialog(context, { _, h, m ->
+                                state = state.copy(musharatahHour = h, musharatahMinute = m)
+                                onSave(state, null, null)
+                            }, state.musharatahHour, state.musharatahMinute, true).show()
+                        }) {
+                            Text("ساعت: ${TripleCalendar.toPersianDigits("%02d:%02d".format(state.musharatahHour, state.musharatahMinute))}")
+                        }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Checkbox(checked = state.musharatahInDailyTasks, onCheckedChange = { checked ->
+                                val next = state.copy(musharatahInDailyTasks = checked)
+                                state = next
+                                if (checked) {
+                                    val defTask = state.musharatahTaskId?.let { id -> tasks.find { it.id == id } } ?: TaskItem(
+                                        title = state.musharatahTitle.ifBlank { "مشارطه صبح" },
+                                        note = state.musharatahBody,
+                                        startDateKey = today.toKey(),
+                                        repeatType = RepeatType.DAILY,
+                                        reminderEnabled = true,
+                                        reminderHour = state.musharatahHour,
+                                        reminderMinute = state.musharatahMinute
+                                    )
+                                    onSave(next, defTask, true)
+                                } else {
+                                    onSave(next, null, true)
+                                }
+                            })
+                            Text("در کارهای روزانه", fontSize = 12.sp)
+                        }
+                    }
+                    if (state.musharatahInDailyTasks) {
+                        TextButton(onClick = { editingDailyForMusharatah = true }) { Text("ویرایش جزئیات کار روزانه مشارطه (اهمیت، برچسب، تکرار...)") }
+                    }
+
+                    HorizontalDivider()
+
+                    // Midday Muraqabah
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Text("یادآورهای مراقبه میان‌روز", fontWeight = FontWeight.Bold)
+                        Switch(checked = state.muraqabahMiddayEnabled, onCheckedChange = {
+                            state = state.copy(muraqabahMiddayEnabled = it)
+                            onSave(state, null, null)
+                        })
+                    }
+                    Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        state.muraqabahMiddayTimes.forEachIndexed { idx, tStr ->
+                            InputChip(
+                                selected = true,
+                                onClick = {
+                                    val nextTimes = state.muraqabahMiddayTimes.toMutableList().apply { removeAt(idx) }
+                                    state = state.copy(muraqabahMiddayTimes = nextTimes.ifEmpty { listOf("13:00") })
+                                    onSave(state, null, null)
+                                },
+                                label = { Text("${TripleCalendar.toPersianDigits(tStr)} ✕") }
+                            )
+                        }
+                        OutlinedButton(onClick = {
+                            TimePickerDialog(context, { _, h, m ->
+                                val formatted = "%02d:%02d".format(h, m)
+                                state = state.copy(muraqabahMiddayTimes = (state.muraqabahMiddayTimes + formatted).distinct())
+                                onSave(state, null, null)
+                            }, 13, 0, true).show()
+                        }) { Text("+ افزودن ساعت") }
+                    }
+
+                    HorizontalDivider()
+
+                    // Muhasabah section
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Text("اعلان محاسبه شب", fontWeight = FontWeight.Bold)
+                        Switch(checked = state.muhasabahNotifEnabled, onCheckedChange = {
+                            state = state.copy(muhasabahNotifEnabled = it)
+                            onSave(state, null, null)
+                        })
+                    }
+                    OutlinedTextField(
+                        value = state.muhasabahTitle,
+                        onValueChange = { state = state.copy(muhasabahTitle = it) },
+                        label = { Text("عنوان اعلان محاسبه") },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true
+                    )
+                    OutlinedTextField(
+                        value = state.muhasabahBody,
+                        onValueChange = { state = state.copy(muhasabahBody = it) },
+                        label = { Text("متن توضیح اعلان محاسبه") },
+                        modifier = Modifier.fillMaxWidth(),
+                        maxLines = 2
+                    )
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        OutlinedButton(onClick = {
+                            TimePickerDialog(context, { _, h, m ->
+                                state = state.copy(muhasabahHour = h, muhasabahMinute = m)
+                                onSave(state, null, null)
+                            }, state.muhasabahHour, state.muhasabahMinute, true).show()
+                        }) {
+                            Text("ساعت: ${TripleCalendar.toPersianDigits("%02d:%02d".format(state.muhasabahHour, state.muhasabahMinute))}")
+                        }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Checkbox(checked = state.muhasabahInDailyTasks, onCheckedChange = { checked ->
+                                val next = state.copy(muhasabahInDailyTasks = checked)
+                                state = next
+                                if (checked) {
+                                    val defTask = state.muhasabahTaskId?.let { id -> tasks.find { it.id == id } } ?: TaskItem(
+                                        title = state.muhasabahTitle.ifBlank { "محاسبه شب" },
+                                        note = state.muhasabahBody,
+                                        startDateKey = today.toKey(),
+                                        repeatType = RepeatType.DAILY,
+                                        reminderEnabled = true,
+                                        reminderHour = state.muhasabahHour,
+                                        reminderMinute = state.muhasabahMinute
+                                    )
+                                    onSave(next, defTask, false)
+                                } else {
+                                    onSave(next, null, false)
+                                }
+                            })
+                            Text("در کارهای روزانه", fontSize = 12.sp)
+                        }
+                    }
+                    if (state.muhasabahInDailyTasks) {
+                        TextButton(onClick = { editingDailyForMusharatah = false }) { Text("ویرایش جزئیات کار روزانه محاسبه (اهمیت، برچسب، تکرار...)") }
+                    }
+
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                        Button(onClick = {
+                            onSave(state, null, null)
+                            onDismiss()
+                        }) { Text("ذخیره و بستن") }
+                    }
+                }
+            }
+        }
+    }
+
+    editingDailyForMusharatah?.let { isMush ->
+        val existingId = if (isMush) state.musharatahTaskId else state.muhasabahTaskId
+        val baseTask = existingId?.let { id -> tasks.find { it.id == id } } ?: TaskItem(
+            title = if (isMush) state.musharatahTitle else state.muhasabahTitle,
+            note = if (isMush) state.musharatahBody else state.muhasabahBody,
+            startDateKey = today.toKey(),
+            repeatType = RepeatType.DAILY,
+            reminderEnabled = true,
+            reminderHour = if (isMush) state.musharatahHour else state.muhasabahHour,
+            reminderMinute = if (isMush) state.musharatahMinute else state.muhasabahMinute
+        )
+        AddEditTaskDialog(
+            initialDate = today,
+            existingTask = baseTask,
+            labels = labels,
+            onCreateLabel = onCreateLabel,
+            onDismiss = { editingDailyForMusharatah = null },
+            onSave = { task ->
+                val updated = if (isMush) state.copy(musharatahInDailyTasks = true) else state.copy(muhasabahInDailyTasks = true)
+                state = updated
+                onSave(updated, task, isMush)
+                editingDailyForMusharatah = null
+            }
+        )
+    }
+}
+
+@Composable
+private fun SmallBadge(text: String, color: Color) {
+    Box(
+        modifier = Modifier
+            .clip(RoundedCornerShape(16.dp))
+            .background(color.copy(alpha = 0.13f))
+            .padding(horizontal = 8.dp, vertical = 2.dp)
+    ) {
+        Text(text, style = MaterialTheme.typography.labelSmall, color = color, fontWeight = FontWeight.Medium)
+    }
+}
