@@ -190,6 +190,11 @@ object TripleCalendar {
         return "${toPersianDigits(date.day)} $mName ${toPersianDigits(date.year)}"
     }
 
+    fun formatJalaliShort(date: CalendarDate): String {
+        val mName = jalaliMonths.getOrElse(date.month - 1) { "" }
+        return "${toPersianDigits(date.day)} $mName"
+    }
+
     fun formatGregorianFull(date: CalendarDate): String {
         val mName = gregorianMonths.getOrElse(date.month - 1) { "" }
         return "${toPersianDigits(date.day)} $mName ${toPersianDigits(date.year)}"
