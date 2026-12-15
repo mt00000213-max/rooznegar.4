@@ -130,6 +130,8 @@ fun MoralScreen(
         TripleCalendar.jdnToJalali(jdn + 1)
     }
     val cornerDp = LocalCardCornerDp.current.dp
+    val focusManager = LocalFocusManager.current
+    val keyboardController = LocalSoftwareKeyboardController.current
 
     var selectedSubTab by remember { mutableIntStateOf(0) }
     var showAddEditDialog by remember { mutableStateOf(false) }
