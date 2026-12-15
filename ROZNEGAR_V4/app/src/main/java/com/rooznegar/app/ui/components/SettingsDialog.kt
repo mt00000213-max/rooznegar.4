@@ -452,7 +452,19 @@ fun SettingsDialog(
                                             }
                                         )
                                     }
-                                    SettingsSectionCard(title = "پشتیبان‌گیری و بازیابی") {
+                                }
+
+                                HorizontalDivider()
+
+                                Card(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = RoundedCornerShape(14.dp),
+                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.6f)),
+                                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f))
+                                ) {
+                                    Column(modifier = Modifier.fillMaxWidth().padding(12.dp)) {
+                                        Text("پشتیبان‌گیری و بازیابی", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                        Spacer(modifier = Modifier.height(4.dp))
                                         Text(
                                             "تمام کارها، نمازها، پروژه‌ها و عهدهای خودنگار را در یک فایل ذخیره یا بازیابی کنید.",
                                             fontSize = 11.sp,
