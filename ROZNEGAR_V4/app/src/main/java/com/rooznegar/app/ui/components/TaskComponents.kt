@@ -16,6 +16,7 @@ import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.HorizontalRule
 import androidx.compose.material.icons.filled.NotificationsNone
+import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
@@ -41,6 +42,7 @@ fun TaskCard(
     dateKey: String,
     onToggleDone: () -> Unit,
     onTogglePartial: () -> Unit,
+    onToggleExcused: (() -> Unit)? = null,
     onEdit: () -> Unit,
     onDelete: () -> Unit
 ) {
@@ -52,12 +54,14 @@ fun TaskCard(
     val status = task.statusOn(dateKey)
     val isDone = status == TaskStatus.DONE
     val isPartial = status == TaskStatus.PARTIAL
+    val isExcused = status == TaskStatus.EXCUSED
     val labelColor = Color(label?.colorHex ?: 0xFF64748B)
 
     val checkBg by animateColorAsState(
         targetValue = when (status) {
             TaskStatus.DONE -> MaterialTheme.colorScheme.primary
             TaskStatus.PARTIAL -> Color(0xFFD97706)
+            TaskStatus.EXCUSED -> Color(0xFF0284C7)
             else -> Color.Transparent
         },
         label = "checkBg"
@@ -100,6 +104,7 @@ fun TaskCard(
             ) {
                 if (isDone) Icon(Icons.Default.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(15.dp))
                 else if (isPartial) Icon(Icons.Default.HorizontalRule, contentDescription = null, tint = Color.White, modifier = Modifier.size(15.dp))
+                else if (isExcused) Icon(Icons.Default.Pause, contentDescription = null, tint = Color.White, modifier = Modifier.size(14.dp))
             }
 
             Spacer(modifier = Modifier.width(12.dp))
@@ -167,6 +172,17 @@ fun TaskCard(
                         }
                     }
 
+                    if (isExcused) {
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(20.dp))
+                                .background(Color(0xFF0284C7).copy(alpha = 0.14f))
+                                .padding(horizontal = 8.dp, vertical = 2.dp)
+                        ) {
+                            Text("استراحت • زنجیره محفوظ", style = MaterialTheme.typography.labelSmall, color = Color(0xFF0284C7), fontWeight = FontWeight.Medium)
+                        }
+                    }
+
                     if (label != null) {
                         Box(
                             modifier = Modifier
@@ -193,6 +209,20 @@ fun TaskCard(
                             Text(TripleCalendar.toPersianDigits("%02d:%02d".format(task.reminderHour, task.reminderMinute)), style = MaterialTheme.typography.labelSmall, color = Color(0xFFD97706))
                         }
                     }
+                }
+            }
+
+            if (task.repeatType != RepeatType.NONE && onToggleExcused != null) {
+                TextButton(
+                    onClick = onToggleExcused,
+                    contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp),
+                    modifier = Modifier.defaultMinSize(minWidth = 1.dp, minHeight = 1.dp)
+                ) {
+                    Text(
+                        if (isExcused) "عادی" else "استراحت",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (isExcused) Color(0xFF0284C7) else MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
             }
 

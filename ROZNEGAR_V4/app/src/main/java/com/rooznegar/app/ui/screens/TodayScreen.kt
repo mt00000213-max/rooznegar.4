@@ -10,6 +10,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
@@ -21,13 +22,17 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.rooznegar.app.calendar.CalendarDate
+import com.rooznegar.app.calendar.PersianOccasions
 import com.rooznegar.app.calendar.TripleCalendar
 import com.rooznegar.app.model.*
 import com.rooznegar.app.ui.components.AddEditProjectDialog
@@ -53,10 +58,16 @@ fun TodayScreen(
     onOpenMissedMuhasabah: (CalendarDate) -> Unit,
     onSelectMood: (MoodLevel) -> Unit,
     onUpdatePrayer: (PrayerType, PrayerEntry) -> Unit,
+    isTodayClosed: Boolean,
+    onToggleCloseToday: () -> Unit,
+    overdueOccurrences: List<OverdueOccurrence>,
+    onOpenSearch: () -> Unit,
     onToggleDone: (String, String) -> Unit,
     onTogglePartial: (String, String) -> Unit,
-    onResolveOverdue: (TaskItem, String) -> Unit,
-    onMoveOverdueCustomDate: (TaskItem, CalendarDate) -> Unit,
+    onToggleExcused: (String, String) -> Unit,
+    onResolveOverdueOccurrence: (OverdueOccurrence, String) -> Unit,
+    onBatchResolveOverdue: (List<OverdueOccurrence>, String) -> Unit,
+    onMoveOverdueOccurrencesCustomDate: (List<OverdueOccurrence>, CalendarDate) -> Unit,
     onSaveProject: (ProjectItem) -> Unit,
     onUpdateProjectProgress: (String, Int) -> Unit,
     onDeleteProject: (String) -> Unit,
@@ -75,11 +86,15 @@ fun TodayScreen(
     var editingProject by remember { mutableStateOf<ProjectItem?>(null) }
     var directInputProject by remember { mutableStateOf<ProjectItem?>(null) }
     var directInputText by remember { mutableStateOf("") }
-    var customMoveTask by remember { mutableStateOf<TaskItem?>(null) }
+    var customMoveOccurrences by remember { mutableStateOf<List<OverdueOccurrence>>(emptyList()) }
+    var selectedOverdueKeys by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var showCloseSummaryDialog by remember { mutableStateOf(false) }
 
     val todayKey = today.toKey()
-    val todayJdn = TripleCalendar.jalaliToJdn(today.year, today.month, today.day)
     val triple = TripleCalendar.getTripleInfo(today, hijriOffsetDays)
+    val todayOccasions = remember(triple.jalali, triple.hijri) {
+        PersianOccasions.getOccasions(triple.jalali, triple.hijri)
+    }
 
     val dueToday = tasks.filter { it.isDueOn(today) }
     val filtered = if (selectedLabelId == null) dueToday else dueToday.filter { it.labelId == selectedLabelId }
@@ -87,18 +102,6 @@ fun TodayScreen(
         compareBy<TaskItem> { it.statusOn(todayKey) == TaskStatus.DONE }
             .thenBy { it.priority.sortOrder }
     )
-
-    val overdueTasks = tasks.filter { t ->
-        if (t.repeatType != RepeatType.NONE) false
-        else {
-            val sd = CalendarDate.fromKey(t.startDateKey)
-            if (sd == null) false
-            else {
-                val sJdn = TripleCalendar.jalaliToJdn(sd.year, sd.month, sd.day)
-                sJdn < todayJdn && t.statusOn(t.startDateKey) == TaskStatus.NONE
-            }
-        }
-    }
 
     val completedCount = dueToday.count { it.statusOn(todayKey) == TaskStatus.DONE }
     val totalCount = dueToday.size
@@ -138,8 +141,13 @@ fun TodayScreen(
                                 color = Color.White.copy(alpha = 0.85f), style = MaterialTheme.typography.bodySmall
                             )
                         }
-                        IconButton(onClick = onOpenSettings) {
-                            Icon(Icons.Default.Settings, contentDescription = "تنظیمات", tint = Color.White)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            IconButton(onClick = onOpenSearch) {
+                                Icon(Icons.Default.Search, contentDescription = "جستجو", tint = Color.White)
+                            }
+                            IconButton(onClick = onOpenSettings) {
+                                Icon(Icons.Default.Settings, contentDescription = "تنظیمات", tint = Color.White)
+                            }
                         }
                     }
                     Spacer(modifier = Modifier.height(12.dp))
@@ -150,10 +158,53 @@ fun TodayScreen(
                         color = Color.White, trackColor = Color.White.copy(alpha = 0.25f)
                     )
                     Spacer(modifier = Modifier.height(6.dp))
-                    Text(
-                        text = "${TripleCalendar.toPersianDigits(completedCount)} از ${TripleCalendar.toPersianDigits(totalCount)} کار امروز انجام شده",
-                        color = Color.White, style = MaterialTheme.typography.bodySmall
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "${TripleCalendar.toPersianDigits(completedCount)} از ${TripleCalendar.toPersianDigits(totalCount)} کار امروز انجام شده",
+                            color = Color.White, style = MaterialTheme.typography.bodySmall
+                        )
+                        Surface(
+                            onClick = {
+                                val wasClosed = isTodayClosed
+                                onToggleCloseToday()
+                                if (!wasClosed) showCloseSummaryDialog = true
+                            },
+                            shape = RoundedCornerShape(20.dp),
+                            color = if (isTodayClosed) Color.White else Color.White.copy(alpha = 0.2f)
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Icon(
+                                    imageVector = if (isTodayClosed) Icons.Default.Lock else Icons.Default.DoneAll,
+                                    contentDescription = null,
+                                    tint = if (isTodayClosed) MaterialTheme.colorScheme.primary else Color.White,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                                Text(
+                                    text = if (isTodayClosed) "امروز بسته شد (بازگشایی)" else "بستن و ثبت امروز",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (isTodayClosed) MaterialTheme.colorScheme.primary else Color.White
+                                )
+                            }
+                        }
+                    }
+                    if (todayOccasions.isNotEmpty()) {
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = todayOccasions.joinToString(" • ") { it.title },
+                            color = Color.White.copy(alpha = 0.92f),
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Medium
+                        )
+                    }
                 }
             }
         }
@@ -244,7 +295,7 @@ fun TodayScreen(
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text("کارهای عقب‌افتاده", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                            val totalOverdueCount = overdueTasks.size + missedMuhasabahDates.size
+                            val totalOverdueCount = overdueOccurrences.size + missedMuhasabahDates.size
                             if (totalOverdueCount > 0) {
                                 Box(
                                     modifier = Modifier.clip(RoundedCornerShape(10.dp)).background(Color(0xFFEF4444).copy(alpha = 0.14f)).padding(horizontal = 8.dp, vertical = 2.dp)
@@ -258,7 +309,7 @@ fun TodayScreen(
 
                     if (overdueExpanded) {
                         Spacer(modifier = Modifier.height(8.dp))
-                        if (overdueTasks.isEmpty() && missedMuhasabahDates.isEmpty()) {
+                        if (overdueOccurrences.isEmpty() && missedMuhasabahDates.isEmpty()) {
                             Text("کار عقب‌افتاده‌ای ندارید!", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         } else {
                             missedMuhasabahDates.forEach { md ->
@@ -278,18 +329,119 @@ fun TodayScreen(
                                     ) { Text("تکمیل سریع", fontSize = 11.sp) }
                                 }
                             }
-                            overdueTasks.forEach { ot ->
-                                var showMoveMenu by remember { mutableStateOf(false) }
+                            if (overdueOccurrences.isNotEmpty()) {
+                                val allKeys = overdueOccurrences.map { "${it.task.id}__${it.date.toKey()}" }.toSet()
+                                val selectedList = overdueOccurrences.filter { "${it.task.id}__${it.date.toKey()}" in selectedOverdueKeys }
+                                var showBatchMoveMenu by remember { mutableStateOf(false) }
+
                                 Row(
-                                    modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f))
+                                        .padding(horizontal = 8.dp, vertical = 6.dp),
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(ot.title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
-                                        CalendarDate.fromKey(ot.startDateKey)?.let { d ->
-                                            Text(TripleCalendar.formatJalaliFull(d), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        modifier = Modifier.clickable {
+                                            selectedOverdueKeys = if (selectedOverdueKeys.size == allKeys.size) emptySet() else allKeys
                                         }
+                                    ) {
+                                        Checkbox(
+                                            checked = selectedOverdueKeys.isNotEmpty() && selectedOverdueKeys.size == allKeys.size,
+                                            onCheckedChange = { checked ->
+                                                selectedOverdueKeys = if (checked) allKeys else emptySet()
+                                            },
+                                            modifier = Modifier.size(24.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                        Text(
+                                            text = if (selectedList.isEmpty()) "انتخاب گروهی" else "${TripleCalendar.toPersianDigits(selectedList.size)} مورد انتخاب شد",
+                                            style = MaterialTheme.typography.labelMedium,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    }
+                                    if (selectedList.isNotEmpty()) {
+                                        Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
+                                            Box {
+                                                TextButton(
+                                                    onClick = { showBatchMoveMenu = true },
+                                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                                                    modifier = Modifier.height(30.dp)
+                                                ) { Text("انتقال", fontSize = 11.sp, color = Color(0xFF2563EB)) }
+                                                DropdownMenu(expanded = showBatchMoveMenu, onDismissRequest = { showBatchMoveMenu = false }) {
+                                                    DropdownMenuItem(text = { Text("انتقال همه به امروز") }, onClick = {
+                                                        showBatchMoveMenu = false
+                                                        onBatchResolveOverdue(selectedList, "TODAY")
+                                                        selectedOverdueKeys = emptySet()
+                                                    })
+                                                    DropdownMenuItem(text = { Text("انتقال همه به فردا") }, onClick = {
+                                                        showBatchMoveMenu = false
+                                                        onBatchResolveOverdue(selectedList, "TOMORROW")
+                                                        selectedOverdueKeys = emptySet()
+                                                    })
+                                                    DropdownMenuItem(text = { Text("انتقال به تاریخ دلخواه...") }, onClick = {
+                                                        showBatchMoveMenu = false
+                                                        customMoveOccurrences = selectedList
+                                                    })
+                                                }
+                                            }
+                                            TextButton(
+                                                onClick = {
+                                                    onBatchResolveOverdue(selectedList, "DISMISS")
+                                                    selectedOverdueKeys = emptySet()
+                                                },
+                                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                                                modifier = Modifier.height(30.dp)
+                                            ) { Text("انجام نشد", fontSize = 11.sp, color = Color(0xFFEF4444)) }
+                                            TextButton(
+                                                onClick = {
+                                                    onBatchResolveOverdue(selectedList, "DONE")
+                                                    selectedOverdueKeys = emptySet()
+                                                },
+                                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                                                modifier = Modifier.height(30.dp)
+                                            ) { Text("انجام شد", fontSize = 11.sp, color = Color(0xFF16A34A)) }
+                                        }
+                                    }
+                                }
+                                Spacer(modifier = Modifier.height(4.dp))
+                            }
+                            overdueOccurrences.forEach { occ ->
+                                val occKey = "${occ.task.id}__${occ.date.toKey()}"
+                                val isChecked = occKey in selectedOverdueKeys
+                                var showMoveMenu by remember { mutableStateOf(false) }
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Checkbox(
+                                        checked = isChecked,
+                                        onCheckedChange = { checked ->
+                                            selectedOverdueKeys = if (checked) selectedOverdueKeys + occKey else selectedOverdueKeys - occKey
+                                        },
+                                        modifier = Modifier.size(24.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                            Text(occ.task.title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+                                            if (occ.task.repeatType != RepeatType.NONE) {
+                                                Text(
+                                                    "تکرارشونده",
+                                                    fontSize = 10.sp,
+                                                    color = MaterialTheme.colorScheme.primary,
+                                                    modifier = Modifier
+                                                        .clip(RoundedCornerShape(6.dp))
+                                                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f))
+                                                        .padding(horizontal = 5.dp, vertical = 1.dp)
+                                                )
+                                            }
+                                        }
+                                        Text(TripleCalendar.formatJalaliFull(occ.date), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     }
                                     Row {
                                         Box {
@@ -297,15 +449,15 @@ fun TodayScreen(
                                                 Icon(Icons.Default.Schedule, contentDescription = "تغییر زمان", tint = Color(0xFF2563EB), modifier = Modifier.size(18.dp))
                                             }
                                             DropdownMenu(expanded = showMoveMenu, onDismissRequest = { showMoveMenu = false }) {
-                                                DropdownMenuItem(text = { Text("انتقال به امروز") }, onClick = { showMoveMenu = false; onResolveOverdue(ot, "TODAY") })
-                                                DropdownMenuItem(text = { Text("انتقال به فردا") }, onClick = { showMoveMenu = false; onResolveOverdue(ot, "TOMORROW") })
-                                                DropdownMenuItem(text = { Text("انتقال به تاریخ دلخواه...") }, onClick = { showMoveMenu = false; customMoveTask = ot })
+                                                DropdownMenuItem(text = { Text("انتقال به امروز") }, onClick = { showMoveMenu = false; onResolveOverdueOccurrence(occ, "TODAY") })
+                                                DropdownMenuItem(text = { Text("انتقال به فردا") }, onClick = { showMoveMenu = false; onResolveOverdueOccurrence(occ, "TOMORROW") })
+                                                DropdownMenuItem(text = { Text("انتقال به تاریخ دلخواه...") }, onClick = { showMoveMenu = false; customMoveOccurrences = listOf(occ) })
                                             }
                                         }
-                                        IconButton(onClick = { onResolveOverdue(ot, "DISMISS") }, modifier = Modifier.size(32.dp)) {
+                                        IconButton(onClick = { onResolveOverdueOccurrence(occ, "DISMISS") }, modifier = Modifier.size(32.dp)) {
                                             Icon(Icons.Default.Close, contentDescription = "انجام نشده", tint = Color(0xFFEF4444), modifier = Modifier.size(18.dp))
                                         }
-                                        IconButton(onClick = { onResolveOverdue(ot, "DONE") }, modifier = Modifier.size(32.dp)) {
+                                        IconButton(onClick = { onResolveOverdueOccurrence(occ, "DONE") }, modifier = Modifier.size(32.dp)) {
                                             Icon(Icons.Default.Check, contentDescription = "انجام شد", tint = Color(0xFF16A34A), modifier = Modifier.size(18.dp))
                                         }
                                     }
@@ -474,6 +626,7 @@ fun TodayScreen(
                     task = task, label = lbl, dateKey = todayKey,
                     onToggleDone = { onToggleDone(task.id, todayKey) },
                     onTogglePartial = { onTogglePartial(task.id, todayKey) },
+                    onToggleExcused = { onToggleExcused(task.id, todayKey) },
                     onEdit = { onEditTask(task) }, onDelete = { onDeleteTask(task.id) }
                 )
             }
@@ -522,17 +675,22 @@ fun TodayScreen(
 
     if (directInputProject != null) {
         val p = directInputProject!!
+        val focusManager = LocalFocusManager.current
+        val keyboardController = LocalSoftwareKeyboardController.current
         AlertDialog(
             onDismissRequest = { directInputProject = null },
             title = { Text("ثبت دقیق پیشرفت: ${p.title}", fontSize = 16.sp, fontWeight = FontWeight.Bold) },
             text = {
-                OutlinedTextField(
-                    value = directInputText,
-                    onValueChange = { directInputText = it.filter { c -> c.isDigit() } },
-                    label = { Text("تعداد ${p.unit.labelFa} انجام‌شده (از ${p.totalTarget})") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    singleLine = true, modifier = Modifier.fillMaxWidth()
-                )
+                Box(modifier = Modifier.pointerInput(Unit) { detectTapGestures(onTap = { focusManager.clearFocus(); keyboardController?.hide() }) }) {
+                    OutlinedTextField(
+                        value = directInputText,
+                        onValueChange = { directInputText = it.filter { c -> c.isDigit() } },
+                        label = { Text("تعداد ${p.unit.labelFa} انجام‌شده (از ${p.totalTarget})") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
+                        keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus(); keyboardController?.hide() }),
+                        singleLine = true, modifier = Modifier.fillMaxWidth()
+                    )
+                }
             },
             confirmButton = {
                 Button(onClick = {
@@ -545,14 +703,70 @@ fun TodayScreen(
         )
     }
 
-    if (customMoveTask != null) {
-        val taskToMove = customMoveTask!!
+    if (customMoveOccurrences.isNotEmpty()) {
+        val listToMove = customMoveOccurrences
         JalaliDatePickerDialog(
             initialDate = today,
-            onDismiss = { customMoveTask = null },
+            onDismiss = { customMoveOccurrences = emptyList() },
             onSelectDate = { picked ->
-                onMoveOverdueCustomDate(taskToMove, picked)
-                customMoveTask = null
+                onMoveOverdueOccurrencesCustomDate(listToMove, picked)
+                customMoveOccurrences = emptyList()
+                selectedOverdueKeys = emptySet()
+            }
+        )
+    }
+
+    if (showCloseSummaryDialog) {
+        val performedPrayers = PrayerType.entries.count { todayPrayers[it]?.status == PrayerStatus.PERFORMED }
+        val pct = if (totalCount == 0) 100 else (completedCount * 100) / totalCount
+        val cheerMsg = when {
+            totalCount == 0 -> "امروز با آرامش بسته شد؛ فردا با انرژی تازه شروع کن!"
+            pct >= 80 -> "دمت گرم! یک روز پربار و درخشان را ثبت کردی."
+            pct >= 50 -> "خسته نباشی! بخش مهمی از کارهایت را جلو بردی."
+            else -> "خسته نباشی؛ همین که امروز را جمع‌بندی کردی یک قدم رو به جلوست."
+        }
+        AlertDialog(
+            onDismissRequest = { showCloseSummaryDialog = false },
+            title = {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Icon(Icons.Default.Verified, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                    Text("کارنامه امروز ثبت شد", fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                }
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(cheerMsg, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.25f),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text(
+                                "کارهای امروز: ${TripleCalendar.toPersianDigits(completedCount)} از ${TripleCalendar.toPersianDigits(totalCount)} (${TripleCalendar.toPersianDigits(pct)}٪)",
+                                style = MaterialTheme.typography.bodySmall,
+                                fontWeight = FontWeight.Bold
+                            )
+                            LinearProgressIndicator(
+                                progress = { if (totalCount == 0) 1f else completedCount.toFloat() / totalCount },
+                                modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp))
+                            )
+                            Text(
+                                "کار عمیق: ${TripleCalendar.toPersianDigits(deepWorkMinutesToday)} دقیقه  •  نماز ثبت‌شده: ${TripleCalendar.toPersianDigits(performedPrayers)} از ۵",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                    Text(
+                        "هر زمان نیاز داشتی می‌توانی از بالای صفحه روز را بازگشایی و ویرایش کنی.",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            },
+            confirmButton = {
+                Button(onClick = { showCloseSummaryDialog = false }) { Text("عالی، ثبت شد") }
             }
         )
     }

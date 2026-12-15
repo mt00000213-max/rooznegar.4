@@ -4,6 +4,9 @@ import android.app.TimePickerDialog
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -20,7 +23,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -418,6 +426,9 @@ fun MoralScreen(
                                         placeholder = { Text("یک خط درباره حال یا حواس‌پرتی الان...") },
                                         modifier = Modifier.weight(1f),
                                         singleLine = true
+                                    ,
+                                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                                        keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus(); keyboardController?.hide() })
                                     )
                                     Button(
                                         onClick = {
@@ -861,6 +872,8 @@ private fun MuhasabahCovenantCard(
     onUpdateLog: (CovenantDailyLog) -> Unit,
     onApplyMuaqabah: (MuaqabahTarget) -> Unit
 ) {
+    val focusManager = LocalFocusManager.current
+    val keyboardController = LocalSoftwareKeyboardController.current
     val recorded = log.isRecorded(covenant)
     val met = log.meetsThreshold(covenant)
     val needsMuaqabah = recorded && !met
@@ -915,6 +928,9 @@ private fun MuhasabahCovenantCard(
                     placeholder = { Text("محرک یا علت کوتاه...") },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true
+                ,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus(); keyboardController?.hide() })
                 )
 
                 val mTitle = covenant.muaqabahTitle.ifBlank { "جبران: ${covenant.title}" }
@@ -1131,6 +1147,8 @@ private fun AddEditCovenantDialog(
     onDismiss: () -> Unit,
     onSave: (CovenantItem, TaskItem?) -> Unit
 ) {
+    val focusManager = LocalFocusManager.current
+    val keyboardController = LocalSoftwareKeyboardController.current
     var title by remember { mutableStateOf(existing?.title ?: "") }
     var description by remember { mutableStateOf(existing?.description ?: "") }
     var type by remember { mutableStateOf(existing?.type ?: CovenantType.YES_NO) }
@@ -1188,6 +1206,9 @@ private fun AddEditCovenantDialog(
                         label = { Text("عنوان عهد") },
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true
+                    ,
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                        keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus(); keyboardController?.hide() })
                     )
 
                     OutlinedTextField(
@@ -1196,6 +1217,9 @@ private fun AddEditCovenantDialog(
                         label = { Text("توضیح کوتاه (اختیاری)") },
                         modifier = Modifier.fillMaxWidth(),
                         maxLines = 2
+                    ,
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                        keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus(); keyboardController?.hide() })
                     )
 
                     Text("مدل محاسبه:", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
@@ -1242,6 +1266,9 @@ private fun AddEditCovenantDialog(
                                 label = { Text("عدد مطلوب") },
                                 modifier = Modifier.weight(1f),
                                 singleLine = true
+                            ,
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
+                                keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus(); keyboardController?.hide() })
                             )
                             OutlinedTextField(
                                 value = minThresholdText,
@@ -1249,6 +1276,9 @@ private fun AddEditCovenantDialog(
                                 label = { Text("حد کف معاتبه") },
                                 modifier = Modifier.weight(1f),
                                 singleLine = true
+                            ,
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
+                                keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus(); keyboardController?.hide() })
                             )
                         }
                     } else if (type == CovenantType.ABSTINENCE) {
@@ -1258,6 +1288,9 @@ private fun AddEditCovenantDialog(
                             label = { Text("حد کف لغزش مجاز (۰ = پاکِ کامل)") },
                             modifier = Modifier.fillMaxWidth(),
                             singleLine = true
+                        ,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
+                            keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus(); keyboardController?.hide() })
                         )
                     } else if (type == CovenantType.QUALITY) {
                         Text("حد کف امتیاز (۱ تا ۵):", style = MaterialTheme.typography.labelMedium)
@@ -1292,6 +1325,9 @@ private fun AddEditCovenantDialog(
                             label = { Text("تعداد روز دوره") },
                             modifier = Modifier.fillMaxWidth(),
                             singleLine = true
+                        ,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
+                            keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus(); keyboardController?.hide() })
                         )
                     }
 
@@ -1302,6 +1338,9 @@ private fun AddEditCovenantDialog(
                         placeholder = { Text("مثلاً: ۵۰ صلوات یا ۲ رکعت نماز جبرانی") },
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true
+                    ,
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                        keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus(); keyboardController?.hide() })
                     )
 
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
@@ -1436,6 +1475,8 @@ private fun MoralNotificationSettingsDialog(
     onSave: (MoralModuleSettings, TaskItem?, Boolean?) -> Unit,
     onDismiss: () -> Unit
 ) {
+    val focusManager = LocalFocusManager.current
+    val keyboardController = LocalSoftwareKeyboardController.current
     val context = LocalContext.current
     var state by remember { mutableStateOf(moralSettings) }
     var editingDailyForMusharatah by remember { mutableStateOf<Boolean?>(null) }
@@ -1466,6 +1507,9 @@ private fun MoralNotificationSettingsDialog(
                         label = { Text("عنوان اعلان مشارطه") },
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true
+                    ,
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                        keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus(); keyboardController?.hide() })
                     )
                     OutlinedTextField(
                         value = state.musharatahBody,
@@ -1473,6 +1517,9 @@ private fun MoralNotificationSettingsDialog(
                         label = { Text("متن توضیح اعلان مشارطه") },
                         modifier = Modifier.fillMaxWidth(),
                         maxLines = 2
+                    ,
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                        keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus(); keyboardController?.hide() })
                     )
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         OutlinedButton(onClick = {
@@ -1556,6 +1603,9 @@ private fun MoralNotificationSettingsDialog(
                         label = { Text("عنوان اعلان محاسبه") },
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true
+                    ,
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                        keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus(); keyboardController?.hide() })
                     )
                     OutlinedTextField(
                         value = state.muhasabahBody,
@@ -1563,6 +1613,9 @@ private fun MoralNotificationSettingsDialog(
                         label = { Text("متن توضیح اعلان محاسبه") },
                         modifier = Modifier.fillMaxWidth(),
                         maxLines = 2
+                    ,
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                        keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus(); keyboardController?.hide() })
                     )
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         OutlinedButton(onClick = {

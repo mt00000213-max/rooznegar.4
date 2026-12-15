@@ -38,6 +38,8 @@ import com.rooznegar.app.notifications.NotificationScheduler
 import com.rooznegar.app.ui.components.AddEditProjectDialog
 import com.rooznegar.app.ui.components.AddEditTaskDialog
 import com.rooznegar.app.ui.components.DeepWorkDialog
+import com.rooznegar.app.ui.components.GlobalSearchDialog
+import com.rooznegar.app.ui.components.OnboardingTourDialog
 import com.rooznegar.app.ui.components.SettingsDialog
 import com.rooznegar.app.ui.screens.CalendarScreen
 import com.rooznegar.app.ui.screens.StatsScreen
@@ -118,9 +120,14 @@ fun RoozNegarApp(
     var dialogTargetDate by remember { mutableStateOf(today) }
     var showSettings by remember { mutableStateOf(false) }
     var showDeepWorkDialog by remember { mutableStateOf(false) }
+    var showGlobalSearch by remember { mutableStateOf(false) }
+    var showOnboardingTour by remember { mutableStateOf(!settings.hasSeenOnboarding) }
     var missedMuhasabahDate by remember { mutableStateOf<CalendarDate?>(null) }
     val missedMuhasabahDates = remember(covenants, moralSettings, today) {
         repository.missedMuhasabahDates(today)
+    }
+    val overdueOccurrences = remember(tasks, today) {
+        repository.overdueOccurrences(today)
     }
 
     LaunchedEffect(widgetAddDateKey) {
@@ -135,6 +142,38 @@ fun RoozNegarApp(
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) {
             NotificationScheduler.sendTestNotification(context)
+        }
+    }
+
+    val exportBackupLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        if (uri != null) {
+            try {
+                val data = repository.exportBackupJson()
+                context.contentResolver.openOutputStream(uri)?.use { out ->
+                    out.write(data.toByteArray(Charsets.UTF_8))
+                }
+                Toast.makeText(context, "پشتیبان با موفقیت ذخیره شد", Toast.LENGTH_SHORT).show()
+            } catch (_: Exception) {
+                Toast.makeText(context, "خطا در ذخیره فایل پشتیبان", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    val importBackupLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            try {
+                val jsonText = context.contentResolver.openInputStream(uri)?.use { inp ->
+                    inp.bufferedReader(Charsets.UTF_8).readText()
+                } ?: ""
+                val ok = repository.importBackupJson(jsonText)
+                Toast.makeText(
+                    context,
+                    if (ok) "اطلاعات با موفقیت بازیابی شد" else "فایل پشتیبان معتبر نیست",
+                    Toast.LENGTH_SHORT
+                ).show()
+            } catch (_: Exception) {
+                Toast.makeText(context, "خطا در خواندن فایل پشتیبان", Toast.LENGTH_SHORT).show()
+            }
         }
     }
 
@@ -217,17 +256,33 @@ fun RoozNegarApp(
                     onOpenMissedMuhasabah = { d -> missedMuhasabahDate = d },
                     onSelectMood = { m -> repository.setMood(today.toKey(), m) },
                     onUpdatePrayer = { pt, entry -> repository.updatePrayer(today.toKey(), pt, entry) },
+                    isTodayClosed = today.toKey() in settings.closedDates,
+                    onToggleCloseToday = { repository.toggleCloseDay(today.toKey()) },
+                    overdueOccurrences = overdueOccurrences,
+                    onOpenSearch = { showGlobalSearch = true },
                     onToggleDone = { id, key -> repository.toggleTaskDone(id, key) },
                     onTogglePartial = { id, key -> repository.toggleTaskPartial(id, key) },
-                    onResolveOverdue = { task, action ->
+                    onToggleExcused = { id, key -> repository.toggleTaskExcused(id, key) },
+                    onResolveOverdueOccurrence = { occ, action ->
                         when (action) {
-                            "DONE" -> repository.setTaskStatus(task.id, task.startDateKey, TaskStatus.DONE)
-                            "DISMISS" -> repository.setTaskStatus(task.id, task.startDateKey, TaskStatus.DISMISSED)
-                            "TODAY" -> repository.moveTaskToDate(task.id, today)
-                            "TOMORROW" -> repository.moveTaskToDate(task.id, TripleCalendar.jdnToJalali(todayJdn + 1))
+                            "DONE" -> repository.resolveOverdueOccurrence(occ, "DONE")
+                            "DISMISS" -> repository.resolveOverdueOccurrence(occ, "DISMISS")
+                            "TODAY" -> repository.resolveOverdueOccurrence(occ, "MOVE", today)
+                            "TOMORROW" -> repository.resolveOverdueOccurrence(occ, "MOVE", TripleCalendar.jdnToJalali(todayJdn + 1))
                         }
                     },
-                    onMoveOverdueCustomDate = { task, picked -> repository.moveTaskToDate(task.id, picked) },
+                    onBatchResolveOverdue = { list, action ->
+                        val target = when (action) {
+                            "TODAY" -> today
+                            "TOMORROW" -> TripleCalendar.jdnToJalali(todayJdn + 1)
+                            else -> null
+                        }
+                        val mapped = if (target != null) "MOVE" else action
+                        list.forEach { occ -> repository.resolveOverdueOccurrence(occ, mapped, target) }
+                    },
+                    onMoveOverdueOccurrencesCustomDate = { list, picked ->
+                        list.forEach { occ -> repository.resolveOverdueOccurrence(occ, "MOVE", picked) }
+                    },
                     onSaveProject = { p -> repository.addOrUpdateProject(p, today) },
                     onUpdateProjectProgress = { pid, v -> repository.updateProjectProgress(pid, v) },
                     onDeleteProject = { pid -> repository.deleteProject(pid) },
@@ -251,8 +306,10 @@ fun RoozNegarApp(
                     onSaveNotebook = { repository.addOrUpdateNotebook(it) },
                     onDeleteNotebook = { repository.deleteNotebook(it) },
                     onSaveProjectOnDate = { p, date -> repository.addOrUpdateProject(p, date) },
+                    onOpenSearch = { showGlobalSearch = true },
                     onToggleDone = { id, key -> repository.toggleTaskDone(id, key) },
                     onTogglePartial = { id, key -> repository.toggleTaskPartial(id, key) },
+                    onToggleExcused = { id, key -> repository.toggleTaskExcused(id, key) },
                     onEditTask = { task ->
                         editingTask = task
                         dialogTargetDate = CalendarDate.fromKey(task.startDateKey) ?: selectedCalendarDate
@@ -363,6 +420,13 @@ fun RoozNegarApp(
             onUpdateSettings = { repository.updateSettings(it) },
             onAddQuote = { repository.addCustomQuote(it) },
             onRemoveQuote = { repository.removeCustomQuote(it) },
+            onExportBackup = {
+                exportBackupLauncher.launch("rooznegar_backup_${today.toKey()}.json")
+            },
+            onImportBackup = {
+                importBackupLauncher.launch(arrayOf("application/json", "*/*"))
+            },
+            onStartTour = { showOnboardingTour = true },
             onTestNotification = {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
                     ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
@@ -375,6 +439,40 @@ fun RoozNegarApp(
                 }
             },
             onDismiss = { showSettings = false }
+        )
+    }
+
+    if (showGlobalSearch) {
+        GlobalSearchDialog(
+            today = today,
+            hijriOffsetDays = settings.hijriOffsetDays,
+            tasks = tasks,
+            labels = labels,
+            notebooks = notebooks,
+            projects = projects,
+            covenants = covenants,
+            muraqabahNotes = muraqabahNotes,
+            onSelectTask = { task ->
+                editingTask = task
+                dialogTargetDate = CalendarDate.fromKey(task.startDateKey) ?: today
+                showTaskDialog = true
+            },
+            onJumpToDate = { d ->
+                selectedCalendarDate = d
+                currentTab = 1
+            },
+            onOpenKhodNegar = { currentTab = 2 },
+            onDismiss = { showGlobalSearch = false }
+        )
+    }
+
+    if (showOnboardingTour) {
+        OnboardingTourDialog(
+            onSwitchTab = { tab -> currentTab = tab },
+            onFinish = {
+                repository.markOnboardingSeen()
+                showOnboardingTour = false
+            }
         )
     }
 }

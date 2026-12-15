@@ -188,6 +188,19 @@ class TaskRepository(private val context: Context) {
         setTaskStatus(taskId, dateKey, next)
     }
 
+    fun toggleTaskExcused(taskId: String, dateKey: String) {
+        val task = _tasks.value.find { it.id == taskId } ?: return
+        val next = if (task.statusOn(dateKey) == TaskStatus.EXCUSED) TaskStatus.NONE else TaskStatus.EXCUSED
+        setTaskStatus(taskId, dateKey, next)
+    }
+
+    fun markOnboardingSeen() {
+        if (!_settings.value.hasSeenOnboarding) {
+            _settings.value = _settings.value.copy(hasSeenOnboarding = true)
+            save()
+        }
+    }
+
     fun updatePrayer(dateKey: String, type: PrayerType, entry: PrayerEntry) {
         val all = _prayers.value.toMutableMap()
         val dayMap = (all[dateKey] ?: emptyMap()).toMutableMap()
@@ -362,6 +375,83 @@ class TaskRepository(private val context: Context) {
     fun removeCustomQuote(quote: String) {
         val s = _settings.value
         updateSettings(s.copy(customQuotes = s.customQuotes.filterNot { it == quote }))
+    }
+
+    fun toggleCloseDay(dateKey: String) {
+        val cur = _settings.value
+        val next = if (dateKey in cur.closedDates) cur.closedDates - dateKey else cur.closedDates + dateKey
+        _settings.value = cur.copy(closedDates = next)
+        save()
+    }
+
+    fun overdueOccurrences(today: CalendarDate, lookbackDays: Int = 14): List<OverdueOccurrence> {
+        val todayJdn = TripleCalendar.jalaliToJdn(today.year, today.month, today.day)
+        val result = mutableListOf<OverdueOccurrence>()
+        _tasks.value.forEach { t ->
+            if (t.repeatType == RepeatType.NONE) {
+                val sd = CalendarDate.fromKey(t.startDateKey)
+                if (sd != null) {
+                    val sJdn = TripleCalendar.jalaliToJdn(sd.year, sd.month, sd.day)
+                    if (sJdn < todayJdn && t.statusOn(t.startDateKey) == TaskStatus.NONE) {
+                        result.add(OverdueOccurrence(t, sd))
+                    }
+                }
+            } else {
+                for (offset in 1..lookbackDays) {
+                    val d = TripleCalendar.jdnToJalali(todayJdn - offset)
+                    val dk = d.toKey()
+                    if (t.isDueOn(d) && t.statusOn(dk) == TaskStatus.NONE) {
+                        result.add(OverdueOccurrence(t, d))
+                    }
+                }
+            }
+        }
+        return result.sortedByDescending { TripleCalendar.jalaliToJdn(it.date.year, it.date.month, it.date.day) }
+    }
+
+    fun resolveOverdueOccurrence(occ: OverdueOccurrence, action: String, targetDate: CalendarDate? = null) {
+        val dk = occ.date.toKey()
+        when (action) {
+            "DONE" -> setTaskStatus(occ.task.id, dk, TaskStatus.DONE)
+            "DISMISS" -> setTaskStatus(occ.task.id, dk, TaskStatus.DISMISSED)
+            "MOVE" -> if (targetDate != null) {
+                if (occ.task.repeatType == RepeatType.NONE) {
+                    moveTaskToDate(occ.task.id, targetDate)
+                } else {
+                    setTaskStatus(occ.task.id, dk, TaskStatus.DISMISSED)
+                    addOrUpdateTask(
+                        occ.task.copy(
+                            id = java.util.UUID.randomUUID().toString(),
+                            startDateKey = targetDate.toKey(),
+                            endDateKey = null,
+                            repeatType = RepeatType.NONE,
+                            repeatDaysOfWeek = emptySet(),
+                            statusByDate = emptyMap()
+                        )
+                    )
+                }
+            }
+        }
+    }
+
+    fun exportBackupJson(): String {
+        save()
+        return if (dataFile.exists()) dataFile.readText(Charsets.UTF_8) else "{}"
+    }
+
+    fun importBackupJson(jsonText: String): Boolean {
+        return try {
+            val obj = JSONObject(jsonText)
+            if (!obj.has("tasks") && !obj.has("settings") && !obj.has("covenants")) return false
+            dataFile.writeText(obj.toString(), Charsets.UTF_8)
+            load()
+            syncUiPrefs(_settings.value)
+            NotificationScheduler.rescheduleAll(context, _tasks.value, _settings.value, _moralSettings.value)
+            RoozNegarWidgetProvider.refreshAll(context)
+            true
+        } catch (_: Exception) {
+            false
+        }
     }
 
     private fun logKey(covenantId: String, dateKey: String) = "${covenantId}__${dateKey}"
@@ -541,7 +631,11 @@ class TaskRepository(private val context: Context) {
         while (jdn >= startJdn && guard < 365) {
             val d = TripleCalendar.jdnToJalali(jdn)
             if (task.isDueOn(d)) {
-                if (task.statusOn(d.toKey()) == TaskStatus.DONE) streak++ else break
+                when (task.statusOn(d.toKey())) {
+                    TaskStatus.DONE -> streak++
+                    TaskStatus.EXCUSED -> { /* محافظ زنجیره */ }
+                    else -> break
+                }
             }
             jdn--
             guard++
@@ -647,6 +741,8 @@ class TaskRepository(private val context: Context) {
                 put("womenCycleEnabled", s.womenCycleEnabled)
                 put("cycleStartDateKey", s.cycleStartDateKey ?: JSONObject.NULL)
                 put("cycleLengthDays", s.cycleLengthDays)
+                put("closedDates", JSONArray(s.closedDates.toList()))
+                put("hasSeenOnboarding", s.hasSeenOnboarding)
             })
 
             val covArr = JSONArray()
@@ -872,7 +968,11 @@ class TaskRepository(private val context: Context) {
                     compactMode = s.optBoolean("compactMode", false),
                     womenCycleEnabled = s.optBoolean("womenCycleEnabled", false),
                     cycleStartDateKey = csKey,
-                    cycleLengthDays = s.optInt("cycleLengthDays", 30)
+                    cycleLengthDays = s.optInt("cycleLengthDays", 30),
+                    closedDates = buildSet {
+                        s.optJSONArray("closedDates")?.let { arr -> for (i in 0 until arr.length()) add(arr.getString(i)) }
+                    },
+                    hasSeenOnboarding = s.optBoolean("hasSeenOnboarding", false)
                 )
             }
 

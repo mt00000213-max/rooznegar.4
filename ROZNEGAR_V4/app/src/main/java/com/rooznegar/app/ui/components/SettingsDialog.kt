@@ -4,6 +4,9 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -17,6 +20,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -38,10 +45,15 @@ fun SettingsDialog(
     onAddQuote: (String) -> Unit,
     onRemoveQuote: (String) -> Unit,
     onTestNotification: () -> Unit,
+    onExportBackup: () -> Unit,
+    onImportBackup: () -> Unit,
+    onStartTour: () -> Unit,
     onDismiss: () -> Unit
 ) {
     var selectedTab by remember { mutableIntStateOf(0) }
     var newQuote by remember { mutableStateOf("") }
+    val focusManager = LocalFocusManager.current
+    val keyboardController = LocalSoftwareKeyboardController.current
     var editingTimeTarget by remember { mutableStateOf<Pair<String, Int>?>(null) }
 
     Dialog(
@@ -52,7 +64,8 @@ fun SettingsDialog(
             Surface(
                 modifier = Modifier
                     .fillMaxWidth(0.94f)
-                    .heightIn(min = 480.dp, max = 680.dp),
+                    .heightIn(min = 480.dp, max = 680.dp)
+                    .pointerInput(Unit) { detectTapGestures(onTap = { focusManager.clearFocus(); keyboardController?.hide() }) },
                 shape = RoundedCornerShape(24.dp),
                 color = MaterialTheme.colorScheme.surface,
                 tonalElevation = 6.dp
@@ -65,7 +78,7 @@ fun SettingsDialog(
                     ) {
                         Column {
                             Text("تنظیمات روزنگار", fontWeight = FontWeight.Bold, fontSize = 18.sp)
-                            Text("نسخه ۵.۰ • شخصی‌سازی کامل", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("نسخه ۶.۰ • شخصی‌سازی کامل", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         IconButton(onClick = onDismiss, modifier = Modifier.size(32.dp)) {
                             Icon(Icons.Default.Close, contentDescription = "بستن")
@@ -211,9 +224,22 @@ fun SettingsDialog(
                                     }
                                 }
 
-                                Text("انحنای گوشه کارت‌ها", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    listOf(10 to "تیز", 18 to "متعادل", 24 to "گرد").forEach { (dpVal, label) ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text("انحنای گوشه کارت‌ها و پیام‌ها", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                                    Text("${TripleCalendar.toPersianDigits(settings.cardCornerDp)} dp", fontSize = 11.sp, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                                }
+                                Slider(
+                                    value = settings.cardCornerDp.toFloat(),
+                                    onValueChange = { onUpdateSettings(settings.copy(cardCornerDp = it.toInt())) },
+                                    valueRange = 4f..28f,
+                                    steps = 5
+                                )
+                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    listOf(8 to "تیز", 14 to "ملایم", 18 to "متعادل", 24 to "گرد").forEach { (dpVal, label) ->
                                         FilterChip(
                                             selected = settings.cardCornerDp == dpVal,
                                             onClick = { onUpdateSettings(settings.copy(cardCornerDp = dpVal)) },
@@ -371,6 +397,8 @@ fun SettingsDialog(
                                             value = newQuote,
                                             onValueChange = { newQuote = it },
                                             label = { Text("افزودن جمله شخصی") },
+                                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                                            keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus(); keyboardController?.hide() }),
                                             singleLine = true,
                                             modifier = Modifier.weight(1f)
                                         )
@@ -423,6 +451,49 @@ fun SettingsDialog(
                                                 Text(txt, fontSize = 12.sp)
                                             }
                                         )
+                                    }
+                                    SettingsSectionCard(title = "پشتیبان‌گیری و بازیابی") {
+                                        Text(
+                                            "تمام کارها، نمازها، پروژه‌ها و عهدهای خودنگار را در یک فایل ذخیره یا بازیابی کنید.",
+                                            fontSize = 11.sp,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                        Spacer(modifier = Modifier.height(8.dp))
+                                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            OutlinedButton(
+                                                onClick = onExportBackup,
+                                                modifier = Modifier.weight(1f),
+                                                shape = RoundedCornerShape(10.dp)
+                                            ) { Text("ذخیره پشتیبان", fontSize = 12.sp) }
+                                            Button(
+                                                onClick = onImportBackup,
+                                                modifier = Modifier.weight(1f),
+                                                shape = RoundedCornerShape(10.dp)
+                                            ) { Text("بازیابی فایل", fontSize = 12.sp) }
+                                        }
+                                    }
+                                }
+
+                                Card(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = RoundedCornerShape(14.dp),
+                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
+                                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.22f))
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth().padding(12.dp),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text("تور راهنمای برنامه", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                            Text("مرور گام‌به‌گام بخش‌های روزنگار", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        }
+                                        Button(
+                                            onClick = { onDismiss(); onStartTour() },
+                                            shape = RoundedCornerShape(10.dp),
+                                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                                        ) { Text("شروع راهنما", fontSize = 12.sp) }
                                     }
                                 }
                             }

@@ -5,6 +5,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -14,7 +15,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ChevronLeft
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.EditNote
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Flag
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -25,6 +29,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.rooznegar.app.calendar.CalendarDate
+import com.rooznegar.app.calendar.PersianOccasions
 import com.rooznegar.app.calendar.TripleCalendar
 import com.rooznegar.app.model.*
 import com.rooznegar.app.ui.components.AddEditProjectDialog
@@ -44,8 +49,10 @@ fun CalendarScreen(
     onSaveNotebook: (NotebookEntry) -> Unit,
     onDeleteNotebook: (String) -> Unit,
     onSaveProjectOnDate: (ProjectItem, CalendarDate) -> Unit,
+    onOpenSearch: () -> Unit,
     onToggleDone: (String, String) -> Unit,
     onTogglePartial: (String, String) -> Unit,
+    onToggleExcused: (String, String) -> Unit,
     onEditTask: (TaskItem) -> Unit,
     onDeleteTask: (String) -> Unit
 ) {
@@ -98,6 +105,9 @@ fun CalendarScreen(
             }
 
             Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = onOpenSearch, modifier = Modifier.size(34.dp)) {
+                    Icon(Icons.Default.Search, contentDescription = "جستجو", tint = MaterialTheme.colorScheme.primary)
+                }
                 IconButton(onClick = { showNotebooks = true }, modifier = Modifier.size(34.dp)) {
                     Icon(Icons.Default.EditNote, contentDescription = "دفترچه یادداشت", tint = MaterialTheme.colorScheme.primary)
                 }
@@ -203,6 +213,8 @@ fun CalendarScreen(
                             val isSelected = cellDate == selectedDate
                             val isToday = cellDate == today
                             val hasTasks = tasks.any { it.isDueOn(cellDate) }
+                            val cellOccasions = PersianOccasions.getOccasions(cellDate, cellTriple.hijri)
+                            val isHoliday = cellOccasions.any { it.isHoliday } || cellTriple.dayOfWeekIndex == 6
 
                             val cycleTint = if (settings.womenCycleEnabled && cycleStartJdn != null) {
                                 val diff = ((cellJdn - cycleStartJdn) % cycleLen + cycleLen) % cycleLen
@@ -239,18 +251,26 @@ fun CalendarScreen(
                                         text = TripleCalendar.toPersianDigits(dayNum),
                                         fontSize = 13.sp,
                                         fontWeight = FontWeight.Bold,
-                                        color = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurface
+                                        color = when { isSelected -> Color.White; isHoliday -> Color(0xFFDC2626); else -> MaterialTheme.colorScheme.onSurface }
                                     )
                                     Text(
                                         text = "${cellTriple.gregorian.day}/${TripleCalendar.toPersianDigits(cellTriple.hijri.day)}",
                                         fontSize = 8.sp,
                                         color = if (isSelected) Color.White.copy(alpha = 0.85f) else MaterialTheme.colorScheme.onSurfaceVariant
                                     )
-                                    if (hasTasks) {
-                                        Box(
-                                            modifier = Modifier.size(4.dp).clip(CircleShape)
-                                                .background(if (isSelected) Color.White else MaterialTheme.colorScheme.primary)
-                                        )
+                                    Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                                        if (hasTasks) {
+                                            Box(
+                                                modifier = Modifier.size(4.dp).clip(CircleShape)
+                                                    .background(if (isSelected) Color.White else MaterialTheme.colorScheme.primary)
+                                            )
+                                        }
+                                        if (cellOccasions.isNotEmpty()) {
+                                            Box(
+                                                modifier = Modifier.size(4.dp).clip(CircleShape)
+                                                    .background(if (isSelected) Color.White.copy(alpha = 0.85f) else Color(0xFFDC2626))
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -281,6 +301,66 @@ fun CalendarScreen(
             }
         }
 
+        val selectedOccasions = remember(selectedTriple.jalali, selectedTriple.hijri) {
+            PersianOccasions.getOccasions(selectedTriple.jalali, selectedTriple.hijri)
+        }
+        var occasionsExpanded by remember(selectedDate) { mutableStateOf(false) }
+
+        if (selectedOccasions.isNotEmpty()) {
+            Spacer(modifier = Modifier.height(6.dp))
+            val hasHoliday = selectedOccasions.any { it.isHoliday }
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .clickable { occasionsExpanded = !occasionsExpanded },
+                shape = RoundedCornerShape(12.dp),
+                color = if (hasHoliday) Color(0xFFDC2626).copy(alpha = 0.08f) else MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.25f),
+                border = BorderStroke(1.dp, if (hasHoliday) Color(0xFFDC2626).copy(alpha = 0.25f) else MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
+            ) {
+                Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Box(
+                                modifier = Modifier
+                                    .size(7.dp)
+                                    .clip(CircleShape)
+                                    .background(if (hasHoliday) Color(0xFFDC2626) else MaterialTheme.colorScheme.primary)
+                            )
+                            Text(
+                                text = "مناسبت‌های رسمی این روز (${TripleCalendar.toPersianDigits(selectedOccasions.size)})",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = if (hasHoliday) Color(0xFFDC2626) else MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                        Icon(
+                            imageVector = if (occasionsExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    if (occasionsExpanded) {
+                        Spacer(modifier = Modifier.height(5.dp))
+                        selectedOccasions.forEach { occ ->
+                            Text(
+                                text = "• ${occ.title}" + if (occ.isHoliday) " (تعطیل رسمی)" else "",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = if (occ.isHoliday) Color(0xFFDC2626) else MaterialTheme.colorScheme.primary,
+                                fontWeight = FontWeight.Medium,
+                                modifier = Modifier.padding(vertical = 1.dp)
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
         Spacer(modifier = Modifier.height(8.dp))
 
         if (dayTasks.isEmpty()) {
@@ -299,6 +379,7 @@ fun CalendarScreen(
                         task = task, label = lbl, dateKey = selectedKey,
                         onToggleDone = { onToggleDone(task.id, selectedKey) },
                         onTogglePartial = { onTogglePartial(task.id, selectedKey) },
+                        onToggleExcused = { onToggleExcused(task.id, selectedKey) },
                         onEdit = { onEditTask(task) }, onDelete = { onDeleteTask(task.id) }
                     )
                 }

@@ -3,14 +3,20 @@ package com.rooznegar.app.ui.components
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -34,6 +40,8 @@ fun AddEditProjectDialog(
     var quotaStr by remember { mutableStateOf((existing?.dailyQuota ?: 1).toString()) }
     var selectedDays by remember { mutableStateOf(existing?.dailyDaysOfWeek ?: emptySet()) }
     var isActive by remember { mutableStateOf(existing?.isActive ?: true) }
+    val focusManager = LocalFocusManager.current
+    val keyboardController = LocalSoftwareKeyboardController.current
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -45,12 +53,15 @@ fun AddEditProjectDialog(
         text = {
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
                 Column(
-                    modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
+                    modifier = Modifier.fillMaxWidth().pointerInput(Unit) { detectTapGestures(onTap = { focusManager.clearFocus(); keyboardController?.hide() }) }.verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     OutlinedTextField(
                         value = title, onValueChange = { title = it },
-                        label = { Text("نام کتاب، دوره، مستند یا هدف") }, singleLine = true, modifier = Modifier.fillMaxWidth()
+                        label = { Text("نام کتاب، دوره، مستند یا هدف") }, singleLine = true,
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                        keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus(); keyboardController?.hide() }),
+                        modifier = Modifier.fillMaxWidth()
                     )
 
                     Text("واحد شمارش:", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
@@ -67,13 +78,15 @@ fun AddEditProjectDialog(
                         OutlinedTextField(
                             value = currentStr, onValueChange = { currentStr = it.filter { c -> c.isDigit() } },
                             label = { Text("انجام‌شده") },
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
+                            keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus(); keyboardController?.hide() }),
                             singleLine = true, modifier = Modifier.weight(1f)
                         )
                         OutlinedTextField(
                             value = totalStr, onValueChange = { totalStr = it.filter { c -> c.isDigit() } },
                             label = { Text("کل هدف") },
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
+                            keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus(); keyboardController?.hide() }),
                             singleLine = true, modifier = Modifier.weight(1f)
                         )
                     }
@@ -91,7 +104,8 @@ fun AddEditProjectDialog(
                         OutlinedTextField(
                             value = quotaStr, onValueChange = { quotaStr = it.filter { c -> c.isDigit() } },
                             label = { Text("تعداد در هر نوبت (${unit.labelFa})") },
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
+                            keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus(); keyboardController?.hide() }),
                             singleLine = true, modifier = Modifier.fillMaxWidth()
                         )
 

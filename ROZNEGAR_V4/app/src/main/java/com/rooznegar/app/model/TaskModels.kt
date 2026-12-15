@@ -15,7 +15,8 @@ enum class TaskStatus(val labelFa: String) {
     NONE("انجام نشده"),
     PARTIAL("انجام ناقص"),
     DONE("انجام کامل"),
-    DISMISSED("رد شده")
+    DISMISSED("رد شده"),
+    EXCUSED("استراحت / معذور")
 }
 
 enum class TaskPriority(val labelFa: String, val sortOrder: Int, val colorHex: Long) {
@@ -341,8 +342,17 @@ data class AppSettings(
     val compactMode: Boolean = false,
     val womenCycleEnabled: Boolean = false,
     val cycleStartDateKey: String? = null,
-    val cycleLengthDays: Int = 30
+    val cycleLengthDays: Int = 30,
+    val closedDates: Set<String> = emptySet(),
+    val hasSeenOnboarding: Boolean = false
 )
+
+data class OverdueOccurrence(
+    val task: TaskItem,
+    val date: CalendarDate
+) {
+    val uid: String get() = "${task.id}__${date.toKey()}"
+}
 
 
 data class DeepWorkSession(
