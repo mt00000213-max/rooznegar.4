@@ -15,6 +15,7 @@ import androidx.core.content.ContextCompat
 import com.rooznegar.app.MainActivity
 import com.rooznegar.app.R
 import com.rooznegar.app.calendar.CalendarDate
+import com.rooznegar.app.calendar.PrayerTimesCalculator
 import com.rooznegar.app.calendar.TripleCalendar
 import com.rooznegar.app.model.AppSettings
 import com.rooznegar.app.model.MoralModuleSettings
@@ -27,6 +28,8 @@ object NotificationScheduler {
     const val CHANNEL_MOTIVATIONAL = "rooznegar_motivational"
     const val CHANNEL_SPIRITUAL = "rooznegar_spiritual"
     const val CHANNEL_MORAL = "rooznegar_moral"
+    const val CHANNEL_PRAYER = "rooznegar_prayer"
+    const val CHANNEL_DAILY_REVIEW = "rooznegar_daily_review"
     const val CHANNEL_TEST = "rooznegar_test_high"
 
     const val EXTRA_TYPE = "extra_type"
@@ -39,12 +42,18 @@ object NotificationScheduler {
     const val TYPE_MUSHARATAH = "type_musharatah"
     const val TYPE_MURAQABAH = "type_muraqabah"
     const val TYPE_MUHASABAH = "type_muhasabah"
+    const val TYPE_PRAYER_TIME = "type_prayer_time"
+    const val TYPE_DAILY_REVIEW = "type_daily_review"
+    const val TYPE_MIDNIGHT_REFRESH = "type_midnight_refresh"
 
     private const val MOTIVATIONAL_BASE_REQ_CODE = 900000
     private const val SPIRITUAL_BASE_REQ_CODE = 910000
     private const val MUSHARATAH_REQ_CODE = 920001
     private const val MUHASABAH_REQ_CODE = 920002
     private const val MURAQABAH_BASE_REQ_CODE = 920100
+    private const val PRAYER_BASE_REQ_CODE = 930000
+    private const val DAILY_REVIEW_REQ_CODE = 930010
+    private const val MIDNIGHT_REFRESH_REQ_CODE = 930020
 
     fun defaultSpiritualTimes(count: Int): List<Pair<Int, Int>> = when (count.coerceIn(1, 5)) {
         1 -> listOf(10 to 0)
@@ -76,6 +85,12 @@ object NotificationScheduler {
             )
             nm.createNotificationChannel(
                 NotificationChannel(CHANNEL_MORAL, "مشارطه، مراقبه و محاسبه", NotificationManager.IMPORTANCE_HIGH)
+            )
+            nm.createNotificationChannel(
+                NotificationChannel(CHANNEL_PRAYER, "اوقات شرعی و اذان", NotificationManager.IMPORTANCE_HIGH)
+            )
+            nm.createNotificationChannel(
+                NotificationChannel(CHANNEL_DAILY_REVIEW, "بررسی شبانه روز", NotificationManager.IMPORTANCE_DEFAULT)
             )
             nm.createNotificationChannel(
                 NotificationChannel(CHANNEL_TEST, "اعلان امتحانی", NotificationManager.IMPORTANCE_HIGH).apply {
@@ -184,6 +199,34 @@ object NotificationScheduler {
                 scheduleDailyAlarm(context, MURAQABAH_BASE_REQ_CODE + idx, TYPE_MURAQABAH, h, m, idx)
             }
         }
+
+        // اوقات شرعی (اذان صبح، ظهر و مغرب)
+        for (i in 0 until 3) {
+            cancelAlarmByCode(context, PRAYER_BASE_REQ_CODE + i)
+        }
+        if (settings.prayerNotifEnabled) {
+            val today = TripleCalendar.todayJalali()
+            val city = PrayerTimesCalculator.cityById(settings.prayerCityId)
+            val pt = PrayerTimesCalculator.calculate(today, city)
+            val offset = settings.prayerNotifOffsetMinutes.coerceIn(0, 60)
+            listOf(pt.fajrMinutes, pt.dhuhrMinutes, pt.maghribMinutes).forEachIndexed { idx, rawMin ->
+                val adjusted = ((rawMin - offset) % 1440 + 1440) % 1440
+                scheduleDailyAlarm(context, PRAYER_BASE_REQ_CODE + idx, TYPE_PRAYER_TIME, adjusted / 60, adjusted % 60, idx)
+            }
+        }
+
+        // یادآور اختیاری شبانه بررسی روز
+        cancelAlarmByCode(context, DAILY_REVIEW_REQ_CODE)
+        if (settings.dailyReviewNotifEnabled) {
+            scheduleDailyAlarm(
+                context, DAILY_REVIEW_REQ_CODE, TYPE_DAILY_REVIEW,
+                settings.dailyReviewNotifHour, settings.dailyReviewNotifMinute, 0
+            )
+        }
+
+        // به‌روزرسانی خودکار ویجت‌ها در ساعت ۱۲ شب
+        cancelAlarmByCode(context, MIDNIGHT_REFRESH_REQ_CODE)
+        scheduleDailyAlarm(context, MIDNIGHT_REFRESH_REQ_CODE, TYPE_MIDNIGHT_REFRESH, 0, 1, 0)
     }
 
     fun scheduleNextTaskAlarm(context: Context, task: TaskItem) {

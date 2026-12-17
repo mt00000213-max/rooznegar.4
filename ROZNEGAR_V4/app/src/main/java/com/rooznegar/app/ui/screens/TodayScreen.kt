@@ -2,6 +2,7 @@ package com.rooznegar.app.ui.screens
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -33,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.rooznegar.app.calendar.CalendarDate
 import com.rooznegar.app.calendar.PersianOccasions
+import com.rooznegar.app.calendar.PrayerTimesCalculator
 import com.rooznegar.app.calendar.TripleCalendar
 import com.rooznegar.app.model.*
 import com.rooznegar.app.ui.components.AddEditProjectDialog
@@ -44,7 +46,13 @@ import kotlin.math.roundToInt
 @Composable
 fun TodayScreen(
     today: CalendarDate,
+    activeDate: CalendarDate,
+    onSelectActiveDate: (CalendarDate) -> Unit,
     hijriOffsetDays: Int,
+    prayerCityId: String,
+    showGlobalOccasions: Boolean,
+    showRevolutionOccasions: Boolean,
+    onOpenPrayerSettings: () -> Unit,
     headerGradient: Boolean,
     tasks: List<TaskItem>,
     labels: List<TaskLabel>,
@@ -90,13 +98,28 @@ fun TodayScreen(
     var selectedOverdueKeys by remember { mutableStateOf<Set<String>>(emptySet()) }
     var showCloseSummaryDialog by remember { mutableStateOf(false) }
 
-    val todayKey = today.toKey()
-    val triple = TripleCalendar.getTripleInfo(today, hijriOffsetDays)
-    val todayOccasions = remember(triple.jalali, triple.hijri) {
-        PersianOccasions.getOccasions(triple.jalali, triple.hijri)
+    val todayKey = activeDate.toKey()
+    val todayJdn = TripleCalendar.jalaliToJdn(today.year, today.month, today.day)
+    val activeJdn = TripleCalendar.jalaliToJdn(activeDate.year, activeDate.month, activeDate.day)
+    val isViewingToday = activeDate == today
+    val isPastAutoClosed = activeJdn < todayJdn
+    val effectiveClosed = isTodayClosed || isPastAutoClosed
+    val stripDates = remember(todayJdn) { (-3..3).map { TripleCalendar.jdnToJalali(todayJdn + it) } }
+
+    val triple = TripleCalendar.getTripleInfo(activeDate, hijriOffsetDays)
+    val todayOccasions = remember(triple.jalali, triple.hijri, triple.gregorian, showGlobalOccasions, showRevolutionOccasions) {
+        PersianOccasions.getOccasions(triple.jalali, triple.hijri, triple.gregorian, showGlobalOccasions, showRevolutionOccasions)
     }
 
-    val dueToday = tasks.filter { it.isDueOn(today) }
+    val prayerCity = remember(prayerCityId) { PrayerTimesCalculator.cityById(prayerCityId) }
+    val prayerTimes = remember(activeDate, prayerCity) { PrayerTimesCalculator.calculate(activeDate, prayerCity) }
+    val nowMinutes = remember(today, activeDate) {
+        val cal = java.util.Calendar.getInstance()
+        cal.get(java.util.Calendar.HOUR_OF_DAY) * 60 + cal.get(java.util.Calendar.MINUTE)
+    }
+    val nextPrayer = remember(prayerTimes, nowMinutes) { PrayerTimesCalculator.nextPrayer(prayerTimes, nowMinutes) }
+
+    val dueToday = tasks.filter { it.isDueOn(activeDate) }
     val filtered = if (selectedLabelId == null) dueToday else dueToday.filter { it.labelId == selectedLabelId }
     val sorted = filtered.sortedWith(
         compareBy<TaskItem> { it.statusOn(todayKey) == TaskStatus.DONE }
@@ -188,7 +211,7 @@ fun TodayScreen(
                                     modifier = Modifier.size(14.dp)
                                 )
                                 Text(
-                                    text = if (isTodayClosed) "امروز بسته شد (بازگشایی)" else "بستن و ثبت امروز",
+                                    text = when { !isViewingToday && effectiveClosed -> "بسته شده • قابل ویرایش"; isTodayClosed -> "بسته شد (بازگشایی)"; else -> "بستن و ثبت امروز" },
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = if (isTodayClosed) MaterialTheme.colorScheme.primary else Color.White
@@ -205,6 +228,169 @@ fun TodayScreen(
                             fontWeight = FontWeight.Medium
                         )
                     }
+                }
+            }
+        }
+
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                stripDates.forEachIndexed { idx, d ->
+                    val isCenterToday = idx == 3
+                    val isSelected = d == activeDate
+                    val dInfo = TripleCalendar.getTripleInfo(d, hijriOffsetDays)
+                    val dJdn = TripleCalendar.jalaliToJdn(d.year, d.month, d.day)
+                    val isClosedBadge = dJdn < todayJdn
+                    Surface(
+                        onClick = { onSelectActiveDate(d) },
+                        shape = RoundedCornerShape(if (isCenterToday) 16.dp else 12.dp),
+                        color = when {
+                            isSelected -> MaterialTheme.colorScheme.primary
+                            isCenterToday -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
+                            else -> MaterialTheme.colorScheme.surface
+                        },
+                        border = BorderStroke(
+                            width = if (isCenterToday && !isSelected) 1.5.dp else 1.dp,
+                            color = when {
+                                isSelected -> MaterialTheme.colorScheme.primary
+                                isCenterToday -> MaterialTheme.colorScheme.primary.copy(alpha = 0.65f)
+                                else -> MaterialTheme.colorScheme.outline.copy(alpha = 0.55f)
+                            }
+                        ),
+                        tonalElevation = if (isCenterToday) 3.dp else 0.dp,
+                        modifier = Modifier
+                            .weight(if (isCenterToday) 1.25f else 1f)
+                            .height(if (isCenterToday) 60.dp else 52.dp)
+                    ) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center,
+                            modifier = Modifier.fillMaxSize().padding(vertical = 3.dp)
+                        ) {
+                            Text(
+                                text = TripleCalendar.weekDaysShort[dInfo.dayOfWeekIndex],
+                                fontSize = if (isCenterToday) 10.sp else 9.sp,
+                                color = if (isSelected) Color.White.copy(alpha = 0.88f) else MaterialTheme.colorScheme.onSurfaceVariant,
+                                fontWeight = if (isCenterToday) FontWeight.Bold else FontWeight.Medium
+                            )
+                            Text(
+                                text = TripleCalendar.toPersianDigits(d.day),
+                                fontSize = if (isCenterToday) 15.sp else 13.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurface
+                            )
+                            if (isCenterToday) {
+                                Text(
+                                    "امروز",
+                                    fontSize = 8.sp,
+                                    color = if (isSelected) Color.White else MaterialTheme.colorScheme.primary,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            } else if (isClosedBadge) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(4.dp)
+                                        .clip(CircleShape)
+                                        .background(if (isSelected) Color.White.copy(alpha = 0.8f) else MaterialTheme.colorScheme.outline)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        item {
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.42f),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.4f)),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 10.dp, vertical = 7.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    val items = listOf(
+                        "صبح" to prayerTimes.formatFajr(),
+                        "ظهر" to prayerTimes.formatDhuhr(),
+                        "غروب" to prayerTimes.formatSunset(),
+                        "مغرب" to prayerTimes.formatMaghrib(),
+                        "نیمه‌شب" to prayerTimes.formatMidnight()
+                    )
+                    Row(
+                        modifier = Modifier.weight(1f),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        items.forEach { (lbl, timeStr) ->
+                            val isNext = isViewingToday && (
+                                (lbl == "صبح" && nextPrayer.labelFa == "اذان صبح") ||
+                                (lbl == "ظهر" && nextPrayer.labelFa == "اذان ظهر") ||
+                                (lbl == "غروب" && nextPrayer.labelFa == "غروب") ||
+                                (lbl == "مغرب" && nextPrayer.labelFa == "اذان مغرب") ||
+                                (lbl == "نیمه‌شب" && nextPrayer.labelFa == "نیمه‌شب")
+                            )
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(if (isNext) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f) else Color.Transparent)
+                                    .padding(horizontal = 4.dp, vertical = 2.dp)
+                            ) {
+                                Text(
+                                    lbl,
+                                    fontSize = 8.5.sp,
+                                    color = if (isNext) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    fontWeight = if (isNext) FontWeight.Bold else FontWeight.Normal
+                                )
+                                Text(
+                                    timeStr,
+                                    fontSize = 10.sp,
+                                    fontWeight = if (isNext) FontWeight.Bold else FontWeight.SemiBold,
+                                    color = if (isNext) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                                )
+                            }
+                        }
+                    }
+                    IconButton(
+                        onClick = onOpenPrayerSettings,
+                        modifier = Modifier.size(26.dp)
+                    ) {
+                        Icon(
+                            Icons.Default.ChevronLeft,
+                            contentDescription = "تنظیمات اوقات شرعی",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
+            }
+            if (isViewingToday) {
+                val hRem = nextPrayer.remainingMinutes / 60
+                val mRem = nextPrayer.remainingMinutes % 60
+                val remText = if (hRem > 0) "${TripleCalendar.toPersianDigits(hRem)} س و ${TripleCalendar.toPersianDigits(mRem)} د" else "${TripleCalendar.toPersianDigits(mRem)} د"
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 2.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        "افق ${prayerCity.nameFa}",
+                        fontSize = 9.5.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(
+                        "تا ${nextPrayer.labelFa}: $remText",
+                        fontSize = 9.5.sp,
+                        color = MaterialTheme.colorScheme.primary,
+                        fontWeight = FontWeight.Medium
+                    )
                 }
             }
         }
@@ -591,6 +777,13 @@ fun TodayScreen(
                                             }
                                         }
 
+                                        Text(
+                                            "${TripleCalendar.toPersianDigits(proj.percent)}٪",
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.padding(horizontal = 2.dp)
+                                        )
                                         OutlinedButton(
                                             onClick = { onUpdateProjectProgress(proj.id, proj.currentProgress + 1) },
                                             contentPadding = PaddingValues(0.dp), modifier = Modifier.size(26.dp)

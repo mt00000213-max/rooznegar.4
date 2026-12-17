@@ -999,22 +999,37 @@ private fun MuhasabahInputControls(
                     "${TripleCalendar.toPersianDigits(log.value)} / ${TripleCalendar.toPersianDigits(covenant.targetValue)} ${covenant.unit.labelFa} (کف: ${TripleCalendar.toPersianDigits(covenant.minThreshold)})",
                     style = MaterialTheme.typography.bodySmall
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    OutlinedButton(
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Surface(
                         onClick = { onUpdateLog(log.copy(value = (log.value - 1).coerceAtLeast(0))) },
-                        contentPadding = PaddingValues(horizontal = 10.dp),
+                        shape = RoundedCornerShape(8.dp),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                         modifier = Modifier.height(32.dp)
-                    ) { Text("-۱") }
-                    Button(
+                    ) {
+                        Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 10.dp)) {
+                            Text("−۱", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                    Surface(
                         onClick = { onUpdateLog(log.copy(value = log.value + 1)) },
-                        contentPadding = PaddingValues(horizontal = 10.dp),
+                        shape = RoundedCornerShape(8.dp),
+                        color = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.height(32.dp)
-                    ) { Text("+۱") }
-                    OutlinedButton(
+                    ) {
+                        Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 10.dp)) {
+                            Text("+۱", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                        }
+                    }
+                    Surface(
                         onClick = { onUpdateLog(log.copy(value = covenant.targetValue)) },
-                        contentPadding = PaddingValues(horizontal = 8.dp),
+                        shape = RoundedCornerShape(8.dp),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)),
                         modifier = Modifier.height(32.dp)
-                    ) { Text("کامل", fontSize = 11.sp) }
+                    ) {
+                        Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 8.dp)) {
+                            Text("کامل", fontSize = 11.sp, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                        }
+                    }
                 }
             }
         }
@@ -1041,11 +1056,35 @@ private fun MuhasabahInputControls(
                     }
                 }
                 if (log.abstinenceOutcome == AbstinenceOutcome.MINOR_SLIP) {
+                    val safeSlips = log.slipCount.coerceAtLeast(1)
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("تعداد لغزش:", style = MaterialTheme.typography.labelMedium)
-                        OutlinedButton(onClick = { onUpdateLog(log.copy(slipCount = (log.slipCount - 1).coerceAtLeast(1))) }, modifier = Modifier.height(30.dp), contentPadding = PaddingValues(horizontal = 10.dp)) { Text("-") }
-                        Text(TripleCalendar.toPersianDigits(log.slipCount), fontWeight = FontWeight.Bold)
-                        OutlinedButton(onClick = { onUpdateLog(log.copy(slipCount = log.slipCount + 1)) }, modifier = Modifier.height(30.dp), contentPadding = PaddingValues(horizontal = 10.dp)) { Text("+") }
+                        Surface(
+                            onClick = { onUpdateLog(log.copy(slipCount = (safeSlips - 1).coerceAtLeast(1))) },
+                            shape = RoundedCornerShape(8.dp),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                            modifier = Modifier.size(32.dp)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Text("−", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                            }
+                        }
+                        Text(
+                            TripleCalendar.toPersianDigits(safeSlips),
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 15.sp,
+                            modifier = Modifier.padding(horizontal = 4.dp)
+                        )
+                        Surface(
+                            onClick = { onUpdateLog(log.copy(slipCount = safeSlips + 1)) },
+                            shape = RoundedCornerShape(8.dp),
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(32.dp)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Text("+", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = Color.White)
+                            }
+                        }
                     }
                 }
             }

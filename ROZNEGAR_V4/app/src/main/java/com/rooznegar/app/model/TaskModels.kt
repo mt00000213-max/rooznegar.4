@@ -344,7 +344,15 @@ data class AppSettings(
     val cycleStartDateKey: String? = null,
     val cycleLengthDays: Int = 30,
     val closedDates: Set<String> = emptySet(),
-    val hasSeenOnboarding: Boolean = false
+    val hasSeenOnboarding: Boolean = false,
+    val prayerCityId: String = "tehran",
+    val prayerNotifEnabled: Boolean = false,
+    val prayerNotifOffsetMinutes: Int = 0,
+    val dailyReviewNotifEnabled: Boolean = false,
+    val dailyReviewNotifHour: Int = 22,
+    val dailyReviewNotifMinute: Int = 30,
+    val showGlobalOccasions: Boolean = false,
+    val showRevolutionOccasions: Boolean = false
 )
 
 data class OverdueOccurrence(

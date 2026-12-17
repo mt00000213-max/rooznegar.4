@@ -32,6 +32,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.rooznegar.app.calendar.PrayerTimesCalculator
 import com.rooznegar.app.calendar.TripleCalendar
 import com.rooznegar.app.model.AppSettings
 import com.rooznegar.app.model.AppThemePalette
@@ -48,6 +49,7 @@ fun SettingsDialog(
     onExportBackup: () -> Unit,
     onImportBackup: () -> Unit,
     onStartTour: () -> Unit,
+    onOpenPrayerSettings: () -> Unit,
     onDismiss: () -> Unit
 ) {
     var selectedTab by remember { mutableIntStateOf(0) }
@@ -78,7 +80,7 @@ fun SettingsDialog(
                     ) {
                         Column {
                             Text("تنظیمات روزنگار", fontWeight = FontWeight.Bold, fontSize = 18.sp)
-                            Text("نسخه ۶.۰ • شخصی‌سازی کامل", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("نسخه ۷.۰ • شخصی‌سازی کامل", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         IconButton(onClick = onDismiss, modifier = Modifier.size(32.dp)) {
                             Icon(Icons.Default.Close, contentDescription = "بستن")
@@ -280,6 +282,57 @@ fun SettingsDialog(
 
                                 HorizontalDivider()
 
+                                val city = PrayerTimesCalculator.cityById(settings.prayerCityId)
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text("اوقات شرعی و اعلان اذان", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                                        Text(
+                                            "افق ${city.nameFa} • ${if (settings.prayerNotifEnabled) "فعال" else "غیرفعال"}",
+                                            fontSize = 11.sp,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                    OutlinedButton(
+                                        onClick = { onDismiss(); onOpenPrayerSettings() },
+                                        shape = RoundedCornerShape(10.dp),
+                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+                                    ) { Text("تنظیم", fontSize = 12.sp) }
+                                }
+
+                                HorizontalDivider()
+
+                                SettingSwitchRow(
+                                    title = "یادآور شبانه بررسی روز",
+                                    subtitle = "چند دقیقه وقت بذار و امروز رو بررسی کن",
+                                    checked = settings.dailyReviewNotifEnabled,
+                                    onCheckedChange = { onUpdateSettings(settings.copy(dailyReviewNotifEnabled = it)) }
+                                )
+                                if (settings.dailyReviewNotifEnabled) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text("ساعت ارسال:", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        OutlinedButton(
+                                            onClick = { editingTimeTarget = "DAILY_REVIEW" to 0 },
+                                            shape = RoundedCornerShape(10.dp)
+                                        ) {
+                                            Text(
+                                                TripleCalendar.toPersianDigits("%02d:%02d".format(settings.dailyReviewNotifHour, settings.dailyReviewNotifMinute)),
+                                                fontSize = 13.sp,
+                                                fontWeight = FontWeight.Bold
+                                            )
+                                        }
+                                    }
+                                }
+
+                                HorizontalDivider()
+
                                 SettingSwitchRow(
                                     title = "بسته جملات معنوی",
                                     subtitle = "ارسال جملات شهدا و بزرگان با ذکر سند",
@@ -456,6 +509,27 @@ fun SettingsDialog(
 
                                 HorizontalDivider()
 
+                                Text("سالنماهای مناسبت‌های تقویم", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                                Text(
+                                    "سالنمای رسمی همیشه فعال است؛ سایر سالنماها در همان کشوی مناسبت‌ها اضافه می‌شوند.",
+                                    fontSize = 11.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                SettingSwitchRow(
+                                    title = "سالنمای مناسبت‌های جهانی",
+                                    subtitle = "روزهای جهانی مانند آب، محیط زیست، کتاب و...",
+                                    checked = settings.showGlobalOccasions,
+                                    onCheckedChange = { onUpdateSettings(settings.copy(showGlobalOccasions = it)) }
+                                )
+                                SettingSwitchRow(
+                                    title = "سالنمای انقلاب اسلامی ایران",
+                                    subtitle = "رویدادهای تاریخی انقلاب، دهه فجر و...",
+                                    checked = settings.showRevolutionOccasions,
+                                    onCheckedChange = { onUpdateSettings(settings.copy(showRevolutionOccasions = it)) }
+                                )
+
+                                HorizontalDivider()
+
                                 Card(
                                     modifier = Modifier.fillMaxWidth(),
                                     shape = RoundedCornerShape(14.dp),
@@ -534,6 +608,7 @@ fun SettingsDialog(
             "MOTIVATIONAL" -> {
                 settings.motivationalTimes.getOrNull(idx)?.let { NotificationScheduler.parseTime(it) } ?: (8 to 0)
             }
+            "DAILY_REVIEW" -> settings.dailyReviewNotifHour to settings.dailyReviewNotifMinute
             else -> 12 to 0
         }
         var pickedHour by remember(editingTimeTarget) { mutableIntStateOf(initialPair.first) }
@@ -594,6 +669,9 @@ fun SettingsDialog(
                         "MOTIVATIONAL_ADD" -> {
                             val list = (settings.motivationalTimes + formatted).distinct()
                             onUpdateSettings(settings.copy(motivationalTimes = list))
+                        }
+                        "DAILY_REVIEW" -> {
+                            onUpdateSettings(settings.copy(dailyReviewNotifHour = pickedHour, dailyReviewNotifMinute = pickedMin))
                         }
                     }
                     editingTimeTarget = null

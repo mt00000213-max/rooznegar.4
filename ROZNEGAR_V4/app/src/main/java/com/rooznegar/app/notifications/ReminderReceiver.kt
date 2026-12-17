@@ -12,21 +12,27 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.rooznegar.app.MainActivity
 import com.rooznegar.app.R
+import com.rooznegar.app.calendar.PrayerTimesCalculator
 import com.rooznegar.app.calendar.TripleCalendar
+import com.rooznegar.app.widget.RoozNegarWidgetProvider
 import com.rooznegar.app.data.TaskRepository
 
 class ReminderReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         NotificationScheduler.ensureChannels(context)
+        val type = intent.getStringExtra(NotificationScheduler.EXTRA_TYPE) ?: return
+        val repo = TaskRepository(context)
+        if (type == NotificationScheduler.TYPE_MIDNIGHT_REFRESH) {
+            RoozNegarWidgetProvider.refreshAll(context)
+            NotificationScheduler.rescheduleAll(context, repo.tasks.value, repo.settings.value, repo.moralSettings.value)
+            return
+        }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             val granted = ContextCompat.checkSelfPermission(
                 context, Manifest.permission.POST_NOTIFICATIONS
             ) == PackageManager.PERMISSION_GRANTED
             if (!granted) return
         }
-
-        val type = intent.getStringExtra(NotificationScheduler.EXTRA_TYPE) ?: return
-        val repo = TaskRepository(context)
         val settings = repo.settings.value
         val moral = repo.moralSettings.value
 
@@ -139,6 +145,45 @@ class ReminderReceiver : BroadcastReceiver() {
                     .setContentIntent(contentPi)
                     .build()
                 nm.notify(920100 + slot, notification)
+                NotificationScheduler.rescheduleAll(context, repo.tasks.value, settings, moral)
+            }
+            NotificationScheduler.TYPE_PRAYER_TIME -> if (settings.prayerNotifEnabled) {
+                val slot = intent.getIntExtra(NotificationScheduler.EXTRA_SLOT_INDEX, 0)
+                val city = PrayerTimesCalculator.cityById(settings.prayerCityId)
+                val prayerLabel = when (slot) {
+                    0 -> "اذان صبح"
+                    1 -> "اذان ظهر"
+                    else -> "اذان مغرب"
+                }
+                val offset = settings.prayerNotifOffsetMinutes
+                val body = if (offset > 0) {
+                    "${TripleCalendar.toPersianDigits(offset)} دقیقه مانده به $prayerLabel به افق ${city.nameFa}"
+                } else {
+                    "وقت $prayerLabel به افق ${city.nameFa} فرا رسید"
+                }
+                val notification = NotificationCompat.Builder(context, NotificationScheduler.CHANNEL_PRAYER)
+                    .setSmallIcon(R.drawable.ic_launcher_foreground)
+                    .setContentTitle(prayerLabel)
+                    .setContentText(body)
+                    .setPriority(NotificationCompat.PRIORITY_HIGH)
+                    .setAutoCancel(true)
+                    .setContentIntent(contentPi)
+                    .build()
+                nm.notify(930000 + slot, notification)
+                NotificationScheduler.rescheduleAll(context, repo.tasks.value, settings, moral)
+            }
+            NotificationScheduler.TYPE_DAILY_REVIEW -> if (settings.dailyReviewNotifEnabled) {
+                val body = "چند دقیقه وقت بذار و کارها و محاسبه امروز رو بررسی و ثبت کن."
+                val notification = NotificationCompat.Builder(context, NotificationScheduler.CHANNEL_DAILY_REVIEW)
+                    .setSmallIcon(R.drawable.ic_launcher_foreground)
+                    .setContentTitle("بررسی شبانه روز")
+                    .setContentText(body)
+                    .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+                    .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+                    .setAutoCancel(true)
+                    .setContentIntent(contentPi)
+                    .build()
+                nm.notify(930010, notification)
                 NotificationScheduler.rescheduleAll(context, repo.tasks.value, settings, moral)
             }
         }

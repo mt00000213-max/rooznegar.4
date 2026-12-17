@@ -9,6 +9,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.ChevronLeft
+import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -40,6 +44,8 @@ fun AddEditTaskDialog(
 ) {
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
+    var taskDate by remember { mutableStateOf(existingTask?.let { CalendarDate.fromKey(it.startDateKey) } ?: initialDate) }
+    var showDatePicker by remember { mutableStateOf(false) }
     var title by remember { mutableStateOf(existingTask?.title ?: "") }
     var note by remember { mutableStateOf(existingTask?.note ?: "") }
     var selectedLabelId by remember { mutableStateOf(existingTask?.labelId) }
@@ -82,7 +88,88 @@ fun AddEditTaskDialog(
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Text("تاریخ شروع: ${TripleCalendar.formatJalaliFull(initialDate)}", fontSize = 12.sp, color = MaterialTheme.colorScheme.primary)
+                Surface(
+                    onClick = { showDatePicker = !showDatePicker },
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 9.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Icon(Icons.Default.CalendarMonth, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
+                            Text(
+                                "تاریخ: ${TripleCalendar.formatJalaliFull(taskDate)}",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                        Text(if (showDatePicker) "بستن تقویم" else "تغییر تاریخ", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+                if (showDatePicker) {
+                    var pYear by remember(taskDate) { mutableIntStateOf(taskDate.year) }
+                    var pMonth by remember(taskDate) { mutableIntStateOf(taskDate.month) }
+                    val dInMonth = TripleCalendar.jalaliMonthLength(pYear, pMonth)
+                    val firstDow = TripleCalendar.getTripleInfo(CalendarDate(pYear, pMonth, 1)).dayOfWeekIndex
+                    val rows = (firstDow + dInMonth + 6) / 7
+                    Column(
+                        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)).padding(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                            IconButton(onClick = { if (pMonth == 1) { pMonth = 12; pYear -= 1 } else pMonth -= 1 }, modifier = Modifier.size(28.dp)) {
+                                Icon(Icons.Default.ChevronRight, contentDescription = "ماه قبل")
+                            }
+                            Text("${TripleCalendar.jalaliMonths[pMonth - 1]} ${TripleCalendar.toPersianDigits(pYear)}", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            IconButton(onClick = { if (pMonth == 12) { pMonth = 1; pYear += 1 } else pMonth += 1 }, modifier = Modifier.size(28.dp)) {
+                                Icon(Icons.Default.ChevronLeft, contentDescription = "ماه بعد")
+                            }
+                        }
+                        Row(modifier = Modifier.fillMaxWidth()) {
+                            TripleCalendar.weekDaysShort.forEach { w ->
+                                Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                                    Text(w, fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                            }
+                        }
+                        for (r in 0 until rows) {
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                                for (c in 0 until 7) {
+                                    val dayN = r * 7 + c - firstDow + 1
+                                    if (dayN in 1..dInMonth) {
+                                        val cd = CalendarDate(pYear, pMonth, dayN)
+                                        val isSel = cd == taskDate
+                                        Box(
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .height(28.dp)
+                                                .clip(RoundedCornerShape(7.dp))
+                                                .background(if (isSel) MaterialTheme.colorScheme.primary else Color.Transparent)
+                                                .clickable {
+                                                    taskDate = cd
+                                                    showDatePicker = false
+                                                },
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Text(
+                                                TripleCalendar.toPersianDigits(dayN),
+                                                fontSize = 11.sp,
+                                                color = if (isSel) Color.White else MaterialTheme.colorScheme.onSurface
+                                            )
+                                        }
+                                    } else {
+                                        Spacer(modifier = Modifier.weight(1f).height(28.dp))
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
 
                 OutlinedTextField(
                     value = title, onValueChange = { title = it },
@@ -227,9 +314,10 @@ fun AddEditTaskDialog(
             Button(onClick = {
                 if (title.isNotBlank()) {
                     val item = (existingTask ?: TaskItem(
-                        title = title.trim(), labelId = selectedLabelId, startDateKey = initialDate.toKey()
+                        title = title.trim(), labelId = selectedLabelId, startDateKey = taskDate.toKey()
                     )).copy(
                         title = title.trim(), note = note.trim(), labelId = selectedLabelId,
+                        startDateKey = taskDate.toKey(),
                         priority = selectedPriority, repeatType = repeatType,
                         repeatDaysOfWeek = if (repeatType == RepeatType.WEEKLY) selectedDays else emptySet(),
                         reminderEnabled = reminderEnabled, reminderHour = reminderHour, reminderMinute = reminderMinute

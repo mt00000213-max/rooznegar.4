@@ -743,6 +743,14 @@ class TaskRepository(private val context: Context) {
                 put("cycleLengthDays", s.cycleLengthDays)
                 put("closedDates", JSONArray(s.closedDates.toList()))
                 put("hasSeenOnboarding", s.hasSeenOnboarding)
+                put("prayerCityId", s.prayerCityId)
+                put("prayerNotifEnabled", s.prayerNotifEnabled)
+                put("prayerNotifOffsetMinutes", s.prayerNotifOffsetMinutes)
+                put("dailyReviewNotifEnabled", s.dailyReviewNotifEnabled)
+                put("dailyReviewNotifHour", s.dailyReviewNotifHour)
+                put("dailyReviewNotifMinute", s.dailyReviewNotifMinute)
+                put("showGlobalOccasions", s.showGlobalOccasions)
+                put("showRevolutionOccasions", s.showRevolutionOccasions)
             })
 
             val covArr = JSONArray()
@@ -972,7 +980,15 @@ class TaskRepository(private val context: Context) {
                     closedDates = buildSet {
                         s.optJSONArray("closedDates")?.let { arr -> for (i in 0 until arr.length()) add(arr.getString(i)) }
                     },
-                    hasSeenOnboarding = s.optBoolean("hasSeenOnboarding", false)
+                    hasSeenOnboarding = s.optBoolean("hasSeenOnboarding", false),
+                    prayerCityId = s.optString("prayerCityId", "tehran"),
+                    prayerNotifEnabled = s.optBoolean("prayerNotifEnabled", false),
+                    prayerNotifOffsetMinutes = s.optInt("prayerNotifOffsetMinutes", 0),
+                    dailyReviewNotifEnabled = s.optBoolean("dailyReviewNotifEnabled", false),
+                    dailyReviewNotifHour = s.optInt("dailyReviewNotifHour", 22),
+                    dailyReviewNotifMinute = s.optInt("dailyReviewNotifMinute", 30),
+                    showGlobalOccasions = s.optBoolean("showGlobalOccasions", false),
+                    showRevolutionOccasions = s.optBoolean("showRevolutionOccasions", false)
                 )
             }
 

@@ -29,6 +29,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.rooznegar.app.calendar.CalendarDate
+import com.rooznegar.app.calendar.OccasionCategory
 import com.rooznegar.app.calendar.PersianOccasions
 import com.rooznegar.app.calendar.TripleCalendar
 import com.rooznegar.app.model.*
@@ -183,19 +184,24 @@ fun CalendarScreen(
         val totalCells = firstDayDow + daysInMonth
         val rows = (totalCells + 6) / 7
 
-        var swipeAccum by remember { mutableFloatStateOf(0f) }
+        val curYear by rememberUpdatedState(displayYear)
+        val curMonth by rememberUpdatedState(displayMonth)
         Column(
-            modifier = Modifier.pointerInput(displayYear, displayMonth) {
+            modifier = Modifier.pointerInput(Unit) {
+                var accum = 0f
                 detectHorizontalDragGestures(
-                    onDragStart = { swipeAccum = 0f },
-                    onHorizontalDrag = { _, dragAmount -> swipeAccum += dragAmount },
+                    onDragStart = { accum = 0f },
+                    onHorizontalDrag = { change, dragAmount ->
+                        change.consume()
+                        accum += dragAmount
+                    },
                     onDragEnd = {
-                        if (swipeAccum > 70f) {
-                            if (displayMonth == 12) { displayMonth = 1; displayYear += 1 } else displayMonth += 1
-                        } else if (swipeAccum < -70f) {
-                            if (displayMonth == 1) { displayMonth = 12; displayYear -= 1 } else displayMonth -= 1
+                        if (accum > 48f) {
+                            if (curMonth == 12) { displayMonth = 1; displayYear = curYear + 1 } else displayMonth = curMonth + 1
+                        } else if (accum < -48f) {
+                            if (curMonth == 1) { displayMonth = 12; displayYear = curYear - 1 } else displayMonth = curMonth - 1
                         }
-                        swipeAccum = 0f
+                        accum = 0f
                     }
                 )
             },
@@ -213,7 +219,7 @@ fun CalendarScreen(
                             val isSelected = cellDate == selectedDate
                             val isToday = cellDate == today
                             val hasTasks = tasks.any { it.isDueOn(cellDate) }
-                            val cellOccasions = PersianOccasions.getOccasions(cellDate, cellTriple.hijri)
+                            val cellOccasions = PersianOccasions.getOccasions(cellDate, cellTriple.hijri, cellTriple.gregorian, settings.showGlobalOccasions, settings.showRevolutionOccasions)
                             val isHoliday = cellOccasions.any { it.isHoliday } || cellTriple.dayOfWeekIndex == 6
 
                             val cycleTint = if (settings.womenCycleEnabled && cycleStartJdn != null) {
@@ -301,8 +307,8 @@ fun CalendarScreen(
             }
         }
 
-        val selectedOccasions = remember(selectedTriple.jalali, selectedTriple.hijri) {
-            PersianOccasions.getOccasions(selectedTriple.jalali, selectedTriple.hijri)
+        val selectedOccasions = remember(selectedTriple.jalali, selectedTriple.hijri, selectedTriple.gregorian, settings.showGlobalOccasions, settings.showRevolutionOccasions) {
+            PersianOccasions.getOccasions(selectedTriple.jalali, selectedTriple.hijri, selectedTriple.gregorian, settings.showGlobalOccasions, settings.showRevolutionOccasions)
         }
         var occasionsExpanded by remember(selectedDate) { mutableStateOf(false) }
 
@@ -348,8 +354,13 @@ fun CalendarScreen(
                     if (occasionsExpanded) {
                         Spacer(modifier = Modifier.height(5.dp))
                         selectedOccasions.forEach { occ ->
+                            val catLabel = when (occ.category) {
+                                OccasionCategory.GLOBAL -> " (جهانی)"
+                                OccasionCategory.REVOLUTION -> " (انقلاب اسلامی)"
+                                OccasionCategory.OFFICIAL -> if (occ.isHoliday) " (تعطیل رسمی)" else ""
+                            }
                             Text(
-                                text = "• ${occ.title}" + if (occ.isHoliday) " (تعطیل رسمی)" else "",
+                                text = "• ${occ.title}$catLabel",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = if (occ.isHoliday) Color(0xFFDC2626) else MaterialTheme.colorScheme.primary,
                                 fontWeight = FontWeight.Medium,

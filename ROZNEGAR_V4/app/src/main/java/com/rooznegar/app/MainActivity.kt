@@ -40,6 +40,7 @@ import com.rooznegar.app.ui.components.AddEditTaskDialog
 import com.rooznegar.app.ui.components.DeepWorkDialog
 import com.rooznegar.app.ui.components.GlobalSearchDialog
 import com.rooznegar.app.ui.components.OnboardingTourDialog
+import com.rooznegar.app.ui.components.PrayerSettingsDialog
 import com.rooznegar.app.ui.components.SettingsDialog
 import com.rooznegar.app.ui.screens.CalendarScreen
 import com.rooznegar.app.ui.screens.StatsScreen
@@ -112,6 +113,8 @@ fun RoozNegarApp(
     val todayJdn = TripleCalendar.jalaliToJdn(today.year, today.month, today.day)
     var currentTab by remember { mutableIntStateOf(0) }
     var selectedCalendarDate by remember { mutableStateOf(today) }
+    var activeTodayDate by remember { mutableStateOf(today) }
+    var showPrayerSettings by remember { mutableStateOf(false) }
 
     var showTaskDialog by remember { mutableStateOf(false) }
     var showCalendarProjectDialog by remember { mutableStateOf(false) }
@@ -242,22 +245,28 @@ fun RoozNegarApp(
             when (currentTab) {
                 0 -> TodayScreen(
                     today = today,
+                    activeDate = activeTodayDate,
+                    onSelectActiveDate = { activeTodayDate = it },
                     hijriOffsetDays = settings.hijriOffsetDays,
+                    prayerCityId = settings.prayerCityId,
+                    showGlobalOccasions = settings.showGlobalOccasions,
+                    showRevolutionOccasions = settings.showRevolutionOccasions,
+                    onOpenPrayerSettings = { showPrayerSettings = true },
                     headerGradient = settings.headerGradient,
                     tasks = tasks,
                     labels = labels,
-                    todayPrayers = prayers[today.toKey()] ?: emptyMap(),
-                    todayMood = moods[today.toKey()],
+                    todayPrayers = prayers[activeTodayDate.toKey()] ?: emptyMap(),
+                    todayMood = moods[activeTodayDate.toKey()],
                     projects = projects,
                     deepWorkMinutesToday = deepWorkSessions.filter { it.dateKey == today.toKey() }.sumOf { it.minutes },
                     onOpenDeepWork = { showDeepWorkDialog = true },
                     onToggleProjectActive = { pid -> repository.toggleProjectActive(pid, today) },
                     missedMuhasabahDates = missedMuhasabahDates,
                     onOpenMissedMuhasabah = { d -> missedMuhasabahDate = d },
-                    onSelectMood = { m -> repository.setMood(today.toKey(), m) },
-                    onUpdatePrayer = { pt, entry -> repository.updatePrayer(today.toKey(), pt, entry) },
-                    isTodayClosed = today.toKey() in settings.closedDates,
-                    onToggleCloseToday = { repository.toggleCloseDay(today.toKey()) },
+                    onSelectMood = { m -> repository.setMood(activeTodayDate.toKey(), m) },
+                    onUpdatePrayer = { pt, entry -> repository.updatePrayer(activeTodayDate.toKey(), pt, entry) },
+                    isTodayClosed = activeTodayDate.toKey() in settings.closedDates,
+                    onToggleCloseToday = { repository.toggleCloseDay(activeTodayDate.toKey()) },
                     overdueOccurrences = overdueOccurrences,
                     onOpenSearch = { showGlobalSearch = true },
                     onToggleDone = { id, key -> repository.toggleTaskDone(id, key) },
@@ -427,6 +436,7 @@ fun RoozNegarApp(
                 importBackupLauncher.launch(arrayOf("application/json", "*/*"))
             },
             onStartTour = { showOnboardingTour = true },
+            onOpenPrayerSettings = { showPrayerSettings = true },
             onTestNotification = {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
                     ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
@@ -473,6 +483,17 @@ fun RoozNegarApp(
                 repository.markOnboardingSeen()
                 showOnboardingTour = false
             }
+        )
+    }
+
+    if (showPrayerSettings) {
+        PrayerSettingsDialog(
+            settings = settings,
+            onUpdateSettings = {
+                repository.updateSettings(it)
+                RoozNegarWidgetProvider.refreshAll(context)
+            },
+            onDismiss = { showPrayerSettings = false }
         )
     }
 }
