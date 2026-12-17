@@ -615,12 +615,14 @@ fun MoralScreen(
                                         )
                                     }
                                     if (showNotesDrawer) {
+                                        val noteStyle = MaterialTheme.typography.bodySmall
+                                        val noteColor = MaterialTheme.colorScheme.onSurfaceVariant
                                         Spacer(modifier = Modifier.height(6.dp))
-                                        todayNotes.forEach { n ->
+                                        for (n in todayNotes) {
                                             Text(
                                                 "${TripleCalendar.toPersianDigits(n.timeText)} — ${n.text}",
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                style = noteStyle,
+                                                color = noteColor,
                                                 modifier = Modifier.padding(vertical = 2.dp)
                                             )
                                         }
