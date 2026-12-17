@@ -36,6 +36,8 @@ import com.rooznegar.app.calendar.PrayerTimesCalculator
 import com.rooznegar.app.calendar.TripleCalendar
 import com.rooznegar.app.model.AppSettings
 import com.rooznegar.app.model.AppFontStyle
+import com.rooznegar.app.model.AppVisualPreset
+import com.rooznegar.app.model.ThemeMode
 import com.rooznegar.app.model.AppThemePalette
 import com.rooznegar.app.model.CardVisualStyle
 import com.rooznegar.app.notifications.NotificationScheduler
@@ -81,7 +83,7 @@ fun SettingsDialog(
                     ) {
                         Column {
                             Text("تنظیمات روزنگار", fontWeight = FontWeight.Bold, fontSize = 18.sp)
-                            Text("نسخه ۹.۰ طلایی • طراحی مدرن", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("نسخه ۱۰.۰ طلایی • بنتو مونوکروم", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         IconButton(onClick = onDismiss, modifier = Modifier.size(32.dp)) {
                             Icon(Icons.Default.Close, contentDescription = "بستن")
@@ -169,6 +171,110 @@ fun SettingsDialog(
                                         }
                                     }
                                 }
+
+                                Text("پوسته‌های آماده یک‌لمسی", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                                AppVisualPreset.entries.chunked(2).forEach { rowPresets ->
+                                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        rowPresets.forEach { pr ->
+                                            val sel = settings.visualPreset == pr
+                                            Surface(
+                                                onClick = {
+                                                    val next = when (pr) {
+                                                        AppVisualPreset.MONOCHROME_SOFT -> settings.copy(
+                                                            visualPreset = pr,
+                                                            themePalette = AppThemePalette.CHARCOAL,
+                                                            themeMode = ThemeMode.LIGHT,
+                                                            darkMode = false,
+                                                            cardStyle = CardVisualStyle.ELEVATED,
+                                                            cardCornerDp = 20
+                                                        )
+                                                        AppVisualPreset.EMERALD_CALM -> settings.copy(
+                                                            visualPreset = pr,
+                                                            themePalette = AppThemePalette.EMERALD,
+                                                            themeMode = ThemeMode.LIGHT,
+                                                            darkMode = false,
+                                                            cardStyle = CardVisualStyle.ELEVATED,
+                                                            cardCornerDp = 18
+                                                        )
+                                                        AppVisualPreset.WARM_PAPER -> settings.copy(
+                                                            visualPreset = pr,
+                                                            themePalette = AppThemePalette.WARM_SAND,
+                                                            themeMode = ThemeMode.LIGHT,
+                                                            darkMode = false,
+                                                            cardStyle = CardVisualStyle.BORDERED,
+                                                            cardCornerDp = 16
+                                                        )
+                                                        AppVisualPreset.DEEP_NIGHT -> settings.copy(
+                                                            visualPreset = pr,
+                                                            themePalette = AppThemePalette.CHARCOAL,
+                                                            themeMode = ThemeMode.DARK,
+                                                            darkMode = true,
+                                                            cardStyle = CardVisualStyle.ELEVATED,
+                                                            cardCornerDp = 20
+                                                        )
+                                                    }
+                                                    onUpdateSettings(next)
+                                                },
+                                                shape = RoundedCornerShape(14.dp),
+                                                color = if (sel) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                                                border = if (sel) BorderStroke(1.2.dp, MaterialTheme.colorScheme.primary) else null,
+                                                modifier = Modifier.weight(1f)
+                                            ) {
+                                                Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp)) {
+                                                    Text(pr.labelFa, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = if (sel) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
+                                                    Text(pr.descFa, fontSize = 9.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+
+                                Text("حالت روشنایی", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    ThemeMode.entries.forEach { tm ->
+                                        FilterChip(
+                                            selected = settings.themeMode == tm,
+                                            onClick = { onUpdateSettings(settings.copy(themeMode = tm, darkMode = tm == ThemeMode.DARK)) },
+                                            label = { Text(tm.labelFa, fontSize = 11.sp) }
+                                        )
+                                    }
+                                }
+
+                                HorizontalDivider()
+
+                                Text("شخصی‌سازی صفحه امروز", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                                OutlinedTextField(
+                                    value = settings.userName,
+                                    onValueChange = { onUpdateSettings(settings.copy(userName = it)) },
+                                    label = { Text("نام یا لقب من (برای سلام امروز)") },
+                                    singleLine = true,
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                                OutlinedTextField(
+                                    value = settings.dailyMotto,
+                                    onValueChange = { onUpdateSettings(settings.copy(dailyMotto = it)) },
+                                    label = { Text("شعار کوتاه دلخواه (اختیاری)") },
+                                    singleLine = true,
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                                Text("صفحه شروع برنامه", fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    listOf(0 to "امروز", 2 to "خودنگار", 1 to "تقویم", 3 to "آمار").forEach { (tabId, lbl) ->
+                                        FilterChip(
+                                            selected = settings.startTab == tabId,
+                                            onClick = { onUpdateSettings(settings.copy(startTab = tabId)) },
+                                            label = { Text(lbl, fontSize = 11.sp) }
+                                        )
+                                    }
+                                }
+                                SettingSwitchRow("نوار تقویم ۷روزه", "نمایش ردیف روزهای هفته", settings.showSevenDayStrip) { onUpdateSettings(settings.copy(showSevenDayStrip = it)) }
+                                SettingSwitchRow("ردیف نمازهای پنج‌گانه", "ثبت سریع یک‌لمسی نماز", settings.showDailyPrayersRow) { onUpdateSettings(settings.copy(showDailyPrayersRow = it)) }
+                                SettingSwitchRow("نوار اوقات شرعی", "نمایش ۶ زمان شرعی و شمارش معکوس", settings.showPrayerTimesBar) { onUpdateSettings(settings.copy(showPrayerTimesBar = it)) }
+                                SettingSwitchRow("کارت کار عمیق", "میانبر جلسه تمرکز", settings.showDeepWorkCard) { onUpdateSettings(settings.copy(showDeepWorkCard = it)) }
+                                SettingSwitchRow("کارت پروژه‌های فعال", "پیگیری درصد پروژه‌ها", settings.showProjectsCard) { onUpdateSettings(settings.copy(showProjectsCard = it)) }
+                                SettingSwitchRow("ردیف حال روزانه", "ثبت احساس امروز", settings.showMoodRow) { onUpdateSettings(settings.copy(showMoodRow = it)) }
+
+                                HorizontalDivider()
 
                                 Text("پالت رنگی", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
                                 AppThemePalette.entries.chunked(4).forEach { rowPalettes ->

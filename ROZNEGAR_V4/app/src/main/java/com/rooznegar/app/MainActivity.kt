@@ -28,6 +28,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import com.rooznegar.app.calendar.CalendarDate
 import com.rooznegar.app.calendar.TripleCalendar
@@ -47,6 +48,9 @@ import com.rooznegar.app.ui.screens.StatsScreen
 import com.rooznegar.app.ui.screens.FocusMuhasabahDialog
 import com.rooznegar.app.ui.screens.MoralScreen
 import com.rooznegar.app.ui.screens.TodayScreen
+import androidx.compose.foundation.isSystemInDarkTheme
+import kotlinx.coroutines.launch
+import com.rooznegar.app.model.ThemeMode
 import com.rooznegar.app.ui.theme.RoozNegarTheme
 import com.rooznegar.app.widget.RoozNegarWidgetProvider
 
@@ -59,13 +63,17 @@ class MainActivity : ComponentActivity() {
         widgetAddDateState = intent?.getStringExtra(RoozNegarWidgetProvider.EXTRA_OPEN_ADD_DATE)
 
         val repository = TaskRepository(applicationContext)
-        NotificationScheduler.rescheduleAll(applicationContext, repository.tasks.value, repository.settings.value)
+        NotificationScheduler.rescheduleAll(applicationContext, repository.tasks.value, repository.settings.value, repository.moralSettings.value)
 
         setContent {
             val settings by repository.settings.collectAsState()
             RoozNegarTheme(
                 palette = settings.themePalette,
-                darkMode = settings.darkMode,
+                darkMode = when (settings.themeMode) {
+                    ThemeMode.LIGHT -> false
+                    ThemeMode.DARK -> true
+                    ThemeMode.SYSTEM -> isSystemInDarkTheme()
+                },
                 fontScale = settings.fontScale,
                 fontStyle = settings.fontStyle,
                 cardCornerDp = settings.cardCornerDp,
@@ -110,9 +118,22 @@ fun RoozNegarApp(
     val moralSettings by repository.moralSettings.collectAsState()
     val deepWorkSessions by repository.deepWorkSessions.collectAsState()
 
-    val today = remember { TripleCalendar.todayJalali() }
+    var today by remember { mutableStateOf(TripleCalendar.todayJalali()) }
+    val snackbarHostState = remember { SnackbarHostState() }
+    val snackbarScope = rememberCoroutineScope()
+    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+                val nowDate = TripleCalendar.todayJalali()
+                if (nowDate != today) today = nowDate
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
     val todayJdn = TripleCalendar.jalaliToJdn(today.year, today.month, today.day)
-    var currentTab by remember { mutableIntStateOf(0) }
+    var currentTab by remember { mutableIntStateOf(repository.settings.value.startTab.coerceIn(0, 3)) }
     var selectedCalendarDate by remember { mutableStateOf(today) }
     var activeTodayDate by remember { mutableStateOf(today) }
     var showPrayerSettings by remember { mutableStateOf(false) }
@@ -233,12 +254,16 @@ fun RoozNegarApp(
                 }
             }
         },
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         bottomBar = {
-            NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
-                NavigationBarItem(selected = currentTab == 0, onClick = { currentTab = 0 }, icon = { Icon(Icons.Default.Today, null) }, label = { Text("امروز") })
-                NavigationBarItem(selected = currentTab == 1, onClick = { currentTab = 1 }, icon = { Icon(Icons.Default.CalendarMonth, null) }, label = { Text("تقویم") })
-                NavigationBarItem(selected = currentTab == 2, onClick = { currentTab = 2 }, icon = { Icon(Icons.Default.SelfImprovement, null) }, label = { Text("خودنگار") })
-                NavigationBarItem(selected = currentTab == 3, onClick = { currentTab = 3 }, icon = { Icon(Icons.Default.BarChart, null) }, label = { Text("آمار") })
+            Column {
+                HorizontalDivider(thickness = 0.6.dp, color = MaterialTheme.colorScheme.outline.copy(alpha = 0.7f))
+                NavigationBar(containerColor = MaterialTheme.colorScheme.surface, tonalElevation = 0.dp) {
+                    NavigationBarItem(selected = currentTab == 0, onClick = { currentTab = 0 }, icon = { Icon(Icons.Default.Today, null) }, label = { Text("امروز", fontSize = 11.sp) })
+                    NavigationBarItem(selected = currentTab == 2, onClick = { currentTab = 2 }, icon = { Icon(Icons.Default.SelfImprovement, null) }, label = { Text("خودنگار", fontSize = 11.sp) })
+                    NavigationBarItem(selected = currentTab == 1, onClick = { currentTab = 1 }, icon = { Icon(Icons.Default.CalendarMonth, null) }, label = { Text("تقویم", fontSize = 11.sp) })
+                    NavigationBarItem(selected = currentTab == 3, onClick = { currentTab = 3 }, icon = { Icon(Icons.Default.BarChart, null) }, label = { Text("آمار", fontSize = 11.sp) })
+                }
             }
         }
     ) { innerPadding ->
@@ -254,6 +279,19 @@ fun RoozNegarApp(
                     showRevolutionOccasions = settings.showRevolutionOccasions,
                     onOpenPrayerSettings = { showPrayerSettings = true },
                     headerGradient = settings.headerGradient,
+                    userName = settings.userName,
+                    dailyMotto = settings.dailyMotto,
+                    showSevenDayStrip = settings.showSevenDayStrip,
+                    showPrayerTimesBar = settings.showPrayerTimesBar,
+                    showDailyPrayersRow = settings.showDailyPrayersRow,
+                    showDeepWorkCard = settings.showDeepWorkCard,
+                    showProjectsCard = settings.showProjectsCard,
+                    showMoodRow = settings.showMoodRow,
+                    onOpenAddTask = {
+                        editingTask = null
+                        dialogTargetDate = activeTodayDate
+                        showTaskDialog = true
+                    },
                     tasks = tasks,
                     labels = labels,
                     todayPrayers = prayers[activeTodayDate.toKey()] ?: emptyMap(),
@@ -301,7 +339,22 @@ fun RoozNegarApp(
                         dialogTargetDate = CalendarDate.fromKey(task.startDateKey) ?: today
                         showTaskDialog = true
                     },
-                    onDeleteTask = { id -> repository.deleteTask(id) },
+                    onDeleteTask = { id ->
+                        val removed = tasks.find { it.id == id }
+                        repository.deleteTask(id)
+                        if (removed != null) {
+                            snackbarScope.launch {
+                                val res = snackbarHostState.showSnackbar(
+                                    message = "«${removed.title}» حذف شد",
+                                    actionLabel = "واگرد",
+                                    duration = SnackbarDuration.Short
+                                )
+                                if (res == SnackbarResult.ActionPerformed) {
+                                    repository.addOrUpdateTask(removed)
+                                }
+                            }
+                        }
+                    },
                     onOpenSettings = { showSettings = true }
                 )
                 1 -> CalendarScreen(

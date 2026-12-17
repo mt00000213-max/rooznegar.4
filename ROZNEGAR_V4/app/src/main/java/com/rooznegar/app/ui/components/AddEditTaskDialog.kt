@@ -19,6 +19,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -47,6 +49,12 @@ fun AddEditTaskDialog(
     var taskDate by remember { mutableStateOf(existingTask?.let { CalendarDate.fromKey(it.startDateKey) } ?: initialDate) }
     var showDatePicker by remember { mutableStateOf(false) }
     var title by remember { mutableStateOf(existingTask?.title ?: "") }
+    val titleFocusRequester = remember { FocusRequester() }
+    LaunchedEffect(Unit) {
+        if (existingTask == null) {
+            runCatching { titleFocusRequester.requestFocus() }
+        }
+    }
     var note by remember { mutableStateOf(existingTask?.note ?: "") }
     var selectedLabelId by remember { mutableStateOf(existingTask?.labelId) }
     var selectedPriority by remember { mutableStateOf(existingTask?.priority ?: TaskPriority.NORMAL) }
@@ -173,9 +181,26 @@ fun AddEditTaskDialog(
 
                 OutlinedTextField(
                     value = title, onValueChange = { title = it },
-                    label = { Text("عنوان کار") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+                    label = { Text("عنوان کار") }, singleLine = true,
+                    modifier = Modifier.fillMaxWidth().focusRequester(titleFocusRequester),
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                    keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus(); keyboardController?.hide() })
+                    keyboardActions = KeyboardActions(onDone = {
+                        if (title.isNotBlank()) {
+                            keyboardController?.hide()
+                            val item = (existingTask ?: TaskItem(
+                                title = title.trim(), labelId = selectedLabelId, startDateKey = taskDate.toKey()
+                            )).copy(
+                                title = title.trim(), note = note.trim(), labelId = selectedLabelId,
+                                startDateKey = taskDate.toKey(),
+                                priority = selectedPriority, repeatType = repeatType,
+                                repeatDaysOfWeek = if (repeatType == RepeatType.WEEKLY) selectedDays else emptySet(),
+                                reminderEnabled = reminderEnabled, reminderHour = reminderHour, reminderMinute = reminderMinute
+                            )
+                            onSave(item)
+                        } else {
+                            focusManager.clearFocus(); keyboardController?.hide()
+                        }
+                    })
                 )
 
                 OutlinedTextField(

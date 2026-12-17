@@ -77,37 +77,45 @@ fun TaskCard(
         CardVisualStyle.TINTED -> BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.16f))
         CardVisualStyle.ELEVATED -> null
     }
-    val elevation = if (cardStyle == CardVisualStyle.ELEVATED) 3.dp else 0.dp
+    val elevation = if (cardStyle == CardVisualStyle.ELEVATED) 1.5.dp else 0.dp
 
     Card(
-        modifier = Modifier.fillMaxWidth().clickable { onToggleDone() },
+        modifier = Modifier.fillMaxWidth().clickable { onEdit() },
         shape = RoundedCornerShape(cornerDp),
         border = borderStroke,
         colors = CardDefaults.cardColors(containerColor = containerColor),
         elevation = CardDefaults.cardElevation(defaultElevation = elevation)
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = vPad),
+            modifier = Modifier.fillMaxWidth().padding(start = 6.dp, end = 12.dp, top = vPad - 4.dp, bottom = vPad - 4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(
                 modifier = Modifier
-                    .size(24.dp)
+                    .size(48.dp)
                     .clip(CircleShape)
-                    .background(checkBg)
-                    .border(
-                        width = if (status == TaskStatus.NONE) 1.5.dp else 0.dp,
-                        color = if (status == TaskStatus.NONE) MaterialTheme.colorScheme.onSurfaceVariant else Color.Transparent,
-                        shape = CircleShape
-                    ),
+                    .clickable { onToggleDone() },
                 contentAlignment = Alignment.Center
             ) {
-                if (isDone) Icon(Icons.Default.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(15.dp))
-                else if (isPartial) Icon(Icons.Default.HorizontalRule, contentDescription = null, tint = Color.White, modifier = Modifier.size(15.dp))
-                else if (isExcused) Icon(Icons.Default.Pause, contentDescription = null, tint = Color.White, modifier = Modifier.size(14.dp))
+                Box(
+                    modifier = Modifier
+                        .size(23.dp)
+                        .clip(CircleShape)
+                        .background(checkBg)
+                        .border(
+                            width = if (status == TaskStatus.NONE) 1.5.dp else 0.dp,
+                            color = if (status == TaskStatus.NONE) MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f) else Color.Transparent,
+                            shape = CircleShape
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (isDone) Icon(Icons.Default.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(14.dp))
+                    else if (isPartial) Icon(Icons.Default.HorizontalRule, contentDescription = null, tint = Color.White, modifier = Modifier.size(14.dp))
+                    else if (isExcused) Icon(Icons.Default.Pause, contentDescription = null, tint = Color.White, modifier = Modifier.size(13.dp))
+                }
             }
 
-            Spacer(modifier = Modifier.width(12.dp))
+            Spacer(modifier = Modifier.width(4.dp))
 
             Column(modifier = Modifier.weight(1f)) {
                 Text(

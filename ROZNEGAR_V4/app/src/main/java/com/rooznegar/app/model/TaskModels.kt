@@ -13,7 +13,7 @@ enum class RepeatType(val labelFa: String) {
 
 enum class TaskStatus(val labelFa: String) {
     NONE("انجام نشده"),
-    PARTIAL("انجام ناقص"),
+    PARTIAL("نیمه‌تمام"),
     DONE("انجام کامل"),
     DISMISSED("رد شده"),
     EXCUSED("استراحت / معذور")
@@ -86,7 +86,21 @@ data class PrayerEntry(
     val withPresence: Boolean = false
 )
 
+enum class ThemeMode(val labelFa: String) {
+    LIGHT("روشن"),
+    DARK("تیره"),
+    SYSTEM("خودکار سیستم")
+}
+
+enum class AppVisualPreset(val labelFa: String, val descFa: String) {
+    MONOCHROME_SOFT("مونوکروم نرم", "سفید و ذغالی آرام"),
+    EMERALD_CALM("زمردی آرام", "هویت اصیل روزنگار"),
+    WARM_PAPER("کاغذی گرم", "کرم و مناسب مطالعه"),
+    DEEP_NIGHT("شب عمیق", "تیره مات و مینیمال")
+}
+
 enum class AppThemePalette(val labelFa: String, val primaryHex: Long, val accentHex: Long) {
+    CHARCOAL("ذغالی مونوکروم", 0xFF18181B, 0xFF3F3F46),
     EMERALD("زمردی", 0xFF0F766E, 0xFF14B8A6),
     OCEAN("اقیانوسی", 0xFF0369A1, 0xFF0EA5E9),
     INDIGO("نیلی شب", 0xFF4338CA, 0xFF6366F1),
@@ -158,7 +172,11 @@ data class TaskItem(
                 val dow = TripleCalendar.getTripleInfo(date).dayOfWeekIndex
                 repeatDaysOfWeek.contains(dow)
             }
-            RepeatType.MONTHLY -> date.day == start.day
+            RepeatType.MONTHLY -> {
+                val maxDay = TripleCalendar.jalaliMonthLength(date.year, date.month)
+                val targetDay = start.day.coerceAtMost(maxDay)
+                date.day == targetDay
+            }
         }
     }
 
@@ -203,7 +221,7 @@ enum class AbstinenceOutcome(val labelFa: String) {
     CLEAN("کامل و پاک"),
     MINOR_SLIP("لغزش جزئی"),
     BROKEN("نقض شد"),
-    NO_SITUATION("موقعیتش پیش نیامد")
+    NO_SITUATION("شرایطش نبود")
 }
 
 enum class CovenantPeriodType(val labelFa: String, val defaultDays: Int) {
@@ -274,6 +292,7 @@ data class CovenantDailyLog(
     val covenantId: String,
     val dateKey: String,
     val done: Boolean = false,
+    val yesNoFailed: Boolean = false,
     val value: Int = 0,
     val abstinenceOutcome: AbstinenceOutcome = AbstinenceOutcome.NONE,
     val slipCount: Int = 0,
@@ -282,7 +301,7 @@ data class CovenantDailyLog(
     val muaqabahApplied: Boolean = false
 ) {
     fun isRecorded(covenant: CovenantItem): Boolean = when (covenant.type) {
-        CovenantType.YES_NO -> done || triggerNote.isNotBlank() || muaqabahApplied
+        CovenantType.YES_NO -> done || yesNoFailed || triggerNote.isNotBlank() || muaqabahApplied
         CovenantType.COUNT_TIME -> value > 0 || triggerNote.isNotBlank() || muaqabahApplied
         CovenantType.ABSTINENCE -> abstinenceOutcome != AbstinenceOutcome.NONE
         CovenantType.QUALITY -> qualityRating > 0
@@ -343,9 +362,9 @@ data class AppSettings(
     val spiritualTimes: List<String> = emptyList(),
     val hijriOffsetDays: Int = 0,
     val customQuotes: List<String> = emptyList(),
-    val themePalette: AppThemePalette = AppThemePalette.EMERALD,
+    val themePalette: AppThemePalette = AppThemePalette.CHARCOAL,
     val darkMode: Boolean = false,
-    val cardCornerDp: Int = 18,
+    val cardCornerDp: Int = 20,
     val fontScale: Float = 1.0f,
     val fontStyle: AppFontStyle = AppFontStyle.VAZIRMATN,
     val headerGradient: Boolean = true,
@@ -364,7 +383,19 @@ data class AppSettings(
     val dailyReviewNotifHour: Int = 22,
     val dailyReviewNotifMinute: Int = 30,
     val showGlobalOccasions: Boolean = false,
-    val showRevolutionOccasions: Boolean = false
+    val showRevolutionOccasions: Boolean = false,
+    val themeMode: ThemeMode = ThemeMode.LIGHT,
+    val visualPreset: AppVisualPreset = AppVisualPreset.MONOCHROME_SOFT,
+    val userName: String = "",
+    val dailyMotto: String = "",
+    val startTab: Int = 0,
+    val showSevenDayStrip: Boolean = true,
+    val showPrayerTimesBar: Boolean = true,
+    val showDailyPrayersRow: Boolean = true,
+    val showDeepWorkCard: Boolean = true,
+    val showProjectsCard: Boolean = true,
+    val showMoodRow: Boolean = false,
+    val lastBackupAt: Long = 0L
 )
 
 data class OverdueOccurrence(

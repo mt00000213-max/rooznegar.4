@@ -66,33 +66,34 @@ fun RoozNegarTheme(
     val primaryColor = Color(palette.primaryHex)
     val accentColor = Color(palette.accentHex)
 
+    val isCharcoal = palette == AppThemePalette.CHARCOAL
     val colors = if (darkMode) {
         darkColorScheme(
-            primary = accentColor,
-            onPrimary = Color.White,
-            primaryContainer = primaryColor.copy(alpha = 0.25f),
-            onPrimaryContainer = accentColor,
-            secondary = accentColor,
-            background = Color(0xFF090D16),
-            surface = Color(0xFF131B2E),
-            onSurface = Color(0xFFF1F5F9),
-            surfaceVariant = Color(0xFF1E293B),
-            onSurfaceVariant = Color(0xFF94A3B8),
-            outline = Color(0xFF283548)
+            primary = if (isCharcoal) Color(0xFFF4F4F5) else accentColor,
+            onPrimary = if (isCharcoal) Color(0xFF18181B) else Color.White,
+            primaryContainer = if (isCharcoal) Color(0xFF27272A) else primaryColor.copy(alpha = 0.24f),
+            onPrimaryContainer = if (isCharcoal) Color(0xFFF4F4F5) else accentColor,
+            secondary = if (isCharcoal) Color(0xFFA1A1AA) else accentColor,
+            background = Color(0xFF090B0E),
+            surface = Color(0xFF13161C),
+            onSurface = Color(0xFFF4F4F5),
+            surfaceVariant = Color(0xFF1E232C),
+            onSurfaceVariant = Color(0xFF9CA3AF),
+            outline = Color(0xFF262B35)
         )
     } else {
         lightColorScheme(
             primary = primaryColor,
             onPrimary = Color.White,
-            primaryContainer = primaryColor.copy(alpha = 0.12f),
+            primaryContainer = if (isCharcoal) Color(0xFFEAEDF1) else primaryColor.copy(alpha = 0.11f),
             onPrimaryContainer = primaryColor,
             secondary = accentColor,
-            background = Color(0xFFF3F6F9),
+            background = Color(0xFFF5F6F8),
             surface = Color.White,
-            onSurface = Color(0xFF0F172A),
-            surfaceVariant = Color(0xFFEBF0F5),
-            onSurfaceVariant = Color(0xFF64748B),
-            outline = Color(0xFFE2E8F0)
+            onSurface = Color(0xFF111827),
+            surfaceVariant = Color(0xFFEAEDF1),
+            onSurfaceVariant = Color(0xFF6B7280),
+            outline = Color(0xFFE5E7EB)
         )
     }
 

@@ -128,7 +128,7 @@ class TaskRepository(private val context: Context) {
         if (idx >= 0) current[idx] = task else current.add(0, task)
         _tasks.value = current
         save()
-        NotificationScheduler.rescheduleAll(context, current, _settings.value)
+        NotificationScheduler.rescheduleAll(context, current, _settings.value, _moralSettings.value)
         RoozNegarWidgetProvider.refreshAll(context)
     }
 
@@ -138,7 +138,7 @@ class TaskRepository(private val context: Context) {
         }
         _tasks.value = current
         save()
-        NotificationScheduler.rescheduleAll(context, current, _settings.value)
+        NotificationScheduler.rescheduleAll(context, current, _settings.value, _moralSettings.value)
         RoozNegarWidgetProvider.refreshAll(context)
     }
 
@@ -352,6 +352,12 @@ class TaskRepository(private val context: Context) {
         RoozNegarWidgetProvider.refreshAll(context)
     }
 
+    fun deleteLabel(labelId: String) {
+        _labels.value = _labels.value.filterNot { it.id == labelId }
+        _tasks.value = _tasks.value.map { if (it.labelId == labelId) it.copy(labelId = null) else it }
+        save()
+    }
+
     fun addLabel(name: String, colorHex: Long): TaskLabel {
         val newLabel = TaskLabel(name = name.trim(), colorHex = colorHex)
         _labels.value = _labels.value + newLabel
@@ -363,7 +369,7 @@ class TaskRepository(private val context: Context) {
         _settings.value = newSettings
         syncUiPrefs(newSettings)
         save()
-        NotificationScheduler.rescheduleAll(context, _tasks.value, newSettings)
+        NotificationScheduler.rescheduleAll(context, _tasks.value, newSettings, _moralSettings.value)
     }
 
     fun addCustomQuote(quote: String) {
@@ -772,6 +778,18 @@ class TaskRepository(private val context: Context) {
                 put("dailyReviewNotifMinute", s.dailyReviewNotifMinute)
                 put("showGlobalOccasions", s.showGlobalOccasions)
                 put("showRevolutionOccasions", s.showRevolutionOccasions)
+                put("themeMode", s.themeMode.name)
+                put("visualPreset", s.visualPreset.name)
+                put("userName", s.userName)
+                put("dailyMotto", s.dailyMotto)
+                put("startTab", s.startTab)
+                put("showSevenDayStrip", s.showSevenDayStrip)
+                put("showPrayerTimesBar", s.showPrayerTimesBar)
+                put("showDailyPrayersRow", s.showDailyPrayersRow)
+                put("showDeepWorkCard", s.showDeepWorkCard)
+                put("showProjectsCard", s.showProjectsCard)
+                put("showMoodRow", s.showMoodRow)
+                put("lastBackupAt", s.lastBackupAt)
             })
 
             val covArr = JSONArray()
@@ -794,7 +812,7 @@ class TaskRepository(private val context: Context) {
             covenantLogsSnap.forEach { l ->
                 logArr.put(JSONObject().apply {
                     put("covenantId", l.covenantId); put("dateKey", l.dateKey)
-                    put("done", l.done); put("value", l.value)
+                    put("done", l.done); put("yesNoFailed", l.yesNoFailed); put("value", l.value)
                     put("abstinenceOutcome", l.abstinenceOutcome.name)
                     put("slipCount", l.slipCount); put("qualityRating", l.qualityRating)
                     put("triggerNote", l.triggerNote); put("muaqabahApplied", l.muaqabahApplied)
@@ -839,7 +857,12 @@ class TaskRepository(private val context: Context) {
             }
             root.put("deepWorkSessions", dwArr)
 
-            dataFile.writeText(root.toString(), Charsets.UTF_8)
+            val tmpFile = File(context.filesDir, "rooznegar_data.json.tmp")
+            tmpFile.writeText(root.toString(), Charsets.UTF_8)
+            if (!tmpFile.renameTo(dataFile)) {
+                dataFile.writeText(root.toString(), Charsets.UTF_8)
+                tmpFile.delete()
+            }
         } catch (_: Exception) {}
         }
     }
@@ -1019,7 +1042,20 @@ class TaskRepository(private val context: Context) {
                     dailyReviewNotifHour = s.optInt("dailyReviewNotifHour", 22),
                     dailyReviewNotifMinute = s.optInt("dailyReviewNotifMinute", 30),
                     showGlobalOccasions = s.optBoolean("showGlobalOccasions", false),
-                    showRevolutionOccasions = s.optBoolean("showRevolutionOccasions", false)
+                    showRevolutionOccasions = s.optBoolean("showRevolutionOccasions", false),
+                    themeMode = ThemeMode.entries.find { it.name == s.optString("themeMode") }
+                        ?: if (s.optBoolean("darkMode", false)) ThemeMode.DARK else ThemeMode.LIGHT,
+                    visualPreset = AppVisualPreset.entries.find { it.name == s.optString("visualPreset") } ?: AppVisualPreset.MONOCHROME_SOFT,
+                    userName = s.optString("userName", ""),
+                    dailyMotto = s.optString("dailyMotto", ""),
+                    startTab = s.optInt("startTab", 0).coerceIn(0, 3),
+                    showSevenDayStrip = s.optBoolean("showSevenDayStrip", true),
+                    showPrayerTimesBar = s.optBoolean("showPrayerTimesBar", true),
+                    showDailyPrayersRow = s.optBoolean("showDailyPrayersRow", true),
+                    showDeepWorkCard = s.optBoolean("showDeepWorkCard", true),
+                    showProjectsCard = s.optBoolean("showProjectsCard", true),
+                    showMoodRow = s.optBoolean("showMoodRow", false),
+                    lastBackupAt = s.optLong("lastBackupAt", 0L)
                 )
             }
 
@@ -1065,6 +1101,7 @@ class TaskRepository(private val context: Context) {
                         covenantId = o.getString("covenantId"),
                         dateKey = o.getString("dateKey"),
                         done = o.optBoolean("done", false),
+                        yesNoFailed = o.optBoolean("yesNoFailed", false),
                         value = o.optInt("value", 0),
                         abstinenceOutcome = ao,
                         slipCount = o.optInt("slipCount", 0),

@@ -30,6 +30,8 @@ import com.rooznegar.app.calendar.CalendarDate
 import com.rooznegar.app.calendar.TripleCalendar
 import com.rooznegar.app.model.*
 import com.rooznegar.app.ui.theme.LocalCardCornerDp
+import com.rooznegar.app.ui.theme.LocalCardStyle
+import com.rooznegar.app.model.CardVisualStyle
 
 private enum class StatsRangeOption(val labelFa: String, val days: Int) {
     TODAY("امروز", 1),
@@ -467,10 +469,16 @@ fun StatsScreen(
 
 @Composable
 private fun KpiCard(title: String, value: String, subtitle: String, cornerDp: androidx.compose.ui.unit.Dp, modifier: Modifier) {
+    val cStyle = LocalCardStyle.current
     Card(
         modifier = modifier,
         shape = RoundedCornerShape(cornerDp),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+        border = when (cStyle) {
+            CardVisualStyle.BORDERED -> BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+            CardVisualStyle.TINTED -> BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.14f))
+            CardVisualStyle.ELEVATED -> null
+        },
+        elevation = CardDefaults.cardElevation(if (cStyle == CardVisualStyle.ELEVATED) 2.dp else 0.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
     ) {
         Column(modifier = Modifier.padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -491,10 +499,16 @@ private fun CollapsibleStatsCard(
     onToggle: () -> Unit,
     content: @Composable () -> Unit
 ) {
+    val cStyle = LocalCardStyle.current
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(cornerDp),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+        border = when (cStyle) {
+            CardVisualStyle.BORDERED -> BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+            CardVisualStyle.TINTED -> BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.14f))
+            CardVisualStyle.ELEVATED -> null
+        },
+        elevation = CardDefaults.cardElevation(if (cStyle == CardVisualStyle.ELEVATED) 2.dp else 0.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
     ) {
         Column(modifier = Modifier.padding(14.dp)) {
