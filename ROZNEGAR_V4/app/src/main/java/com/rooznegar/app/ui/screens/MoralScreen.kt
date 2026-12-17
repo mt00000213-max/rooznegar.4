@@ -468,6 +468,7 @@ fun MoralScreen(
             else -> {
                 var muhFilter by remember { mutableIntStateOf(0) } // 0=همه, 1=مانده, 2=جبران
                 var showNotesDrawer by remember { mutableStateOf(false) }
+                val todayNotes = remember(muraqabahNotes, todayKey) { muraqabahNotes.filter { it.dateKey == todayKey } }
                 // Stable initial order captured once per date/filter so cards don't jump mid-tap
                 val initialOrderIds = remember(todayKey, activeToday.size) {
                     activeToday.sortedBy { cov ->
