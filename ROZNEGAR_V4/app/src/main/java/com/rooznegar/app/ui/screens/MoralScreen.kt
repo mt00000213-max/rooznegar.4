@@ -879,11 +879,12 @@ private fun MuhasabahCovenantCard(
     val recorded = log.isRecorded(covenant)
     val met = log.meetsThreshold(covenant)
     val needsMuaqabah = recorded && !met
+    var detailsExpanded by remember(covenant.id) { mutableStateOf(false) }
 
     val borderCol = when {
-        !recorded -> MaterialTheme.colorScheme.outline
-        met -> Color(0xFF0F766E).copy(alpha = 0.45f)
-        else -> Color(0xFFD97706).copy(alpha = 0.55f)
+        !recorded -> MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)
+        met -> Color(0xFF0F766E).copy(alpha = 0.4f)
+        else -> Color(0xFFD97706).copy(alpha = 0.45f)
     }
 
     Card(
@@ -892,13 +893,30 @@ private fun MuhasabahCovenantCard(
         border = BorderStroke(1.dp, borderCol),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
     ) {
-        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text(covenant.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    covenant.title,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.weight(1f)
+                )
                 if (recorded) {
                     SmallBadge(
-                        if (met) "موفق ✓" else "نیاز به جبران",
-                        if (met) Color(0xFF0F766E) else Color(0xFFD97706)
+                        when {
+                            met -> "موفق ✓"
+                            log.muaqabahApplied -> "جبران ثبت شد ✓"
+                            else -> "نیاز به جبران"
+                        },
+                        when {
+                            met -> Color(0xFF0F766E)
+                            log.muaqabahApplied -> Color(0xFF15803D)
+                            else -> Color(0xFFD97706)
+                        }
                     )
                 }
             }
@@ -906,61 +924,84 @@ private fun MuhasabahCovenantCard(
             MuhasabahInputControls(covenant = covenant, log = log, onUpdateLog = onUpdateLog)
 
             if (needsMuaqabah) {
-                HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
-                Text("ریشه‌یابی لغزش (اختیاری):", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Medium)
                 Row(
-                    modifier = Modifier.horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f))
+                        .clickable { detailsExpanded = !detailsExpanded }
+                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    QUICK_CAUSE_TAGS.forEach { tag ->
-                        val selected = log.triggerNote.contains(tag)
-                        FilterChip(
-                            selected = selected,
-                            onClick = {
-                                val nextNote = if (selected) log.triggerNote else if (log.triggerNote.isBlank()) tag else "${log.triggerNote}، $tag"
-                                onUpdateLog(log.copy(triggerNote = nextNote))
-                            },
-                            label = { Text(tag, fontSize = 11.sp) }
-                        )
-                    }
-                }
-                OutlinedTextField(
-                    value = log.triggerNote,
-                    onValueChange = { onUpdateLog(log.copy(triggerNote = it)) },
-                    placeholder = { Text("محرک یا علت کوتاه...") },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true
-                ,
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                    keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus(); keyboardController?.hide() })
-                )
-
-                val mTitle = covenant.muaqabahTitle.ifBlank { "جبران: ${covenant.title}" }
-                if (log.muaqabahApplied) {
                     Text(
-                        "معاتبه برای فردا (${TripleCalendar.formatJalaliShort(tomorrow)}) ثبت شد ✓",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = Color(0xFF15803D),
-                        fontWeight = FontWeight.Bold
+                        if (detailsExpanded) "بستن جزئیات و جبران" else "ریشه‌یابی و ثبت جبران (اختیاری)",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (log.muaqabahApplied) Color(0xFF15803D) else Color(0xFFB45309),
+                        fontWeight = FontWeight.Medium
                     )
-                } else {
-                    Text("معاتبه: $mTitle", style = MaterialTheme.typography.labelMedium, color = Color(0xFFB45309), fontWeight = FontWeight.Bold)
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        OutlinedButton(
-                            onClick = { onApplyMuaqabah(MuaqabahTarget.TOMORROW_MUHASABAH) },
-                            modifier = Modifier.weight(1f),
-                            contentPadding = PaddingValues(horizontal = 6.dp)
-                        ) { Text("محاسبه فردا", fontSize = 11.sp) }
-                        OutlinedButton(
-                            onClick = { onApplyMuaqabah(MuaqabahTarget.TOMORROW_DAILY) },
-                            modifier = Modifier.weight(1f),
-                            contentPadding = PaddingValues(horizontal = 6.dp)
-                        ) { Text("کارهای فردا", fontSize = 11.sp) }
-                        Button(
-                            onClick = { onApplyMuaqabah(MuaqabahTarget.BOTH) },
-                            modifier = Modifier.weight(1f),
-                            contentPadding = PaddingValues(horizontal = 6.dp)
-                        ) { Text("هر دو", fontSize = 11.sp) }
+                    Icon(
+                        imageVector = if (detailsExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp),
+                        tint = if (log.muaqabahApplied) Color(0xFF15803D) else Color(0xFFB45309)
+                    )
+                }
+
+                if (detailsExpanded) {
+                    Row(
+                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        QUICK_CAUSE_TAGS.forEach { tag ->
+                            val selected = log.triggerNote.contains(tag)
+                            FilterChip(
+                                selected = selected,
+                                onClick = {
+                                    val nextNote = if (selected) log.triggerNote else if (log.triggerNote.isBlank()) tag else "${log.triggerNote}، $tag"
+                                    onUpdateLog(log.copy(triggerNote = nextNote))
+                                },
+                                label = { Text(tag, fontSize = 11.sp) }
+                            )
+                        }
+                    }
+                    OutlinedTextField(
+                        value = log.triggerNote,
+                        onValueChange = { onUpdateLog(log.copy(triggerNote = it)) },
+                        placeholder = { Text("محرک یا علت کوتاه...") },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                        keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus(); keyboardController?.hide() })
+                    )
+
+                    val mTitle = covenant.muaqabahTitle.ifBlank { "جبران: ${covenant.title}" }
+                    if (log.muaqabahApplied) {
+                        Text(
+                            "معاتبه برای فردا (${TripleCalendar.formatJalaliShort(tomorrow)}) ثبت شد ✓",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = Color(0xFF15803D),
+                            fontWeight = FontWeight.Bold
+                        )
+                    } else {
+                        Text("معاتبه: $mTitle", style = MaterialTheme.typography.labelMedium, color = Color(0xFFB45309), fontWeight = FontWeight.Bold)
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            OutlinedButton(
+                                onClick = { onApplyMuaqabah(MuaqabahTarget.TOMORROW_MUHASABAH) },
+                                modifier = Modifier.weight(1f),
+                                contentPadding = PaddingValues(horizontal = 6.dp)
+                            ) { Text("محاسبه فردا", fontSize = 11.sp) }
+                            OutlinedButton(
+                                onClick = { onApplyMuaqabah(MuaqabahTarget.TOMORROW_DAILY) },
+                                modifier = Modifier.weight(1f),
+                                contentPadding = PaddingValues(horizontal = 6.dp)
+                            ) { Text("کارهای فردا", fontSize = 11.sp) }
+                            Button(
+                                onClick = { onApplyMuaqabah(MuaqabahTarget.BOTH) },
+                                modifier = Modifier.weight(1f),
+                                contentPadding = PaddingValues(horizontal = 6.dp)
+                            ) { Text("هر دو", fontSize = 11.sp) }
+                        }
                     }
                 }
             }

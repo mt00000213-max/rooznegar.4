@@ -80,7 +80,7 @@ fun SettingsDialog(
                     ) {
                         Column {
                             Text("تنظیمات روزنگار", fontWeight = FontWeight.Bold, fontSize = 18.sp)
-                            Text("نسخه ۷.۰ • شخصی‌سازی کامل", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("نسخه ۸.۰ • شخصی‌سازی کامل", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         IconButton(onClick = onDismiss, modifier = Modifier.size(32.dp)) {
                             Icon(Icons.Default.Close, contentDescription = "بستن")

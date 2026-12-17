@@ -129,7 +129,7 @@ fun RoozNegarApp(
     val missedMuhasabahDates = remember(covenants, moralSettings, today) {
         repository.missedMuhasabahDates(today)
     }
-    val overdueOccurrences = remember(tasks, today) {
+    val overdueOccurrences = remember(tasks, settings.closedDates, today) {
         repository.overdueOccurrences(today)
     }
 

@@ -142,8 +142,8 @@ fun TodayScreen(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-        contentPadding = PaddingValues(top = 12.dp, bottom = 88.dp)
+        verticalArrangement = Arrangement.spacedBy(9.dp),
+        contentPadding = PaddingValues(top = 10.dp, bottom = 88.dp)
     ) {
         item {
             Box(modifier = headerModifier) {
@@ -263,7 +263,7 @@ fun TodayScreen(
                         tonalElevation = if (isCenterToday) 3.dp else 0.dp,
                         modifier = Modifier
                             .weight(if (isCenterToday) 1.25f else 1f)
-                            .height(if (isCenterToday) 60.dp else 52.dp)
+                            .height(if (isCenterToday) 56.dp else 48.dp)
                     ) {
                         Column(
                             horizontalAlignment = Alignment.CenterHorizontally,
@@ -305,20 +305,21 @@ fun TodayScreen(
 
         item {
             Surface(
-                shape = RoundedCornerShape(12.dp),
-                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.42f),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.4f)),
+                shape = RoundedCornerShape(10.dp),
+                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.36f),
+                border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 10.dp, vertical = 7.dp),
+                        .padding(horizontal = 8.dp, vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     val items = listOf(
                         "صبح" to prayerTimes.formatFajr(),
+                        "طلوع" to prayerTimes.formatSunrise(),
                         "ظهر" to prayerTimes.formatDhuhr(),
                         "غروب" to prayerTimes.formatSunset(),
                         "مغرب" to prayerTimes.formatMaghrib(),
@@ -332,6 +333,7 @@ fun TodayScreen(
                         items.forEach { (lbl, timeStr) ->
                             val isNext = isViewingToday && (
                                 (lbl == "صبح" && nextPrayer.labelFa == "اذان صبح") ||
+                                (lbl == "طلوع" && nextPrayer.labelFa == "طلوع آفتاب") ||
                                 (lbl == "ظهر" && nextPrayer.labelFa == "اذان ظهر") ||
                                 (lbl == "غروب" && nextPrayer.labelFa == "غروب") ||
                                 (lbl == "مغرب" && nextPrayer.labelFa == "اذان مغرب") ||
@@ -340,19 +342,21 @@ fun TodayScreen(
                             Column(
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 modifier = Modifier
-                                    .clip(RoundedCornerShape(8.dp))
+                                    .clip(RoundedCornerShape(6.dp))
                                     .background(if (isNext) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f) else Color.Transparent)
-                                    .padding(horizontal = 4.dp, vertical = 2.dp)
+                                    .padding(horizontal = 3.dp, vertical = 1.dp)
                             ) {
                                 Text(
                                     lbl,
-                                    fontSize = 8.5.sp,
+                                    fontSize = 8.sp,
+                                    lineHeight = 10.sp,
                                     color = if (isNext) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                                     fontWeight = if (isNext) FontWeight.Bold else FontWeight.Normal
                                 )
                                 Text(
                                     timeStr,
-                                    fontSize = 10.sp,
+                                    fontSize = 9.5.sp,
+                                    lineHeight = 11.sp,
                                     fontWeight = if (isNext) FontWeight.Bold else FontWeight.SemiBold,
                                     color = if (isNext) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
                                 )
@@ -361,13 +365,13 @@ fun TodayScreen(
                     }
                     IconButton(
                         onClick = onOpenPrayerSettings,
-                        modifier = Modifier.size(26.dp)
+                        modifier = Modifier.size(22.dp)
                     ) {
                         Icon(
                             Icons.Default.ChevronLeft,
                             contentDescription = "تنظیمات اوقات شرعی",
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(18.dp)
+                            modifier = Modifier.size(15.dp)
                         )
                     }
                 }

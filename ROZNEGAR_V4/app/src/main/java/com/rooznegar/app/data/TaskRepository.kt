@@ -18,6 +18,7 @@ import kotlin.math.ceil
 class TaskRepository(private val context: Context) {
 
     private val dataFile = File(context.filesDir, "rooznegar_data.json")
+    private val saveExecutor = java.util.concurrent.Executors.newSingleThreadExecutor()
 
     private val defaultLabels = listOf(
         TaskLabel("lbl_learning", "یادگیری", 0xFF2563EB),
@@ -386,18 +387,21 @@ class TaskRepository(private val context: Context) {
 
     fun overdueOccurrences(today: CalendarDate, lookbackDays: Int = 14): List<OverdueOccurrence> {
         val todayJdn = TripleCalendar.jalaliToJdn(today.year, today.month, today.day)
+        val todayClosed = today.toKey() in _settings.value.closedDates
+        val startOffset = if (todayClosed) 0 else 1
         val result = mutableListOf<OverdueOccurrence>()
         _tasks.value.forEach { t ->
             if (t.repeatType == RepeatType.NONE) {
                 val sd = CalendarDate.fromKey(t.startDateKey)
                 if (sd != null) {
                     val sJdn = TripleCalendar.jalaliToJdn(sd.year, sd.month, sd.day)
-                    if (sJdn < todayJdn && t.statusOn(t.startDateKey) == TaskStatus.NONE) {
+                    val isOverdueDate = sJdn < todayJdn || (todayClosed && sJdn == todayJdn)
+                    if (isOverdueDate && t.statusOn(t.startDateKey) == TaskStatus.NONE) {
                         result.add(OverdueOccurrence(t, sd))
                     }
                 }
             } else {
-                for (offset in 1..lookbackDays) {
+                for (offset in startOffset..lookbackDays) {
                     val d = TripleCalendar.jdnToJalali(todayJdn - offset)
                     val dk = d.toKey()
                     if (t.isDueOn(d) && t.statusOn(dk) == TaskStatus.NONE) {
@@ -644,11 +648,26 @@ class TaskRepository(private val context: Context) {
     }
 
     private fun save() {
+        val labelsSnap = _labels.value
+        val tasksSnap = _tasks.value
+        val prayersSnap = _prayers.value
+        val manualQazaSnap = _manualQaza.value
+        val moodsSnap = _moods.value
+        val notebooksSnap = _notebooks.value
+        val projectsSnap = _projects.value
+        val settingsSnap = _settings.value
+        val covenantsSnap = _covenants.value
+        val covenantLogsSnap = _covenantLogs.value.values.toList()
+        val muraqabahNotesSnap = _muraqabahNotes.value
+        val moralSettingsSnap = _moralSettings.value
+        val deepWorkSnap = _deepWorkSessions.value
+
+        saveExecutor.execute {
         try {
             val root = JSONObject()
 
             val labelsArr = JSONArray()
-            _labels.value.forEach { lbl ->
+            labelsSnap.forEach { lbl ->
                 labelsArr.put(JSONObject().apply {
                     put("id", lbl.id); put("name", lbl.name); put("colorHex", lbl.colorHex)
                 })
@@ -656,7 +675,7 @@ class TaskRepository(private val context: Context) {
             root.put("labels", labelsArr)
 
             val tasksArr = JSONArray()
-            _tasks.value.forEach { t ->
+            tasksSnap.forEach { t ->
                 tasksArr.put(JSONObject().apply {
                     put("id", t.id); put("title", t.title); put("note", t.note)
                     put("labelId", t.labelId ?: JSONObject.NULL)
@@ -677,7 +696,7 @@ class TaskRepository(private val context: Context) {
             root.put("tasks", tasksArr)
 
             val prayersObj = JSONObject()
-            _prayers.value.forEach { (dk, map) ->
+            prayersSnap.forEach { (dk, map) ->
                 val dayObj = JSONObject()
                 map.forEach { (pt, e) ->
                     dayObj.put(pt.name, JSONObject().apply {
@@ -689,15 +708,15 @@ class TaskRepository(private val context: Context) {
             root.put("prayers", prayersObj)
 
             val qazaObj = JSONObject()
-            _manualQaza.value.forEach { (pt, count) -> qazaObj.put(pt.name, count) }
+            manualQazaSnap.forEach { (pt, count) -> qazaObj.put(pt.name, count) }
             root.put("manualQaza", qazaObj)
 
             val moodsObj = JSONObject()
-            _moods.value.forEach { (dk, m) -> moodsObj.put(dk, m.name) }
+            moodsSnap.forEach { (dk, m) -> moodsObj.put(dk, m.name) }
             root.put("moods", moodsObj)
 
             val nbArr = JSONArray()
-            _notebooks.value.forEach { nb ->
+            notebooksSnap.forEach { nb ->
                 nbArr.put(JSONObject().apply {
                     put("id", nb.id); put("title", nb.title); put("content", nb.content)
                     put("colorHex", nb.colorHex); put("updatedAt", nb.updatedAt)
@@ -706,7 +725,7 @@ class TaskRepository(private val context: Context) {
             root.put("notebooks", nbArr)
 
             val projArr = JSONArray()
-            _projects.value.forEach { p ->
+            projectsSnap.forEach { p ->
                 projArr.put(JSONObject().apply {
                     put("id", p.id); put("title", p.title); put("unit", p.unit.name)
                     put("currentProgress", p.currentProgress); put("totalTarget", p.totalTarget)
@@ -717,7 +736,7 @@ class TaskRepository(private val context: Context) {
             }
             root.put("projects", projArr)
 
-            val s = _settings.value
+            val s = settingsSnap
             root.put("settings", JSONObject().apply {
                 put("taskNotificationsEnabled", s.taskNotificationsEnabled)
                 put("tickSoundEnabled", s.tickSoundEnabled)
@@ -754,7 +773,7 @@ class TaskRepository(private val context: Context) {
             })
 
             val covArr = JSONArray()
-            _covenants.value.forEach { c ->
+            covenantsSnap.forEach { c ->
                 covArr.put(JSONObject().apply {
                     put("id", c.id); put("title", c.title); put("description", c.description)
                     put("type", c.type.name); put("unit", c.unit.name)
@@ -770,7 +789,7 @@ class TaskRepository(private val context: Context) {
             root.put("covenants", covArr)
 
             val logArr = JSONArray()
-            _covenantLogs.value.values.forEach { l ->
+            covenantLogsSnap.forEach { l ->
                 logArr.put(JSONObject().apply {
                     put("covenantId", l.covenantId); put("dateKey", l.dateKey)
                     put("done", l.done); put("value", l.value)
@@ -782,14 +801,14 @@ class TaskRepository(private val context: Context) {
             root.put("covenantLogs", logArr)
 
             val mnArr = JSONArray()
-            _muraqabahNotes.value.forEach { n ->
+            muraqabahNotesSnap.forEach { n ->
                 mnArr.put(JSONObject().apply {
                     put("id", n.id); put("dateKey", n.dateKey); put("timeText", n.timeText); put("text", n.text)
                 })
             }
             root.put("muraqabahNotes", mnArr)
 
-            val ms = _moralSettings.value
+            val ms = moralSettingsSnap
             root.put("moralSettings", JSONObject().apply {
                 put("musharatahNotifEnabled", ms.musharatahNotifEnabled)
                 put("musharatahTitle", ms.musharatahTitle)
@@ -810,7 +829,7 @@ class TaskRepository(private val context: Context) {
             })
 
             val dwArr = JSONArray()
-            _deepWorkSessions.value.forEach { d ->
+            deepWorkSnap.forEach { d ->
                 dwArr.put(JSONObject().apply {
                     put("id", d.id); put("dateKey", d.dateKey); put("minutes", d.minutes)
                     put("taskTitle", d.taskTitle); put("completedAt", d.completedAt)
@@ -820,6 +839,7 @@ class TaskRepository(private val context: Context) {
 
             dataFile.writeText(root.toString(), Charsets.UTF_8)
         } catch (_: Exception) {}
+        }
     }
 
     private fun load() {

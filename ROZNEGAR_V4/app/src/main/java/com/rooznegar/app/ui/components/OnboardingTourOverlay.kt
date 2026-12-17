@@ -26,64 +26,85 @@ import com.rooznegar.app.calendar.TripleCalendar
 private data class TourStep(
     val tabIndex: Int,
     val title: String,
-    val subtitle: String,
-    val points: List<String>,
-    val icon: ImageVector
+    val badge: String,
+    val summary: String,
+    val tips: List<Pair<String, String>>,
+    val icon: ImageVector,
+    val accent: Color
 )
 
 private val TOUR_STEPS = listOf(
     TourStep(
         tabIndex = 0,
-        title = "خوش آمدی به روزنگار!",
-        subtitle = "صفحه «امروز» — مدیریت کارهای روزانه و جمع‌بندی روز",
-        points = listOf(
-            "در بالای صفحه تاریخ شمسی، میلادی و قمری و مناسبت‌های امروز را می‌بینی.",
-            "با دکمه «بستن و ثبت امروز» کارنامه و آمار روزت نهایی می‌شود (و هر وقت بخواهی قابل بازگشایی است).",
-            "آیکون ذره‌بین بالای صفحه جستجوی سراسری بین تمام کارها، یادداشت‌ها و مناسبت‌ها را باز می‌کند."
+        title = "خوش آمدی به روزنگار",
+        badge = "آشنایی سریع",
+        summary = "یک دفتر برنامه روزانه، تقویم سه‌گانه و محاسبه نفس کاملاً آفلاین که همه‌چیزت را مرتب نگه می‌دارد.",
+        tips = listOf(
+            "نوار ۷ روزه بالا" to "امروز همیشه وسط است؛ با لمس روزهای قبل می‌توانی آن‌ها را حتی بعد از بسته شدن ویرایش کنی.",
+            "جستجو و تنظیمات" to "آیکون ذره‌بین تمام کارها، یادداشت‌ها و مناسبت‌ها را می‌گردد و چرخ‌دنده ظاهر و پشتیبان را باز می‌کند."
         ),
-        icon = Icons.Default.Today
+        icon = Icons.Default.Today,
+        accent = Color(0xFF0F766E)
     ),
     TourStep(
         tabIndex = 0,
-        title = "امکانات هوشمند صفحه امروز",
-        subtitle = "کار عمیق، کارهای عقب‌افتاده و محافظ زنجیره",
-        points = listOf(
-            "در بخش «کار عمیق» می‌توانی زمان‌سنج تمرکز بگذاری و دقیقه‌اش در آمار ثبت شود.",
-            "کارهای انجام‌نشده روزهای قبل (حتی کارهای تکرارشونده) با ۳ گزینه «انجام شد»، «انجام نشد» و «انتقال» و انتخاب گروهی در کشوی عقب‌افتاده جمع می‌شوند.",
-            "برای کارهای تکرارشونده دکمه «استراحت» وجود دارد تا در روزهای بیماری یا عذر، رکورد زنجیره‌ات نسوزد."
+        title = "اوقات شرعی و بستن روز",
+        badge = "صفحه امروز",
+        summary = "زمان‌های دقیق روزت و جمع‌بندی پایان شب در یک نگاه در دسترست است.",
+        tips = listOf(
+            "نوار اوقات شرعی" to "صبح، طلوع، ظهر، غروب، مغرب و نیمه‌شب شرعی را نشان می‌دهد؛ با فلش کنارش شهر و اعلان اذان را عوض کن.",
+            "دکمه «بستن و ثبت امروز»" to "کارنامه روزت را ثبت می‌کند و کارهای انجام‌نشده همین امروز را خودکار به «کارهای عقب‌افتاده» می‌برد."
         ),
-        icon = Icons.Default.Timer
+        icon = Icons.Default.Schedule,
+        accent = Color(0xFF0369A1)
+    ),
+    TourStep(
+        tabIndex = 0,
+        title = "کارهای عقب‌افتاده و محافظ زنجیره",
+        badge = "مدیریت هوشمند",
+        summary = "هیچ کار مهمی گم نمی‌شود و هیچ روز بیماری رکوردت را نمی‌سوزاند.",
+        tips = listOf(
+            "تعیین تکلیف گروهی" to "چند کار عقب‌افتاده را تیک بزن و یکجا «انجام شد»، «انجام نشد» یا به امروز/فردا/تاریخ دلخواه منتقل کن.",
+            "دکمه «استراحت»" to "روی کارهای تکرارشونده بزن تا آن روز رکورد (زنجیره) انجام کارت محفوظ بماند."
+        ),
+        icon = Icons.Default.DoneAll,
+        accent = Color(0xFFB45309)
     ),
     TourStep(
         tabIndex = 1,
-        title = "صفحه «تقویم» سه‌گانه و دفترچه‌ها",
-        subtitle = "برنامه‌ریزی آینده، مناسبت‌ها و یادداشت‌ها",
-        points = listOf(
-            "با کشیدن انگشت به چپ یا راست بین ماه‌ها جابه‌جا شو؛ روزهای تعطیل رسمی با رنگ قرمز مشخص شده‌اند.",
-            "با زدن هر روز، یک کشوی کوچک و بسته برای «مناسبت‌های رسمی» بالای لیست کارهای آن روز قرار دارد.",
-            "از آیکون دفترچه در بالا می‌توانی یادداشت‌های رنگی و از دکمه + کار یا پروژه جدید بسازی."
+        title = "تقویم سه‌گانه و مناسبت‌ها",
+        badge = "صفحه تقویم",
+        summary = "تاریخ شمسی، میلادی و قمری با نمایش تمیز مناسبت‌ها و دفترچه یادداشت‌ها.",
+        tips = listOf(
+            "ورق زدن ماه‌ها" to "انگشتت را روی تقویم به چپ یا راست بکش؛ روزهای تعطیل رسمی با رنگ قرمز مشخص می‌شوند.",
+            "کشوی مناسبت‌ها" to "بالای کارهای هر روز یک کشوی جمع‌وجور برای مناسبت‌هاست؛ مناسبت‌های جهانی و انقلاب از تنظیمات فعال می‌شوند."
         ),
-        icon = Icons.Default.CalendarMonth
+        icon = Icons.Default.CalendarMonth,
+        accent = Color(0xFF4338CA)
     ),
     TourStep(
         tabIndex = 2,
-        title = "صفحه «خودنگار» — مراقبت از عهدها",
-        subtitle = "مشارطه صبح، مراقبه طول روز و محاسبه شب",
-        points = listOf(
-            "در تب «مشارطه» عهدهای اخلاقی یا عبادی خودت را (بله/خیر، تعدادی، تَرکی یا کیفی) تعریف و مرور کن.",
-            "در «مراقبه» یادداشت‌های کوتاه طول روز را ثبت کن و در «محاسبه» پایان روز را ببند؛ اگر روزی به حد کف نرسیدی می‌توانی جبران (معاتبه) برای فردا بگذاری."
+        title = "خودنگار: مشارطه، مراقبه، محاسبه",
+        badge = "رشد فردی",
+        summary = "ساده و بدون شلوغی؛ صبح عهد ببند، طول روز حواست باشد و شب در چند ثانیه جمع‌بندی کن.",
+        tips = listOf(
+            "ثبت سریع در محاسبه" to "هر عهد فقط دکمه‌های اصلی خودش را نشان می‌دهد؛ بخش یادداشت علت و جبران (معاتبه) داخل کشوی کوچک «جزئیات» است.",
+            "مدل‌های عهد" to "بله/خیر، تعدادی یا زمانی، تَرکی (با شمارنده لغزش) و کیفی ۱ تا ۵."
         ),
-        icon = Icons.Default.SelfImprovement
+        icon = Icons.Default.SelfImprovement,
+        accent = Color(0xFF7C3AED)
     ),
     TourStep(
         tabIndex = 3,
-        title = "صفحه «آمار» و «تنظیمات»",
-        subtitle = "رصد پیشرفت، پشتیبان‌گیری و شخصی‌سازی",
-        points = listOf(
-            "در بخش «آمار» نمودار پیشرفت کارها، نمازها، حال‌وهوا، کار عمیق و عهدهای خودنگار را در بازه‌های مختلف ببین.",
-            "از تنظیمات (چرخ‌دنده بالای صفحه امروز) می‌توانی تم رنگی، گردی گوشه کارت‌ها، اعلان‌ها و پشتیبان‌گیری/بازیابی فایل را مدیریت کنی یا همین راهنما را دوباره ببینی."
+        title = "آمار، ویجت‌ها و پشتیبان‌گیری",
+        badge = "گزارش و امنیت",
+        summary = "پیشرفتت را شفاف ببین و خیالت از بابت اطلاعاتت راحت باشد.",
+        tips = listOf(
+            "۳ مدل ویجت صفحه اصلی" to "از منوی ویجت‌های گوشی می‌توانی ویجت کامل کارها، ویجت خلاصه درصد، یا ویجت اوقات شرعی را بگذاری.",
+            "پشتیبان‌گیری در تنظیمات" to "هر وقت خواستی یک فایل پشتیبان بگیر و روی هر گوشی دیگری دوباره بازیابی کن."
         ),
-        icon = Icons.Default.BarChart
+        icon = Icons.Default.BarChart,
+        accent = Color(0xFF15803D)
     )
 )
 
@@ -107,60 +128,70 @@ fun OnboardingTourDialog(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(horizontal = 16.dp, vertical = 24.dp),
+                    .padding(horizontal = 16.dp, vertical = 22.dp),
                 contentAlignment = Alignment.BottomCenter
             ) {
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(24.dp),
                     color = MaterialTheme.colorScheme.surface,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
+                    border = BorderStroke(1.dp, step.accent.copy(alpha = 0.35f)),
                     tonalElevation = 10.dp,
-                    shadowElevation = 12.dp
+                    shadowElevation = 14.dp
                 ) {
                     Column(modifier = Modifier.fillMaxWidth().padding(18.dp)) {
+                        // Top bar: badge + skip
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(40.dp)
-                                        .clip(CircleShape)
-                                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(step.icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
-                                }
-                                Column {
-                                    Text(step.title, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                                    Text(step.subtitle, fontSize = 11.sp, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Medium)
-                                }
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(step.accent.copy(alpha = 0.12f))
+                                    .padding(horizontal = 10.dp, vertical = 3.dp)
+                            ) {
+                                Text(step.badge, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = step.accent)
                             }
                             TextButton(onClick = onFinish, contentPadding = PaddingValues(horizontal = 6.dp)) {
-                                Text("رد کردن", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text("بستن راهنما", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(8.dp))
+
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Box(
+                                modifier = Modifier
+                                    .size(44.dp)
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(step.accent.copy(alpha = 0.14f)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(step.icon, contentDescription = null, tint = step.accent, modifier = Modifier.size(24.dp))
+                            }
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(step.title, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                                Spacer(modifier = Modifier.height(2.dp))
+                                Text(step.summary, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, lineHeight = 18.sp)
                             }
                         }
 
                         Spacer(modifier = Modifier.height(12.dp))
 
-                        Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                            step.points.forEach { pt ->
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    verticalAlignment = Alignment.Top
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            step.tips.forEach { (head, desc) ->
+                                Surface(
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.42f),
+                                    modifier = Modifier.fillMaxWidth()
                                 ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .padding(top = 6.dp)
-                                            .size(6.dp)
-                                            .clip(CircleShape)
-                                            .background(MaterialTheme.colorScheme.primary)
-                                    )
-                                    Text(pt, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurface, lineHeight = 20.sp)
+                                    Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+                                        Text(head, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = step.accent)
+                                        Spacer(modifier = Modifier.height(2.dp))
+                                        Text(desc, fontSize = 11.5.sp, color = MaterialTheme.colorScheme.onSurface, lineHeight = 17.sp)
+                                    }
                                 }
                             }
                         }
@@ -172,19 +203,19 @@ fun OnboardingTourDialog(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
                                 TOUR_STEPS.indices.forEach { idx ->
                                     Box(
                                         modifier = Modifier
                                             .height(6.dp)
                                             .width(if (idx == stepIndex) 18.dp else 6.dp)
                                             .clip(RoundedCornerShape(3.dp))
-                                            .background(if (idx == stepIndex) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline)
+                                            .background(if (idx == stepIndex) step.accent else MaterialTheme.colorScheme.outline)
                                     )
                                 }
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(
-                                    "${TripleCalendar.toPersianDigits(stepIndex + 1)} از ${TripleCalendar.toPersianDigits(TOUR_STEPS.size)}",
+                                    "${TripleCalendar.toPersianDigits(stepIndex + 1)}/${TripleCalendar.toPersianDigits(TOUR_STEPS.size)}",
                                     fontSize = 11.sp,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -203,9 +234,10 @@ fun OnboardingTourDialog(
                                         if (stepIndex < TOUR_STEPS.lastIndex) stepIndex += 1 else onFinish()
                                     },
                                     shape = RoundedCornerShape(12.dp),
+                                    colors = ButtonDefaults.buttonColors(containerColor = step.accent),
                                     contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp)
                                 ) {
-                                    Text(if (stepIndex < TOUR_STEPS.lastIndex) "بعدی" else "شروع کار با برنامه", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                    Text(if (stepIndex < TOUR_STEPS.lastIndex) "بعدی" else "شروع", fontSize = 12.sp, fontWeight = FontWeight.Bold)
                                 }
                             }
                         }
