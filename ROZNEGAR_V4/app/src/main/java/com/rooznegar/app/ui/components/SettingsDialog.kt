@@ -35,6 +35,7 @@ import androidx.compose.ui.window.DialogProperties
 import com.rooznegar.app.calendar.PrayerTimesCalculator
 import com.rooznegar.app.calendar.TripleCalendar
 import com.rooznegar.app.model.AppSettings
+import com.rooznegar.app.model.AppFontStyle
 import com.rooznegar.app.model.AppThemePalette
 import com.rooznegar.app.model.CardVisualStyle
 import com.rooznegar.app.notifications.NotificationScheduler
@@ -80,7 +81,7 @@ fun SettingsDialog(
                     ) {
                         Column {
                             Text("تنظیمات روزنگار", fontWeight = FontWeight.Bold, fontSize = 18.sp)
-                            Text("نسخه ۸.۰ • شخصی‌سازی کامل", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("نسخه ۹.۰ طلایی • طراحی مدرن", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         IconButton(onClick = onDismiss, modifier = Modifier.size(32.dp)) {
                             Icon(Icons.Default.Close, contentDescription = "بستن")
@@ -247,6 +248,27 @@ fun SettingsDialog(
                                             onClick = { onUpdateSettings(settings.copy(cardCornerDp = dpVal)) },
                                             label = { Text(label, fontSize = 11.sp) }
                                         )
+                                    }
+                                }
+
+                                Text("سبک فونت و تایپوگرافی", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                                AppFontStyle.entries.chunked(2).forEach { rowFonts ->
+                                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        rowFonts.forEach { fs ->
+                                            val sel = settings.fontStyle == fs
+                                            Surface(
+                                                onClick = { onUpdateSettings(settings.copy(fontStyle = fs)) },
+                                                shape = RoundedCornerShape(12.dp),
+                                                color = if (sel) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
+                                                border = if (sel) BorderStroke(1.2.dp, MaterialTheme.colorScheme.primary) else null,
+                                                modifier = Modifier.weight(1f)
+                                            ) {
+                                                Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
+                                                    Text(fs.labelFa, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = if (sel) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
+                                                    Text(fs.descFa, fontSize = 9.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                                }
+                                            }
+                                        }
                                     }
                                 }
 

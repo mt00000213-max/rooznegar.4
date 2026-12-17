@@ -94,7 +94,17 @@ enum class AppThemePalette(val labelFa: String, val primaryHex: Long, val accent
     ROSE("رز مرجانی", 0xFFBE123C, 0xFFF43F5E),
     AMBER("کهربایی", 0xFFB45309, 0xFFF59E0B),
     SAGE("زیتونی", 0xFF15803D, 0xFF22C55E),
+    MATTE_SAGE("زیتونی مات", 0xFF3F6212, 0xFF65A30D),
+    PETROL("آبی نفتی", 0xFF0F4C5C, 0xFF1A759F),
+    WARM_SAND("کرم کاغذی", 0xFF7C5A3A, 0xFFB08968),
     SLATE("ذغالی مینیمال", 0xFF1E293B, 0xFF475569)
+}
+
+enum class AppFontStyle(val labelFa: String, val descFa: String) {
+    VAZIRMATN("وزیرمتن مدرن", "خوانا و متعادل"),
+    CLEAN_SANS("سانس مینیمال", "ساده و سبک سیستمی"),
+    LITERARY_SERIF("ادبی و کتابی", "شکیل و مناسب مطالعه"),
+    AIRY_WIDE("آرام و کشیده", "فاصله حروف بیشتر و مدرن")
 }
 
 enum class CardVisualStyle(val labelFa: String) {
@@ -337,8 +347,9 @@ data class AppSettings(
     val darkMode: Boolean = false,
     val cardCornerDp: Int = 18,
     val fontScale: Float = 1.0f,
+    val fontStyle: AppFontStyle = AppFontStyle.VAZIRMATN,
     val headerGradient: Boolean = true,
-    val cardStyle: CardVisualStyle = CardVisualStyle.BORDERED,
+    val cardStyle: CardVisualStyle = CardVisualStyle.ELEVATED,
     val compactMode: Boolean = false,
     val womenCycleEnabled: Boolean = false,
     val cycleStartDateKey: String? = null,
@@ -348,6 +359,7 @@ data class AppSettings(
     val prayerCityId: String = "tehran",
     val prayerNotifEnabled: Boolean = false,
     val prayerNotifOffsetMinutes: Int = 0,
+    val prayerNotifSlots: Set<String> = setOf("FAJR", "DHUHR", "MAGHRIB"),
     val dailyReviewNotifEnabled: Boolean = false,
     val dailyReviewNotifHour: Int = 22,
     val dailyReviewNotifMinute: Int = 30,

@@ -150,11 +150,15 @@ class ReminderReceiver : BroadcastReceiver() {
             NotificationScheduler.TYPE_PRAYER_TIME -> if (settings.prayerNotifEnabled) {
                 val slot = intent.getIntExtra(NotificationScheduler.EXTRA_SLOT_INDEX, 0)
                 val city = PrayerTimesCalculator.cityById(settings.prayerCityId)
-                val prayerLabel = when (slot) {
-                    0 -> "اذان صبح"
-                    1 -> "اذان ظهر"
-                    else -> "اذان مغرب"
+                val (slotKey, prayerLabel) = when (slot) {
+                    0 -> "FAJR" to "اذان صبح"
+                    1 -> "SUNRISE" to "طلوع آفتاب"
+                    2 -> "DHUHR" to "اذان ظهر"
+                    3 -> "SUNSET" to "غروب آفتاب"
+                    4 -> "MAGHRIB" to "اذان مغرب"
+                    else -> "MIDNIGHT" to "نیمه‌شب شرعی"
                 }
+                if (slotKey !in settings.prayerNotifSlots) return
                 val offset = settings.prayerNotifOffsetMinutes
                 val body = if (offset > 0) {
                     "${TripleCalendar.toPersianDigits(offset)} دقیقه مانده به $prayerLabel به افق ${city.nameFa}"

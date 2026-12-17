@@ -14,6 +14,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import com.rooznegar.app.R
+import com.rooznegar.app.model.AppFontStyle
 import com.rooznegar.app.model.AppThemePalette
 import com.rooznegar.app.model.CardVisualStyle
 
@@ -24,28 +25,41 @@ val VazirmatnFamily = FontFamily(
 )
 
 val LocalCardCornerDp = compositionLocalOf { 18 }
-val LocalCardStyle = compositionLocalOf { CardVisualStyle.BORDERED }
+val LocalCardStyle = compositionLocalOf { CardVisualStyle.ELEVATED }
 val LocalCompactMode = compositionLocalOf { false }
 
-private fun scaledTypography(scale: Float) = Typography(
-    headlineMedium = TextStyle(fontFamily = VazirmatnFamily, fontWeight = FontWeight.Bold, fontSize = (22f * scale).sp, lineHeight = (30f * scale).sp),
-    titleLarge = TextStyle(fontFamily = VazirmatnFamily, fontWeight = FontWeight.Bold, fontSize = (18f * scale).sp, lineHeight = (26f * scale).sp),
-    titleMedium = TextStyle(fontFamily = VazirmatnFamily, fontWeight = FontWeight.Medium, fontSize = (15f * scale).sp, lineHeight = (22f * scale).sp),
-    bodyLarge = TextStyle(fontFamily = VazirmatnFamily, fontWeight = FontWeight.Normal, fontSize = (15f * scale).sp, lineHeight = (22f * scale).sp),
-    bodyMedium = TextStyle(fontFamily = VazirmatnFamily, fontWeight = FontWeight.Normal, fontSize = (13f * scale).sp, lineHeight = (20f * scale).sp),
-    bodySmall = TextStyle(fontFamily = VazirmatnFamily, fontWeight = FontWeight.Normal, fontSize = (11f * scale).sp, lineHeight = (16f * scale).sp),
-    labelLarge = TextStyle(fontFamily = VazirmatnFamily, fontWeight = FontWeight.Medium, fontSize = (13f * scale).sp),
-    labelMedium = TextStyle(fontFamily = VazirmatnFamily, fontWeight = FontWeight.Medium, fontSize = (11f * scale).sp),
-    labelSmall = TextStyle(fontFamily = VazirmatnFamily, fontWeight = FontWeight.Normal, fontSize = (10f * scale).sp)
-)
+private fun scaledTypography(scale: Float, fontStyle: AppFontStyle): Typography {
+    val family = when (fontStyle) {
+        AppFontStyle.VAZIRMATN -> VazirmatnFamily
+        AppFontStyle.CLEAN_SANS -> FontFamily.SansSerif
+        AppFontStyle.LITERARY_SERIF -> FontFamily.Serif
+        AppFontStyle.AIRY_WIDE -> VazirmatnFamily
+    }
+    val ls = if (fontStyle == AppFontStyle.AIRY_WIDE) 0.45.sp else 0.sp
+    val lhMul = if (fontStyle == AppFontStyle.AIRY_WIDE || fontStyle == AppFontStyle.LITERARY_SERIF) 1.12f else 1.0f
+
+    return Typography(
+        headlineMedium = TextStyle(fontFamily = family, fontWeight = FontWeight.Bold, fontSize = (22f * scale).sp, lineHeight = (30f * scale * lhMul).sp, letterSpacing = ls),
+        titleLarge = TextStyle(fontFamily = family, fontWeight = FontWeight.Bold, fontSize = (18f * scale).sp, lineHeight = (26f * scale * lhMul).sp, letterSpacing = ls),
+        titleMedium = TextStyle(fontFamily = family, fontWeight = FontWeight.SemiBold, fontSize = (15f * scale).sp, lineHeight = (22f * scale * lhMul).sp, letterSpacing = ls),
+        titleSmall = TextStyle(fontFamily = family, fontWeight = FontWeight.SemiBold, fontSize = (13.5f * scale).sp, lineHeight = (19f * scale * lhMul).sp, letterSpacing = ls),
+        bodyLarge = TextStyle(fontFamily = family, fontWeight = FontWeight.Normal, fontSize = (15f * scale).sp, lineHeight = (23f * scale * lhMul).sp, letterSpacing = ls),
+        bodyMedium = TextStyle(fontFamily = family, fontWeight = FontWeight.Normal, fontSize = (13f * scale).sp, lineHeight = (20f * scale * lhMul).sp, letterSpacing = ls),
+        bodySmall = TextStyle(fontFamily = family, fontWeight = FontWeight.Normal, fontSize = (11f * scale).sp, lineHeight = (16f * scale * lhMul).sp, letterSpacing = ls),
+        labelLarge = TextStyle(fontFamily = family, fontWeight = FontWeight.Medium, fontSize = (13f * scale).sp, letterSpacing = ls),
+        labelMedium = TextStyle(fontFamily = family, fontWeight = FontWeight.Medium, fontSize = (11f * scale).sp, letterSpacing = ls),
+        labelSmall = TextStyle(fontFamily = family, fontWeight = FontWeight.Normal, fontSize = (10f * scale).sp, letterSpacing = ls)
+    )
+}
 
 @Composable
 fun RoozNegarTheme(
     palette: AppThemePalette = AppThemePalette.EMERALD,
     darkMode: Boolean = false,
     fontScale: Float = 1.0f,
+    fontStyle: AppFontStyle = AppFontStyle.VAZIRMATN,
     cardCornerDp: Int = 18,
-    cardStyle: CardVisualStyle = CardVisualStyle.BORDERED,
+    cardStyle: CardVisualStyle = CardVisualStyle.ELEVATED,
     compactMode: Boolean = false,
     content: @Composable () -> Unit
 ) {
@@ -56,29 +70,29 @@ fun RoozNegarTheme(
         darkColorScheme(
             primary = accentColor,
             onPrimary = Color.White,
-            primaryContainer = primaryColor.copy(alpha = 0.24f),
+            primaryContainer = primaryColor.copy(alpha = 0.25f),
             onPrimaryContainer = accentColor,
             secondary = accentColor,
-            background = Color(0xFF0A0F1C),
-            surface = Color(0xFF141C2F),
+            background = Color(0xFF090D16),
+            surface = Color(0xFF131B2E),
             onSurface = Color(0xFFF1F5F9),
-            surfaceVariant = Color(0xFF232E47),
+            surfaceVariant = Color(0xFF1E293B),
             onSurfaceVariant = Color(0xFF94A3B8),
-            outline = Color(0xFF26334D)
+            outline = Color(0xFF283548)
         )
     } else {
         lightColorScheme(
             primary = primaryColor,
             onPrimary = Color.White,
-            primaryContainer = primaryColor.copy(alpha = 0.11f),
+            primaryContainer = primaryColor.copy(alpha = 0.12f),
             onPrimaryContainer = primaryColor,
             secondary = accentColor,
-            background = Color(0xFFF7F8FA),
+            background = Color(0xFFF3F6F9),
             surface = Color.White,
             onSurface = Color(0xFF0F172A),
-            surfaceVariant = Color(0xFFEEF2F6),
+            surfaceVariant = Color(0xFFEBF0F5),
             onSurfaceVariant = Color(0xFF64748B),
-            outline = Color(0xFFE6EAF0)
+            outline = Color(0xFFE2E8F0)
         )
     }
 
@@ -89,7 +103,7 @@ fun RoozNegarTheme(
     ) {
         MaterialTheme(
             colorScheme = colors,
-            typography = scaledTypography(fontScale.coerceIn(0.85f, 1.2f)),
+            typography = scaledTypography(fontScale.coerceIn(0.85f, 1.2f), fontStyle),
             content = content
         )
     }

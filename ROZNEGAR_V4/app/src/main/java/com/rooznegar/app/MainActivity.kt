@@ -67,6 +67,7 @@ class MainActivity : ComponentActivity() {
                 palette = settings.themePalette,
                 darkMode = settings.darkMode,
                 fontScale = settings.fontScale,
+                fontStyle = settings.fontStyle,
                 cardCornerDp = settings.cardCornerDp,
                 cardStyle = settings.cardStyle,
                 compactMode = settings.compactMode

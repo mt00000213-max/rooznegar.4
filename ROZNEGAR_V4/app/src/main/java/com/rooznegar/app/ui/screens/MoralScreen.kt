@@ -472,32 +472,69 @@ fun MoralScreen(
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                     contentPadding = PaddingValues(bottom = 28.dp)
                 ) {
+                    val recordedCount = activeToday.count { getLog(it.id).isRecorded(it) }
+                    val needsCount = activeToday.count { val l = getLog(it.id); l.isRecorded(it) && !l.meetsThreshold(it) }
+                    val sortedForMuhasabah = activeToday.sortedBy { cov ->
+                        val l = getLog(cov.id)
+                        when {
+                            !l.isRecorded(cov) -> 0
+                            !l.meetsThreshold(cov) -> 1
+                            else -> 2
+                        }
+                    }
+
                     item {
-                        Card(
+                        Surface(
                             modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(cornerDp),
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)),
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.22f))
+                            shape = RoundedCornerShape(cornerDp + 2.dp),
+                            color = MaterialTheme.colorScheme.surface,
+                            tonalElevation = 2.dp
                         ) {
-                            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Text("محاسبه امشب", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                                    Text(
-                                        "${TripleCalendar.toPersianDigits(metCount)} از ${TripleCalendar.toPersianDigits(activeToday.size)} موفق",
-                                        style = MaterialTheme.typography.labelLarge,
-                                        color = MaterialTheme.colorScheme.primary,
-                                        fontWeight = FontWeight.Bold
-                                    )
+                                    Text("خلاصه محاسبه امشب", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                                    if (isMuhasabahDoneToday) {
+                                        SmallBadge("ثبت شده ✓", Color(0xFF15803D))
+                                    }
+                                }
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    listOf(
+                                        Triple("ثبت‌شده", "$recordedCount/${activeToday.size}", MaterialTheme.colorScheme.primary),
+                                        Triple("موفق", "$metCount", Color(0xFF0F766E)),
+                                        Triple("نیاز به جبران", "$needsCount", Color(0xFFD97706))
+                                    ).forEach { (lbl, valStr, tint) ->
+                                        Surface(
+                                            shape = RoundedCornerShape(12.dp),
+                                            color = tint.copy(alpha = 0.09f),
+                                            modifier = Modifier.weight(1f)
+                                        ) {
+                                            Column(
+                                                horizontalAlignment = Alignment.CenterHorizontally,
+                                                modifier = Modifier.padding(vertical = 8.dp, horizontal = 4.dp)
+                                            ) {
+                                                Text(
+                                                    TripleCalendar.toPersianDigits(valStr),
+                                                    fontSize = 15.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = tint
+                                                )
+                                                Text(lbl, fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                            }
+                                        }
+                                    }
                                 }
                                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     OutlinedButton(
                                         onClick = { if (activeToday.isNotEmpty()) showFocusReview = true },
                                         modifier = Modifier.weight(1f),
-                                        shape = RoundedCornerShape(10.dp),
+                                        shape = RoundedCornerShape(12.dp),
                                         enabled = activeToday.isNotEmpty()
                                     ) {
                                         Icon(Icons.Default.CenterFocusStrong, contentDescription = null, modifier = Modifier.size(16.dp))
@@ -507,27 +544,19 @@ fun MoralScreen(
                                     Button(
                                         onClick = onCompleteMuhasabah,
                                         modifier = Modifier.weight(1f),
-                                        shape = RoundedCornerShape(10.dp),
+                                        shape = RoundedCornerShape(12.dp),
                                         enabled = activeToday.isNotEmpty()
                                     ) {
                                         Icon(Icons.Default.DoneAll, contentDescription = null, modifier = Modifier.size(16.dp))
                                         Spacer(modifier = Modifier.width(4.dp))
-                                        Text(if (isMuhasabahDoneToday) "به‌روزرسانی ثبت" else "ثبت محاسبه امشب", fontSize = 12.sp)
+                                        Text(if (isMuhasabahDoneToday) "به‌روزرسانی ثبت" else "ثبت محاسبه", fontSize = 12.sp)
                                     }
-                                }
-                                if (isMuhasabahDoneToday) {
-                                    Text(
-                                        "محاسبه امشب ثبت شده است ✓",
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = Color(0xFF15803D),
-                                        fontWeight = FontWeight.Bold
-                                    )
                                 }
                             }
                         }
                     }
 
-                    items(activeToday, key = { "muh_${it.id}" }) { cov ->
+                    items(sortedForMuhasabah, key = { "muh_${it.id}" }) { cov ->
                         val log = getLog(cov.id)
                         MuhasabahCovenantCard(
                             covenant = cov,

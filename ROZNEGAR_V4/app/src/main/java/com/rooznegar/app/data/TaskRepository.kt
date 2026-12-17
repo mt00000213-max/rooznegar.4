@@ -754,6 +754,7 @@ class TaskRepository(private val context: Context) {
                 put("themePalette", s.themePalette.name); put("darkMode", s.darkMode)
                 put("cardCornerDp", s.cardCornerDp)
                 put("fontScale", s.fontScale.toDouble())
+                put("fontStyle", s.fontStyle.name)
                 put("headerGradient", s.headerGradient)
                 put("cardStyle", s.cardStyle.name)
                 put("compactMode", s.compactMode)
@@ -765,6 +766,7 @@ class TaskRepository(private val context: Context) {
                 put("prayerCityId", s.prayerCityId)
                 put("prayerNotifEnabled", s.prayerNotifEnabled)
                 put("prayerNotifOffsetMinutes", s.prayerNotifOffsetMinutes)
+                put("prayerNotifSlots", JSONArray(s.prayerNotifSlots.toList()))
                 put("dailyReviewNotifEnabled", s.dailyReviewNotifEnabled)
                 put("dailyReviewNotifHour", s.dailyReviewNotifHour)
                 put("dailyReviewNotifMinute", s.dailyReviewNotifMinute)
@@ -991,6 +993,7 @@ class TaskRepository(private val context: Context) {
                     customQuotes = quotes, themePalette = pal, darkMode = s.optBoolean("darkMode", false),
                     cardCornerDp = s.optInt("cardCornerDp", 18),
                     fontScale = s.optDouble("fontScale", 1.0).toFloat(),
+                    fontStyle = AppFontStyle.entries.find { it.name == s.optString("fontStyle") } ?: AppFontStyle.VAZIRMATN,
                     headerGradient = s.optBoolean("headerGradient", true),
                     cardStyle = cStyle,
                     compactMode = s.optBoolean("compactMode", false),
@@ -1004,6 +1007,14 @@ class TaskRepository(private val context: Context) {
                     prayerCityId = s.optString("prayerCityId", "tehran"),
                     prayerNotifEnabled = s.optBoolean("prayerNotifEnabled", false),
                     prayerNotifOffsetMinutes = s.optInt("prayerNotifOffsetMinutes", 0),
+                    prayerNotifSlots = buildSet {
+                        val arr = s.optJSONArray("prayerNotifSlots")
+                        if (arr == null) {
+                            add("FAJR"); add("DHUHR"); add("MAGHRIB")
+                        } else {
+                            for (i in 0 until arr.length()) add(arr.getString(i))
+                        }
+                    },
                     dailyReviewNotifEnabled = s.optBoolean("dailyReviewNotifEnabled", false),
                     dailyReviewNotifHour = s.optInt("dailyReviewNotifHour", 22),
                     dailyReviewNotifMinute = s.optInt("dailyReviewNotifMinute", 30),

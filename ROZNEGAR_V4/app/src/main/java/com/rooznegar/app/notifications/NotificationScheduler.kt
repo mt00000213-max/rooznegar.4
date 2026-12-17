@@ -200,18 +200,28 @@ object NotificationScheduler {
             }
         }
 
-        // اوقات شرعی (اذان صبح، ظهر و مغرب)
-        for (i in 0 until 3) {
+        // اوقات شرعی انتخابی (صبح، طلوع، ظهر، غروب، مغرب، نیمه‌شب)
+        for (i in 0 until 6) {
             cancelAlarmByCode(context, PRAYER_BASE_REQ_CODE + i)
         }
-        if (settings.prayerNotifEnabled) {
+        if (settings.prayerNotifEnabled && settings.prayerNotifSlots.isNotEmpty()) {
             val today = TripleCalendar.todayJalali()
             val city = PrayerTimesCalculator.cityById(settings.prayerCityId)
             val pt = PrayerTimesCalculator.calculate(today, city)
             val offset = settings.prayerNotifOffsetMinutes.coerceIn(0, 60)
-            listOf(pt.fajrMinutes, pt.dhuhrMinutes, pt.maghribMinutes).forEachIndexed { idx, rawMin ->
-                val adjusted = ((rawMin - offset) % 1440 + 1440) % 1440
-                scheduleDailyAlarm(context, PRAYER_BASE_REQ_CODE + idx, TYPE_PRAYER_TIME, adjusted / 60, adjusted % 60, idx)
+            val allSlots = listOf(
+                "FAJR" to pt.fajrMinutes,
+                "SUNRISE" to pt.sunriseMinutes,
+                "DHUHR" to pt.dhuhrMinutes,
+                "SUNSET" to pt.sunsetMinutes,
+                "MAGHRIB" to pt.maghribMinutes,
+                "MIDNIGHT" to pt.midnightMinutes
+            )
+            allSlots.forEachIndexed { idx, (key, rawMin) ->
+                if (key in settings.prayerNotifSlots) {
+                    val adjusted = ((rawMin - offset) % 1440 + 1440) % 1440
+                    scheduleDailyAlarm(context, PRAYER_BASE_REQ_CODE + idx, TYPE_PRAYER_TIME, adjusted / 60, adjusted % 60, idx)
+                }
             }
         }
 
