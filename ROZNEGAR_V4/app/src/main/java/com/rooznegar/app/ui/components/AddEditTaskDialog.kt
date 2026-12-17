@@ -19,6 +19,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import android.app.TimePickerDialog
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.pointer.pointerInput
@@ -322,14 +324,16 @@ fun AddEditTaskDialog(
                 }
 
                 if (reminderEnabled) {
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text("ساعت:", fontSize = 13.sp)
-                        OutlinedButton(onClick = { reminderHour = (reminderHour + 1) % 24 }) {
-                            Text(TripleCalendar.toPersianDigits("%02d".format(reminderHour)))
-                        }
-                        Text(":", fontWeight = FontWeight.Bold)
-                        OutlinedButton(onClick = { reminderMinute = (reminderMinute + 15) % 60 }) {
-                            Text(TripleCalendar.toPersianDigits("%02d".format(reminderMinute)))
+                    val context = LocalContext.current
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Text("ساعت یادآور:", fontSize = 13.sp)
+                        OutlinedButton(onClick = {
+                            TimePickerDialog(context, { _, h, m ->
+                                reminderHour = h
+                                reminderMinute = m
+                            }, reminderHour, reminderMinute, true).show()
+                        }) {
+                            Text("ساعت: ${TripleCalendar.toPersianDigits("%02d:%02d".format(reminderHour, reminderMinute))}")
                         }
                     }
                 }

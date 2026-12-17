@@ -287,6 +287,7 @@ fun RoozNegarApp(
                     showDeepWorkCard = settings.showDeepWorkCard,
                     showProjectsCard = settings.showProjectsCard,
                     showMoodRow = settings.showMoodRow,
+                    todaySectionOrder = settings.todaySectionOrder,
                     onOpenAddTask = {
                         editingTask = null
                         dialogTargetDate = activeTodayDate

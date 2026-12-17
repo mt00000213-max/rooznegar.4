@@ -61,10 +61,11 @@ fun TodayScreen(
     dailyMotto: String = "",
     showSevenDayStrip: Boolean = true,
     showPrayerTimesBar: Boolean = true,
-    showDailyPrayersRow: Boolean = true,
+    showDailyPrayersRow: Boolean = false,
     showDeepWorkCard: Boolean = true,
     showProjectsCard: Boolean = true,
     showMoodRow: Boolean = false,
+    todaySectionOrder: List<String> = DEFAULT_TODAY_SECTION_ORDER,
     onOpenAddTask: () -> Unit = {},
     tasks: List<TaskItem>,
     labels: List<TaskLabel>,
@@ -361,237 +362,427 @@ fun TodayScreen(
             }
         }
 
-        if (showSevenDayStrip) {
-            item {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(5.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    stripDates.forEachIndexed { idx, d ->
-                        val isCenterToday = idx == 3
-                        val isSelected = d == activeDate
-                        val dInfo = TripleCalendar.getTripleInfo(d, hijriOffsetDays)
-                        Surface(
-                            onClick = { onSelectActiveDate(d) },
-                            shape = RoundedCornerShape(12.dp),
-                            color = when {
-                                isSelected -> MaterialTheme.colorScheme.primary
-                                isCenterToday -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.9f)
-                                else -> MaterialTheme.colorScheme.surface
-                            },
-                            modifier = Modifier.weight(1f).height(48.dp)
-                        ) {
-                            Column(
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.Center,
-                                modifier = Modifier.fillMaxSize()
-                            ) {
-                                Text(
-                                    text = TripleCalendar.weekDaysShort[dInfo.dayOfWeekIndex],
-                                    fontSize = 8.5.sp,
-                                    color = if (isSelected) MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.85f) else MaterialTheme.colorScheme.onSurfaceVariant,
-                                    fontWeight = FontWeight.Medium
-                                )
-                                Text(
-                                    text = TripleCalendar.toPersianDigits(d.day),
-                                    fontSize = 13.sp,
-                                    fontWeight = if (isSelected || isCenterToday) FontWeight.Bold else FontWeight.Medium,
-                                    color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
-                                )
-                            }
-                        }
-                    }
-                }
-            }
+        val activeSectionOrder = todaySectionOrder.filter { it in DEFAULT_TODAY_SECTION_ORDER }.toMutableList().apply {
+            DEFAULT_TODAY_SECTION_ORDER.forEach { if (it !in this) add(it) }
         }
-
-        if (showPrayerTimesBar || showDailyPrayersRow) {
-            item {
-                Surface(
-                    shape = RoundedCornerShape(cornerDp),
-                    color = MaterialTheme.colorScheme.surface,
-                    tonalElevation = 1.dp,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 9.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        if (showDailyPrayersRow) {
+        activeSectionOrder.forEach { secKey ->
+            when (secKey) {
+                "seven_day" -> {
+                    if (showSevenDayStrip) {
+                        item {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                PrayerType.entries.forEach { pt ->
-                                    val entry = todayPrayers[pt] ?: PrayerEntry()
-                                    val done = entry.status == PrayerStatus.PERFORMED
-                                    val qaza = entry.status == PrayerStatus.QAZA
+                                stripDates.forEachIndexed { idx, d ->
+                                    val isCenterToday = idx == 3
+                                    val isSelected = d == activeDate
+                                    val dInfo = TripleCalendar.getTripleInfo(d, hijriOffsetDays)
                                     Surface(
-                                        onClick = {
-                                            val next = when (entry.status) {
-                                                PrayerStatus.NONE -> entry.copy(status = PrayerStatus.PERFORMED)
-                                                PrayerStatus.PERFORMED -> entry.copy(status = PrayerStatus.QAZA)
-                                                PrayerStatus.QAZA -> entry.copy(status = PrayerStatus.NONE, onTime = false, withPresence = false)
-                                            }
-                                            onUpdatePrayer(pt, next)
-                                        },
+                                        onClick = { onSelectActiveDate(d) },
                                         shape = RoundedCornerShape(12.dp),
                                         color = when {
-                                            done -> MaterialTheme.colorScheme.primary
-                                            qaza -> Color(0xFFD97706).copy(alpha = 0.14f)
-                                            else -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
+                                            isSelected -> MaterialTheme.colorScheme.primary
+                                            isCenterToday -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.9f)
+                                            else -> MaterialTheme.colorScheme.surface
                                         },
-                                        modifier = Modifier.weight(1f).height(46.dp)
+                                        modifier = Modifier.weight(1f).height(48.dp)
                                     ) {
                                         Column(
                                             horizontalAlignment = Alignment.CenterHorizontally,
-                                            verticalArrangement = Arrangement.Center
+                                            verticalArrangement = Arrangement.Center,
+                                            modifier = Modifier.fillMaxSize()
                                         ) {
                                             Text(
-                                                pt.labelFa,
-                                                fontSize = 10.5.sp,
-                                                fontWeight = if (done) FontWeight.Bold else FontWeight.Medium,
-                                                color = when {
-                                                    done -> MaterialTheme.colorScheme.onPrimary
-                                                    qaza -> Color(0xFFB45309)
-                                                    else -> MaterialTheme.colorScheme.onSurface
-                                                }
+                                                text = TripleCalendar.weekDaysShort[dInfo.dayOfWeekIndex],
+                                                fontSize = 8.5.sp,
+                                                color = if (isSelected) MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.85f) else MaterialTheme.colorScheme.onSurfaceVariant,
+                                                fontWeight = FontWeight.Medium
                                             )
-                                            if (done) {
+                                            Text(
+                                                text = TripleCalendar.toPersianDigits(d.day),
+                                                fontSize = 13.sp,
+                                                fontWeight = if (isSelected || isCenterToday) FontWeight.Bold else FontWeight.Medium,
+                                                color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                "prayers" -> {
+                    if (showPrayerTimesBar || showDailyPrayersRow) {
+                        item {
+                            Surface(
+                                shape = RoundedCornerShape(cornerDp),
+                                color = MaterialTheme.colorScheme.surface,
+                                tonalElevation = 1.dp,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Column(
+                                    modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 9.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    if (showDailyPrayersRow) {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                        ) {
+                                            PrayerType.entries.forEach { pt ->
+                                                val entry = todayPrayers[pt] ?: PrayerEntry()
+                                                val done = entry.status == PrayerStatus.PERFORMED
+                                                val qaza = entry.status == PrayerStatus.QAZA
+                                                Surface(
+                                                    onClick = {
+                                                        val next = when (entry.status) {
+                                                            PrayerStatus.NONE -> entry.copy(status = PrayerStatus.PERFORMED)
+                                                            PrayerStatus.PERFORMED -> entry.copy(status = PrayerStatus.QAZA)
+                                                            PrayerStatus.QAZA -> entry.copy(status = PrayerStatus.NONE, onTime = false, withPresence = false)
+                                                        }
+                                                        onUpdatePrayer(pt, next)
+                                                    },
+                                                    shape = RoundedCornerShape(12.dp),
+                                                    color = when {
+                                                        done -> MaterialTheme.colorScheme.primary
+                                                        qaza -> Color(0xFFD97706).copy(alpha = 0.14f)
+                                                        else -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
+                                                    },
+                                                    modifier = Modifier.weight(1f).height(46.dp)
+                                                ) {
+                                                    Column(
+                                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                                        verticalArrangement = Arrangement.Center
+                                                    ) {
+                                                        Text(
+                                                            pt.labelFa,
+                                                            fontSize = 10.5.sp,
+                                                            fontWeight = if (done) FontWeight.Bold else FontWeight.Medium,
+                                                            color = when {
+                                                                done -> MaterialTheme.colorScheme.onPrimary
+                                                                qaza -> Color(0xFFB45309)
+                                                                else -> MaterialTheme.colorScheme.onSurface
+                                                            }
+                                                        )
+                                                        if (done) {
+                                                            Icon(
+                                                                Icons.Default.Check,
+                                                                contentDescription = null,
+                                                                tint = MaterialTheme.colorScheme.onPrimary,
+                                                                modifier = Modifier.size(12.dp)
+                                                            )
+                                                        } else if (qaza) {
+                                                            Text("قضا", fontSize = 8.sp, color = Color(0xFFB45309))
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+
+                                    if (showPrayerTimesBar && showDailyPrayersRow) {
+                                        HorizontalDivider(thickness = 0.6.dp, color = MaterialTheme.colorScheme.outline.copy(alpha = 0.6f))
+                                    }
+
+                                    if (showPrayerTimesBar) {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.SpaceBetween
+                                        ) {
+                                            val items = listOf(
+                                                "صبح" to prayerTimes.formatFajr(),
+                                                "طلوع" to prayerTimes.formatSunrise(),
+                                                "ظهر" to prayerTimes.formatDhuhr(),
+                                                "غروب" to prayerTimes.formatSunset(),
+                                                "مغرب" to prayerTimes.formatMaghrib(),
+                                                "نیمه‌شب" to prayerTimes.formatMidnight()
+                                            )
+                                            Row(
+                                                modifier = Modifier.weight(1f),
+                                                horizontalArrangement = Arrangement.SpaceBetween,
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                items.forEach { (lbl, timeStr) ->
+                                                    val isNext = isViewingToday && (
+                                                        (lbl == "صبح" && nextPrayer.labelFa == "اذان صبح") ||
+                                                        (lbl == "طلوع" && nextPrayer.labelFa == "طلوع آفتاب") ||
+                                                        (lbl == "ظهر" && nextPrayer.labelFa == "اذان ظهر") ||
+                                                        (lbl == "غروب" && nextPrayer.labelFa == "غروب") ||
+                                                        (lbl == "مغرب" && nextPrayer.labelFa == "اذان مغرب") ||
+                                                        (lbl == "نیمه‌شب" && nextPrayer.labelFa == "نیمه‌شب")
+                                                    )
+                                                    Column(
+                                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                                        modifier = Modifier
+                                                            .clip(RoundedCornerShape(8.dp))
+                                                            .background(if (isNext) MaterialTheme.colorScheme.primaryContainer else Color.Transparent)
+                                                            .padding(horizontal = 4.dp, vertical = 2.dp)
+                                                    ) {
+                                                        Text(
+                                                            lbl,
+                                                            fontSize = 8.sp,
+                                                            lineHeight = 10.sp,
+                                                            color = if (isNext) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                                            fontWeight = if (isNext) FontWeight.Bold else FontWeight.Normal
+                                                        )
+                                                        Text(
+                                                            timeStr,
+                                                            fontSize = 9.5.sp,
+                                                            lineHeight = 11.sp,
+                                                            fontWeight = if (isNext) FontWeight.Bold else FontWeight.SemiBold,
+                                                            color = if (isNext) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                            IconButton(onClick = onOpenPrayerSettings, modifier = Modifier.size(22.dp)) {
                                                 Icon(
-                                                    Icons.Default.Check,
-                                                    contentDescription = null,
-                                                    tint = MaterialTheme.colorScheme.onPrimary,
-                                                    modifier = Modifier.size(12.dp)
+                                                    Icons.Default.ChevronLeft,
+                                                    contentDescription = "تنظیمات اوقات شرعی",
+                                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    modifier = Modifier.size(15.dp)
                                                 )
-                                            } else if (qaza) {
-                                                Text("قضا", fontSize = 8.sp, color = Color(0xFFB45309))
+                                            }
+                                        }
+                                        if (isViewingToday) {
+                                            val hRem = nextPrayer.remainingMinutes / 60
+                                            val mRem = nextPrayer.remainingMinutes % 60
+                                            val remText = if (hRem > 0) "${TripleCalendar.toPersianDigits(hRem)} س و ${TripleCalendar.toPersianDigits(mRem)} د" else "${TripleCalendar.toPersianDigits(mRem)} د"
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp),
+                                                horizontalArrangement = Arrangement.SpaceBetween
+                                            ) {
+                                                Text("افق ${prayerCity.nameFa}", fontSize = 9.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                                Text("تا ${nextPrayer.labelFa}: $remText", fontSize = 9.sp, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Medium)
                                             }
                                         }
                                     }
                                 }
                             }
                         }
-
-                        if (showPrayerTimesBar && showDailyPrayersRow) {
-                            HorizontalDivider(thickness = 0.6.dp, color = MaterialTheme.colorScheme.outline.copy(alpha = 0.6f))
-                        }
-
-                        if (showPrayerTimesBar) {
+                    }
+                }
+                "deep_work" -> if (showDeepWorkCard) {
+                    item {
+                        Card(
+                            modifier = Modifier.fillMaxWidth().clickable { onOpenDeepWork() },
+                            shape = RoundedCornerShape(cornerDp),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.28f)),
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.26f))
+                        ) {
                             Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                val items = listOf(
-                                    "صبح" to prayerTimes.formatFajr(),
-                                    "طلوع" to prayerTimes.formatSunrise(),
-                                    "ظهر" to prayerTimes.formatDhuhr(),
-                                    "غروب" to prayerTimes.formatSunset(),
-                                    "مغرب" to prayerTimes.formatMaghrib(),
-                                    "نیمه‌شب" to prayerTimes.formatMidnight()
-                                )
-                                Row(
-                                    modifier = Modifier.weight(1f),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    items.forEach { (lbl, timeStr) ->
-                                        val isNext = isViewingToday && (
-                                            (lbl == "صبح" && nextPrayer.labelFa == "اذان صبح") ||
-                                            (lbl == "طلوع" && nextPrayer.labelFa == "طلوع آفتاب") ||
-                                            (lbl == "ظهر" && nextPrayer.labelFa == "اذان ظهر") ||
-                                            (lbl == "غروب" && nextPrayer.labelFa == "غروب") ||
-                                            (lbl == "مغرب" && nextPrayer.labelFa == "اذان مغرب") ||
-                                            (lbl == "نیمه‌شب" && nextPrayer.labelFa == "نیمه‌شب")
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    Box(
+                                        modifier = Modifier.size(38.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(Icons.Default.Timer, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
+                                    }
+                                    Column {
+                                        Text("کار عمیق و تمرکز", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                                        Text(
+                                            if (deepWorkMinutesToday > 0) "امروز ${TripleCalendar.toPersianDigits(deepWorkMinutesToday)} دقیقه تمرکز ثبت شده"
+                                            else "شروع یک جلسه تمرکز با زمان‌سنج",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
-                                        Column(
-                                            horizontalAlignment = Alignment.CenterHorizontally,
-                                            modifier = Modifier
-                                                .clip(RoundedCornerShape(8.dp))
-                                                .background(if (isNext) MaterialTheme.colorScheme.primaryContainer else Color.Transparent)
-                                                .padding(horizontal = 4.dp, vertical = 2.dp)
-                                        ) {
-                                            Text(
-                                                lbl,
-                                                fontSize = 8.sp,
-                                                lineHeight = 10.sp,
-                                                color = if (isNext) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                                                fontWeight = if (isNext) FontWeight.Bold else FontWeight.Normal
-                                            )
-                                            Text(
-                                                timeStr,
-                                                fontSize = 9.5.sp,
-                                                lineHeight = 11.sp,
-                                                fontWeight = if (isNext) FontWeight.Bold else FontWeight.SemiBold,
-                                                color = if (isNext) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
-                                            )
-                                        }
                                     }
                                 }
-                                IconButton(onClick = onOpenPrayerSettings, modifier = Modifier.size(22.dp)) {
-                                    Icon(
-                                        Icons.Default.ChevronLeft,
-                                        contentDescription = "تنظیمات اوقات شرعی",
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.size(15.dp)
-                                    )
-                                }
-                            }
-                            if (isViewingToday) {
-                                val hRem = nextPrayer.remainingMinutes / 60
-                                val mRem = nextPrayer.remainingMinutes % 60
-                                val remText = if (hRem > 0) "${TripleCalendar.toPersianDigits(hRem)} س و ${TripleCalendar.toPersianDigits(mRem)} د" else "${TripleCalendar.toPersianDigits(mRem)} د"
-                                Row(
-                                    modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp),
-                                    horizontalArrangement = Arrangement.SpaceBetween
+                                FilledTonalButton(
+                                    onClick = onOpenDeepWork,
+                                    shape = RoundedCornerShape(12.dp),
+                                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)
                                 ) {
-                                    Text("افق ${prayerCity.nameFa}", fontSize = 9.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    Text("تا ${nextPrayer.labelFa}: $remText", fontSize = 9.sp, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Medium)
+                                    Text("شروع", fontWeight = FontWeight.Bold)
                                 }
                             }
                         }
                     }
                 }
-            }
-        }
-
-        item {
-            Card(
-                modifier = Modifier.fillMaxWidth().clickable { onOpenDeepWork() },
-                shape = RoundedCornerShape(cornerDp),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.28f)),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.26f))
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Box(
-                            modifier = Modifier.size(38.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)),
-                            contentAlignment = Alignment.Center
+                "projects" -> if (showProjectsCard) {
+                    item {
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(cornerDp),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
                         ) {
-                            Icon(Icons.Default.Timer, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
-                        }
-                        Column {
-                            Text("کار عمیق و تمرکز", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                            Text(
-                                if (deepWorkMinutesToday > 0) "امروز ${TripleCalendar.toPersianDigits(deepWorkMinutesToday)} دقیقه تمرکز ثبت شده"
-                                else "شروع یک جلسه تمرکز با زمان‌سنج",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                            Column(modifier = Modifier.padding(14.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().clickable { projectsExpanded = !projectsExpanded },
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column {
+                                        Text("پروژه‌ها و مسیرهای پیشرفت", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                                        Text("${TripleCalendar.toPersianDigits(projects.count { it.isActive })} پروژه فعال از ${TripleCalendar.toPersianDigits(projects.size)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        IconButton(
+                                            onClick = { editingProject = null; showProjectDialog = true },
+                                            modifier = Modifier.size(32.dp)
+                                        ) { Icon(Icons.Default.Add, contentDescription = "افزودن پروژه", tint = MaterialTheme.colorScheme.primary) }
+                                        Icon(if (projectsExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore, contentDescription = null)
+                                    }
+                                }
+
+                                if (projectsExpanded) {
+                                    Spacer(modifier = Modifier.height(8.dp))
+                                    if (projects.isEmpty()) {
+                                        Text("برای ثبت کتاب، دوره، مستند یا هدف عددی، + را بزنید", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    } else {
+                                        projects.forEach { proj ->
+                                            val fraction = if (proj.totalTarget <= 0) 0f else (proj.currentProgress.toFloat() / proj.totalTarget).coerceIn(0f, 1f)
+                                            Column(modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+                                                Row(
+                                                    modifier = Modifier.fillMaxWidth(),
+                                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                                    verticalAlignment = Alignment.CenterVertically
+                                                ) {
+                                                    Row(
+                                                        modifier = Modifier.weight(1f).clickable { editingProject = proj; showProjectDialog = true },
+                                                        verticalAlignment = Alignment.CenterVertically,
+                                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                                    ) {
+                                                        Text(
+                                                            text = proj.title,
+                                                            style = MaterialTheme.typography.bodyMedium,
+                                                            fontWeight = FontWeight.SemiBold,
+                                                            color = if (proj.isActive) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
+                                                        )
+                                                        if (!proj.isActive) {
+                                                            Text(
+                                                                "غیرفعال",
+                                                                fontSize = 10.sp,
+                                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                                modifier = Modifier
+                                                                    .clip(RoundedCornerShape(8.dp))
+                                                                    .background(MaterialTheme.colorScheme.surfaceVariant)
+                                                                    .padding(horizontal = 6.dp, vertical = 1.dp)
+                                                            )
+                                                        }
+                                                    }
+                                                    Switch(
+                                                        checked = proj.isActive,
+                                                        onCheckedChange = { onToggleProjectActive(proj.id) },
+                                                        modifier = Modifier.padding(end = 6.dp)
+                                                    )
+                                                    Text(
+                                                        text = "${TripleCalendar.toPersianDigits(proj.currentProgress)}/${TripleCalendar.toPersianDigits(proj.totalTarget)} ${proj.unit.labelFa} (${TripleCalendar.toPersianDigits(proj.percent)}٪)",
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        color = MaterialTheme.colorScheme.primary,
+                                                        modifier = Modifier.clickable {
+                                                            directInputProject = proj
+                                                            directInputText = proj.currentProgress.toString()
+                                                        }
+                                                    )
+                                                }
+                                                Spacer(modifier = Modifier.height(4.dp))
+                                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                                    OutlinedButton(
+                                                        onClick = { onUpdateProjectProgress(proj.id, proj.currentProgress - 1) },
+                                                        contentPadding = PaddingValues(0.dp), modifier = Modifier.size(26.dp)
+                                                    ) { Text("-") }
+
+                                                    Box(
+                                                        modifier = Modifier
+                                                            .weight(1f)
+                                                            .height(26.dp)
+                                                            .pointerInput(proj.id, proj.totalTarget, isRtl) {
+                                                                detectTapGestures { offset ->
+                                                                    val f = if (isRtl) ((size.width - offset.x) / size.width) else (offset.x / size.width)
+                                                                    val v = (f.coerceIn(0f, 1f) * proj.totalTarget).roundToInt()
+                                                                    onUpdateProjectProgress(proj.id, v)
+                                                                }
+                                                            }
+                                                            .pointerInput(proj.id, proj.totalTarget, isRtl) {
+                                                                detectHorizontalDragGestures { change, _ ->
+                                                                    change.consume()
+                                                                    val f = if (isRtl) ((size.width - change.position.x) / size.width) else (change.position.x / size.width)
+                                                                    val v = (f.coerceIn(0f, 1f) * proj.totalTarget).roundToInt()
+                                                                    onUpdateProjectProgress(proj.id, v)
+                                                                }
+                                                            },
+                                                        contentAlignment = Alignment.CenterStart
+                                                    ) {
+                                                        Box(
+                                                            modifier = Modifier
+                                                                .fillMaxWidth()
+                                                                .height(9.dp)
+                                                                .clip(RoundedCornerShape(5.dp))
+                                                                .background(MaterialTheme.colorScheme.surfaceVariant)
+                                                        ) {
+                                                            Box(
+                                                                modifier = Modifier
+                                                                    .fillMaxWidth(fraction)
+                                                                    .fillMaxHeight()
+                                                                    .clip(RoundedCornerShape(5.dp))
+                                                                    .background(MaterialTheme.colorScheme.primary)
+                                                            )
+                                                        }
+                                                    }
+
+                                                    Text(
+                                                        "${TripleCalendar.toPersianDigits(proj.percent)}٪",
+                                                        fontSize = 11.sp,
+                                                        fontWeight = FontWeight.Bold,
+                                                        color = MaterialTheme.colorScheme.primary,
+                                                        modifier = Modifier.padding(horizontal = 2.dp)
+                                                    )
+                                                    OutlinedButton(
+                                                        onClick = { onUpdateProjectProgress(proj.id, proj.currentProgress + 1) },
+                                                        contentPadding = PaddingValues(0.dp), modifier = Modifier.size(26.dp)
+                                                    ) { Text("+") }
+                                                    IconButton(onClick = { onDeleteProject(proj.id) }, modifier = Modifier.size(24.dp)) {
+                                                        Icon(Icons.Default.DeleteOutline, contentDescription = "حذف", tint = Color(0xFFEF4444), modifier = Modifier.size(15.dp))
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
-                    FilledTonalButton(
-                        onClick = onOpenDeepWork,
-                        shape = RoundedCornerShape(12.dp),
-                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)
-                    ) {
-                        Text("شروع", fontWeight = FontWeight.Bold)
+                }
+                "mood" -> if (showMoodRow) {
+                    item {
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(cornerDp),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text("حالم چطوره؟", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+                                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    MoodLevel.entries.forEach { mood ->
+                                        val selected = todayMood == mood
+                                        Box(
+                                            modifier = Modifier
+                                                .clip(RoundedCornerShape(10.dp))
+                                                .background(if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent)
+                                                .clickable { onSelectMood(mood) }
+                                                .padding(horizontal = 7.dp, vertical = 4.dp),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Text(mood.emoji, fontSize = 18.sp)
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -817,151 +1008,6 @@ fun TodayScreen(
             }
         }
 
-        item {
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(cornerDp),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-            ) {
-                Column(modifier = Modifier.padding(14.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().clickable { projectsExpanded = !projectsExpanded },
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column {
-                            Text("پروژه‌ها و مسیرهای پیشرفت", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                            Text("${TripleCalendar.toPersianDigits(projects.count { it.isActive })} پروژه فعال از ${TripleCalendar.toPersianDigits(projects.size)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            IconButton(
-                                onClick = { editingProject = null; showProjectDialog = true },
-                                modifier = Modifier.size(32.dp)
-                            ) { Icon(Icons.Default.Add, contentDescription = "افزودن پروژه", tint = MaterialTheme.colorScheme.primary) }
-                            Icon(if (projectsExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore, contentDescription = null)
-                        }
-                    }
-
-                    if (projectsExpanded) {
-                        Spacer(modifier = Modifier.height(8.dp))
-                        if (projects.isEmpty()) {
-                            Text("برای ثبت کتاب، دوره، مستند یا هدف عددی، + را بزنید", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        } else {
-                            projects.forEach { proj ->
-                                val fraction = if (proj.totalTarget <= 0) 0f else (proj.currentProgress.toFloat() / proj.totalTarget).coerceIn(0f, 1f)
-                                Column(modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Row(
-                                            modifier = Modifier.weight(1f).clickable { editingProject = proj; showProjectDialog = true },
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                        ) {
-                                            Text(
-                                                text = proj.title,
-                                                style = MaterialTheme.typography.bodyMedium,
-                                                fontWeight = FontWeight.SemiBold,
-                                                color = if (proj.isActive) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
-                                            )
-                                            if (!proj.isActive) {
-                                                Text(
-                                                    "غیرفعال",
-                                                    fontSize = 10.sp,
-                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                    modifier = Modifier
-                                                        .clip(RoundedCornerShape(8.dp))
-                                                        .background(MaterialTheme.colorScheme.surfaceVariant)
-                                                        .padding(horizontal = 6.dp, vertical = 1.dp)
-                                                )
-                                            }
-                                        }
-                                        Switch(
-                                            checked = proj.isActive,
-                                            onCheckedChange = { onToggleProjectActive(proj.id) },
-                                            modifier = Modifier.padding(end = 6.dp)
-                                        )
-                                        Text(
-                                            text = "${TripleCalendar.toPersianDigits(proj.currentProgress)}/${TripleCalendar.toPersianDigits(proj.totalTarget)} ${proj.unit.labelFa} (${TripleCalendar.toPersianDigits(proj.percent)}٪)",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.primary,
-                                            modifier = Modifier.clickable {
-                                                directInputProject = proj
-                                                directInputText = proj.currentProgress.toString()
-                                            }
-                                        )
-                                    }
-                                    Spacer(modifier = Modifier.height(4.dp))
-                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                        OutlinedButton(
-                                            onClick = { onUpdateProjectProgress(proj.id, proj.currentProgress - 1) },
-                                            contentPadding = PaddingValues(0.dp), modifier = Modifier.size(26.dp)
-                                        ) { Text("-") }
-
-                                        Box(
-                                            modifier = Modifier
-                                                .weight(1f)
-                                                .height(26.dp)
-                                                .pointerInput(proj.id, proj.totalTarget, isRtl) {
-                                                    detectTapGestures { offset ->
-                                                        val f = if (isRtl) ((size.width - offset.x) / size.width) else (offset.x / size.width)
-                                                        val v = (f.coerceIn(0f, 1f) * proj.totalTarget).roundToInt()
-                                                        onUpdateProjectProgress(proj.id, v)
-                                                    }
-                                                }
-                                                .pointerInput(proj.id, proj.totalTarget, isRtl) {
-                                                    detectHorizontalDragGestures { change, _ ->
-                                                        change.consume()
-                                                        val f = if (isRtl) ((size.width - change.position.x) / size.width) else (change.position.x / size.width)
-                                                        val v = (f.coerceIn(0f, 1f) * proj.totalTarget).roundToInt()
-                                                        onUpdateProjectProgress(proj.id, v)
-                                                    }
-                                                },
-                                            contentAlignment = Alignment.CenterStart
-                                        ) {
-                                            Box(
-                                                modifier = Modifier
-                                                    .fillMaxWidth()
-                                                    .height(9.dp)
-                                                    .clip(RoundedCornerShape(5.dp))
-                                                    .background(MaterialTheme.colorScheme.surfaceVariant)
-                                            ) {
-                                                Box(
-                                                    modifier = Modifier
-                                                        .fillMaxWidth(fraction)
-                                                        .fillMaxHeight()
-                                                        .clip(RoundedCornerShape(5.dp))
-                                                        .background(MaterialTheme.colorScheme.primary)
-                                                )
-                                            }
-                                        }
-
-                                        Text(
-                                            "${TripleCalendar.toPersianDigits(proj.percent)}٪",
-                                            fontSize = 11.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = MaterialTheme.colorScheme.primary,
-                                            modifier = Modifier.padding(horizontal = 2.dp)
-                                        )
-                                        OutlinedButton(
-                                            onClick = { onUpdateProjectProgress(proj.id, proj.currentProgress + 1) },
-                                            contentPadding = PaddingValues(0.dp), modifier = Modifier.size(26.dp)
-                                        ) { Text("+") }
-                                        IconButton(onClick = { onDeleteProject(proj.id) }, modifier = Modifier.size(24.dp)) {
-                                            Icon(Icons.Default.DeleteOutline, contentDescription = "حذف", tint = Color(0xFFEF4444), modifier = Modifier.size(15.dp))
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
         item { LabelFilterRow(labels = labels, selectedLabelId = selectedLabelId, onSelect = { selectedLabelId = it }) }
 
         if (sorted.isEmpty()) {
@@ -984,38 +1030,6 @@ fun TodayScreen(
                     onToggleExcused = { onToggleExcused(task.id, todayKey) },
                     onEdit = { onEditTask(task) }, onDelete = { onDeleteTask(task.id) }
                 )
-            }
-        }
-
-        item {
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(cornerDp),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text("حالم چطوره؟", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
-                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        MoodLevel.entries.forEach { mood ->
-                            val selected = todayMood == mood
-                            Box(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent)
-                                    .clickable { onSelectMood(mood) }
-                                    .padding(horizontal = 7.dp, vertical = 4.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(mood.emoji, fontSize = 18.sp)
-                            }
-                        }
-                    }
-                }
             }
         }
     }

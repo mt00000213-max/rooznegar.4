@@ -169,17 +169,6 @@ fun TaskCard(
                         }
                     }
 
-                    if (isPartial) {
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(20.dp))
-                                .background(Color(0xFFD97706).copy(alpha = 0.14f))
-                                .padding(horizontal = 8.dp, vertical = 2.dp)
-                        ) {
-                            Text("انجام ناقص", style = MaterialTheme.typography.labelSmall, color = Color(0xFFD97706), fontWeight = FontWeight.Medium)
-                        }
-                    }
-
                     if (isExcused) {
                         Box(
                             modifier = Modifier
@@ -220,7 +209,8 @@ fun TaskCard(
                 }
             }
 
-            if (task.repeatType != RepeatType.NONE && onToggleExcused != null) {
+            val isMoralDailyTask = task.title.contains("مشارطه") || task.title.contains("محاسبه")
+            if (task.repeatType != RepeatType.NONE && onToggleExcused != null && !isMoralDailyTask) {
                 TextButton(
                     onClick = onToggleExcused,
                     contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp),
@@ -232,14 +222,6 @@ fun TaskCard(
                         color = if (isExcused) Color(0xFF0284C7) else MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-            }
-
-            TextButton(
-                onClick = onTogglePartial,
-                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp),
-                modifier = Modifier.height(28.dp)
-            ) {
-                Text(if (isPartial) "کامل؟" else "ناقص", style = MaterialTheme.typography.labelSmall, color = Color(0xFFD97706))
             }
 
             IconButton(onClick = onEdit, modifier = Modifier.size(28.dp)) {

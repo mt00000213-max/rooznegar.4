@@ -347,6 +347,8 @@ data class MoralModuleSettings(
     val muhasabahCompletedDates: Set<String> = emptySet()
 )
 
+val DEFAULT_TODAY_SECTION_ORDER = listOf("seven_day", "prayers", "deep_work", "projects", "mood")
+
 data class AppSettings(
     val taskNotificationsEnabled: Boolean = true,
     val tickSoundEnabled: Boolean = true,
@@ -391,10 +393,11 @@ data class AppSettings(
     val startTab: Int = 0,
     val showSevenDayStrip: Boolean = true,
     val showPrayerTimesBar: Boolean = true,
-    val showDailyPrayersRow: Boolean = true,
+    val showDailyPrayersRow: Boolean = false,
     val showDeepWorkCard: Boolean = true,
     val showProjectsCard: Boolean = true,
     val showMoodRow: Boolean = false,
+    val todaySectionOrder: List<String> = DEFAULT_TODAY_SECTION_ORDER,
     val lastBackupAt: Long = 0L
 )
 

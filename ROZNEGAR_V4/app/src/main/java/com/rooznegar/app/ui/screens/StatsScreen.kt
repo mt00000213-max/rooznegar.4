@@ -154,7 +154,6 @@ fun StatsScreen(
             val pct = if (rangeTotal == 0) 0 else (rangeDone * 100) / rangeTotal
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 KpiCard("انجام کارها", "${TripleCalendar.toPersianDigits(pct)}٪", "${TripleCalendar.toPersianDigits(rangeDone)} از ${TripleCalendar.toPersianDigits(rangeTotal)}", cornerDp, Modifier.weight(1f))
-                KpiCard("انجام ناقص", TripleCalendar.toPersianDigits(rangePartial), "در این بازه", cornerDp, Modifier.weight(1f))
                 KpiCard("کار عمیق", "${TripleCalendar.toPersianDigits(totalDeepMinutes)} د", "${TripleCalendar.toPersianDigits(rangeDeepSessions.size)} جلسه", cornerDp, Modifier.weight(1f))
             }
         }

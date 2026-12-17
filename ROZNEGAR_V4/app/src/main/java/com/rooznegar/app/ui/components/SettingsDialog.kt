@@ -24,6 +24,8 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.input.ImeAction
+import android.app.TimePickerDialog
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -267,12 +269,78 @@ fun SettingsDialog(
                                         )
                                     }
                                 }
-                                SettingSwitchRow("نوار تقویم ۷روزه", "نمایش ردیف روزهای هفته", settings.showSevenDayStrip) { onUpdateSettings(settings.copy(showSevenDayStrip = it)) }
-                                SettingSwitchRow("ردیف نمازهای پنج‌گانه", "ثبت سریع یک‌لمسی نماز", settings.showDailyPrayersRow) { onUpdateSettings(settings.copy(showDailyPrayersRow = it)) }
-                                SettingSwitchRow("نوار اوقات شرعی", "نمایش ۶ زمان شرعی و شمارش معکوس", settings.showPrayerTimesBar) { onUpdateSettings(settings.copy(showPrayerTimesBar = it)) }
-                                SettingSwitchRow("کارت کار عمیق", "میانبر جلسه تمرکز", settings.showDeepWorkCard) { onUpdateSettings(settings.copy(showDeepWorkCard = it)) }
-                                SettingSwitchRow("کارت پروژه‌های فعال", "پیگیری درصد پروژه‌ها", settings.showProjectsCard) { onUpdateSettings(settings.copy(showProjectsCard = it)) }
-                                SettingSwitchRow("ردیف حال روزانه", "ثبت احساس امروز", settings.showMoodRow) { onUpdateSettings(settings.copy(showMoodRow = it)) }
+                                Text("نمایش و ترتیب بخش‌های صفحه امروز", fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+                                val orderedSections = remember(settings.todaySectionOrder) {
+                                    val base = settings.todaySectionOrder.filter { it in com.rooznegar.app.model.DEFAULT_TODAY_SECTION_ORDER }.toMutableList()
+                                    com.rooznegar.app.model.DEFAULT_TODAY_SECTION_ORDER.forEach { if (it !in base) base.add(it) }
+                                    base
+                                }
+                                orderedSections.forEachIndexed { idx, key ->
+                                    val moveSection: (Int) -> Unit = { dir ->
+                                        val targetIdx = idx + dir
+                                        if (targetIdx in orderedSections.indices) {
+                                            val next = orderedSections.toMutableList()
+                                            val tmp = next[idx]
+                                            next[idx] = next[targetIdx]
+                                            next[targetIdx] = tmp
+                                            onUpdateSettings(settings.copy(todaySectionOrder = next))
+                                        }
+                                    }
+                                    Surface(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        shape = RoundedCornerShape(12.dp),
+                                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
+                                    ) {
+                                        Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)) {
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.SpaceBetween
+                                            ) {
+                                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                                    IconButton(
+                                                        onClick = { moveSection(-1) },
+                                                        enabled = idx > 0,
+                                                        modifier = Modifier.size(28.dp)
+                                                    ) {
+                                                        Icon(Icons.Default.KeyboardArrowUp, contentDescription = "بالا", modifier = Modifier.size(18.dp))
+                                                    }
+                                                    IconButton(
+                                                        onClick = { moveSection(1) },
+                                                        enabled = idx < orderedSections.lastIndex,
+                                                        modifier = Modifier.size(28.dp)
+                                                    ) {
+                                                        Icon(Icons.Default.KeyboardArrowDown, contentDescription = "پایین", modifier = Modifier.size(18.dp))
+                                                    }
+                                                    Spacer(modifier = Modifier.width(4.dp))
+                                                    Text(
+                                                        when (key) {
+                                                            "seven_day" -> "نوار تقویم ۷روزه"
+                                                            "prayers" -> "نماز و اوقات شرعی"
+                                                            "deep_work" -> "کارت کار عمیق"
+                                                            "projects" -> "کارت پروژه‌های فعال"
+                                                            else -> "ردیف حال روزانه"
+                                                        },
+                                                        fontWeight = FontWeight.SemiBold,
+                                                        fontSize = 13.sp
+                                                    )
+                                                }
+                                                when (key) {
+                                                    "seven_day" -> Switch(checked = settings.showSevenDayStrip, onCheckedChange = { onUpdateSettings(settings.copy(showSevenDayStrip = it)) })
+                                                    "deep_work" -> Switch(checked = settings.showDeepWorkCard, onCheckedChange = { onUpdateSettings(settings.copy(showDeepWorkCard = it)) })
+                                                    "projects" -> Switch(checked = settings.showProjectsCard, onCheckedChange = { onUpdateSettings(settings.copy(showProjectsCard = it)) })
+                                                    "mood" -> Switch(checked = settings.showMoodRow, onCheckedChange = { onUpdateSettings(settings.copy(showMoodRow = it)) })
+                                                    else -> Spacer(modifier = Modifier.width(4.dp))
+                                                }
+                                            }
+                                            if (key == "prayers") {
+                                                Spacer(modifier = Modifier.height(2.dp))
+                                                SettingSwitchRow("ردیف نمازهای پنج‌گانه", "ثبت سریع یک‌لمسی نماز", settings.showDailyPrayersRow) { onUpdateSettings(settings.copy(showDailyPrayersRow = it)) }
+                                                SettingSwitchRow("نوار اوقات شرعی", "نمایش ۶ زمان شرعی و شمارش معکوس", settings.showPrayerTimesBar) { onUpdateSettings(settings.copy(showPrayerTimesBar = it)) }
+                                            }
+                                        }
+                                    }
+                                }
 
                                 HorizontalDivider()
 
@@ -726,6 +794,7 @@ fun SettingsDialog(
     }
 
     if (editingTimeTarget != null) {
+        val context = LocalContext.current
         val (mode, idx) = editingTimeTarget!!
         val initialPair = when (mode) {
             "SPIRITUAL" -> {
@@ -739,45 +808,10 @@ fun SettingsDialog(
             "DAILY_REVIEW" -> settings.dailyReviewNotifHour to settings.dailyReviewNotifMinute
             else -> 12 to 0
         }
-        var pickedHour by remember(editingTimeTarget) { mutableIntStateOf(initialPair.first) }
-        var pickedMin by remember(editingTimeTarget) { mutableIntStateOf(initialPair.second) }
-
-        AlertDialog(
-            onDismissRequest = { editingTimeTarget = null },
-            title = {
-                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-                    Text("تنظیم ساعت ارسال", fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                }
-            },
-            text = {
-                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceEvenly,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text("ساعت", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                IconButton(onClick = { pickedHour = (pickedHour + 23) % 24 }) { Text("-") }
-                                Text(TripleCalendar.toPersianDigits("%02d".format(pickedHour)), fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                                IconButton(onClick = { pickedHour = (pickedHour + 1) % 24 }) { Text("+") }
-                            }
-                        }
-                        Text(":", fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text("دقیقه", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                IconButton(onClick = { pickedMin = (pickedMin + 55) % 60 }) { Text("-") }
-                                Text(TripleCalendar.toPersianDigits("%02d".format(pickedMin)), fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                                IconButton(onClick = { pickedMin = (pickedMin + 5) % 60 }) { Text("+") }
-                            }
-                        }
-                    }
-                }
-            },
-            confirmButton = {
-                Button(onClick = {
+        LaunchedEffect(editingTimeTarget) {
+            val dlg = TimePickerDialog(
+                context,
+                { _, pickedHour, pickedMin ->
                     val formatted = "%02d:%02d".format(pickedHour, pickedMin)
                     when (mode) {
                         "SPIRITUAL" -> {
@@ -803,10 +837,14 @@ fun SettingsDialog(
                         }
                     }
                     editingTimeTarget = null
-                }) { Text("تایید") }
-            },
-            dismissButton = { TextButton(onClick = { editingTimeTarget = null }) { Text("لغو") } }
-        )
+                },
+                initialPair.first,
+                initialPair.second,
+                true
+            )
+            dlg.setOnDismissListener { editingTimeTarget = null }
+            dlg.show()
+        }
     }
 }
 

@@ -890,7 +890,7 @@ private fun MuraqabahCovenantCard(
                     FilterChip(
                         selected = log.done,
                         onClick = { onUpdateLog(log.copy(done = !log.done)) },
-                        label = { Text(if (log.done) "انجام شد ✓" else "ثبت انجام") }
+                        label = { Text(if (log.done) "موفق ✓" else "ثبت موفق") }
                     )
                 }
                 CovenantType.COUNT_TIME -> {
@@ -1162,7 +1162,7 @@ private fun MuhasabahInputControls(
                         )
                         Spacer(modifier = Modifier.width(4.dp))
                         Text(
-                            "انجام شد",
+                            "موفق",
                             fontSize = 13.sp,
                             fontWeight = FontWeight.Bold,
                             color = if (yesSelected) Color.White else MaterialTheme.colorScheme.onSurface
@@ -1184,7 +1184,7 @@ private fun MuhasabahInputControls(
                         )
                         Spacer(modifier = Modifier.width(4.dp))
                         Text(
-                            "انجام نشد",
+                            "ناموفق",
                             fontSize = 13.sp,
                             fontWeight = FontWeight.Bold,
                             color = if (noSelected) Color.White else MaterialTheme.colorScheme.onSurface
@@ -1812,7 +1812,10 @@ private fun MoralNotificationSettingsDialog(
 
                     // Musharatah section
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Text("اعلان مشارطه صبح", fontWeight = FontWeight.Bold)
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("اعلان مشارطه صبح", fontWeight = FontWeight.Bold)
+                            Text("مستقل از لیست کارهای امروز", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
                         Switch(checked = state.musharatahNotifEnabled, onCheckedChange = {
                             state = state.copy(musharatahNotifEnabled = it)
                             onSave(state, null, null)
@@ -1857,7 +1860,7 @@ private fun MoralNotificationSettingsDialog(
                                         note = state.musharatahBody,
                                         startDateKey = today.toKey(),
                                         repeatType = RepeatType.DAILY,
-                                        reminderEnabled = true,
+                                        reminderEnabled = state.musharatahNotifEnabled,
                                         reminderHour = state.musharatahHour,
                                         reminderMinute = state.musharatahMinute
                                     )
@@ -1908,7 +1911,10 @@ private fun MoralNotificationSettingsDialog(
 
                     // Muhasabah section
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Text("اعلان محاسبه شب", fontWeight = FontWeight.Bold)
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("اعلان محاسبه شب", fontWeight = FontWeight.Bold)
+                            Text("مستقل از لیست کارهای امروز", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
                         Switch(checked = state.muhasabahNotifEnabled, onCheckedChange = {
                             state = state.copy(muhasabahNotifEnabled = it)
                             onSave(state, null, null)
@@ -1953,7 +1959,7 @@ private fun MoralNotificationSettingsDialog(
                                         note = state.muhasabahBody,
                                         startDateKey = today.toKey(),
                                         repeatType = RepeatType.DAILY,
-                                        reminderEnabled = true,
+                                        reminderEnabled = state.muhasabahNotifEnabled,
                                         reminderHour = state.muhasabahHour,
                                         reminderMinute = state.muhasabahMinute
                                     )

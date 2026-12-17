@@ -786,6 +786,7 @@ class TaskRepository(private val context: Context) {
                 put("showSevenDayStrip", s.showSevenDayStrip)
                 put("showPrayerTimesBar", s.showPrayerTimesBar)
                 put("showDailyPrayersRow", s.showDailyPrayersRow)
+            put("todaySectionOrder", JSONArray().apply { s.todaySectionOrder.forEach { put(it) } })
                 put("showDeepWorkCard", s.showDeepWorkCard)
                 put("showProjectsCard", s.showProjectsCard)
                 put("showMoodRow", s.showMoodRow)
@@ -1051,10 +1052,22 @@ class TaskRepository(private val context: Context) {
                     startTab = s.optInt("startTab", 0).coerceIn(0, 3),
                     showSevenDayStrip = s.optBoolean("showSevenDayStrip", true),
                     showPrayerTimesBar = s.optBoolean("showPrayerTimesBar", true),
-                    showDailyPrayersRow = s.optBoolean("showDailyPrayersRow", true),
+                    showDailyPrayersRow = s.optBoolean("showDailyPrayersRow", false),
                     showDeepWorkCard = s.optBoolean("showDeepWorkCard", true),
                     showProjectsCard = s.optBoolean("showProjectsCard", true),
                     showMoodRow = s.optBoolean("showMoodRow", false),
+                todaySectionOrder = run {
+                    val arr = s.optJSONArray("todaySectionOrder")
+                    val loaded = mutableListOf<String>()
+                    if (arr != null) {
+                        for (i in 0 until arr.length()) {
+                            val k = arr.optString(i)
+                            if (k in com.rooznegar.app.model.DEFAULT_TODAY_SECTION_ORDER && k !in loaded) loaded.add(k)
+                        }
+                    }
+                    com.rooznegar.app.model.DEFAULT_TODAY_SECTION_ORDER.forEach { if (it !in loaded) loaded.add(it) }
+                    loaded
+                },
                     lastBackupAt = s.optLong("lastBackupAt", 0L)
                 )
             }
