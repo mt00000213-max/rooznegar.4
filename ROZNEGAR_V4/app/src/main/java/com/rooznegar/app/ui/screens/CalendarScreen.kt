@@ -521,7 +521,7 @@ private fun CalendarToolsBottomSheet(
                 Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f), modifier = Modifier.fillMaxWidth()) {
                     Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(
-                            "${previewTriple.weekDayFa}، ${TripleCalendar.formatJalaliFull(previewDate)}",
+                            "${TripleCalendar.weekDaysFull[previewTriple.dayOfWeekIndex]}، ${TripleCalendar.formatJalaliFull(previewDate)}",
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.Bold
                         )
@@ -582,7 +582,7 @@ private fun CalendarToolsBottomSheet(
                     val info = TripleCalendar.getTripleInfo(convertedJalali, hijriOffsetDays)
                     Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f), modifier = Modifier.fillMaxWidth()) {
                         Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text("روز هفته: ${info.weekDayFa}", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                            Text("روز هفته: ${TripleCalendar.weekDaysFull[info.dayOfWeekIndex]}", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                             Text("شمسی: ${TripleCalendar.formatJalaliFull(info.jalali)}", style = MaterialTheme.typography.bodySmall)
                             Text("قمری: ${TripleCalendar.formatHijriFull(info.hijri)}", style = MaterialTheme.typography.bodySmall)
                             Text("میلادی: ${TripleCalendar.formatGregorianFull(info.gregorian)}", style = MaterialTheme.typography.bodySmall)
