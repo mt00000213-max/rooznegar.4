@@ -4,7 +4,22 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.zIndex
+import com.rooznegar.app.R
+import java.io.File
+import java.io.FileOutputStream
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.layout.*
@@ -39,6 +54,8 @@ import com.rooznegar.app.calendar.TripleCalendar
 import com.rooznegar.app.model.AppSettings
 import com.rooznegar.app.model.AppFontStyle
 import com.rooznegar.app.model.AppVisualPreset
+import com.rooznegar.app.model.LayoutDensity
+import com.rooznegar.app.model.SurfaceWarmth
 import com.rooznegar.app.model.ThemeMode
 import com.rooznegar.app.model.AppThemePalette
 import com.rooznegar.app.model.CardVisualStyle
@@ -85,7 +102,7 @@ fun SettingsDialog(
                     ) {
                         Column {
                             Text("تنظیمات روزنگار", fontWeight = FontWeight.Bold, fontSize = 18.sp)
-                            Text("نسخه ۱۰.۰ طلایی • بنتو مونوکروم", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("نسخه ۱۱.۰ • دنج، مدرن و لوکس", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         IconButton(onClick = onDismiss, modifier = Modifier.size(32.dp)) {
                             Icon(Icons.Default.Close, contentDescription = "بستن")
@@ -182,38 +199,15 @@ fun SettingsDialog(
                                             Surface(
                                                 onClick = {
                                                     val next = when (pr) {
-                                                        AppVisualPreset.MONOCHROME_SOFT -> settings.copy(
-                                                            visualPreset = pr,
-                                                            themePalette = AppThemePalette.CHARCOAL,
-                                                            themeMode = ThemeMode.LIGHT,
-                                                            darkMode = false,
-                                                            cardStyle = CardVisualStyle.ELEVATED,
-                                                            cardCornerDp = 20
-                                                        )
-                                                        AppVisualPreset.EMERALD_CALM -> settings.copy(
-                                                            visualPreset = pr,
-                                                            themePalette = AppThemePalette.EMERALD,
-                                                            themeMode = ThemeMode.LIGHT,
-                                                            darkMode = false,
-                                                            cardStyle = CardVisualStyle.ELEVATED,
-                                                            cardCornerDp = 18
-                                                        )
-                                                        AppVisualPreset.WARM_PAPER -> settings.copy(
-                                                            visualPreset = pr,
-                                                            themePalette = AppThemePalette.WARM_SAND,
-                                                            themeMode = ThemeMode.LIGHT,
-                                                            darkMode = false,
-                                                            cardStyle = CardVisualStyle.BORDERED,
-                                                            cardCornerDp = 16
-                                                        )
-                                                        AppVisualPreset.DEEP_NIGHT -> settings.copy(
-                                                            visualPreset = pr,
-                                                            themePalette = AppThemePalette.CHARCOAL,
-                                                            themeMode = ThemeMode.DARK,
-                                                            darkMode = true,
-                                                            cardStyle = CardVisualStyle.ELEVATED,
-                                                            cardCornerDp = 20
-                                                        )
+                                                        AppVisualPreset.WARM_PAPER -> settings.copy(visualPreset = pr, themePalette = AppThemePalette.TERRACOTTA, themeMode = ThemeMode.LIGHT, darkMode = false, surfaceWarmth = SurfaceWarmth.WARM, cardStyle = CardVisualStyle.ELEVATED, cardCornerDp = 20, headerBgPreset = "MOUNTAINS")
+                                                        AppVisualPreset.SAGE_CALM -> settings.copy(visualPreset = pr, themePalette = AppThemePalette.SAGE, themeMode = ThemeMode.LIGHT, darkMode = false, surfaceWarmth = SurfaceWarmth.WARM, cardStyle = CardVisualStyle.ELEVATED, cardCornerDp = 20, headerBgPreset = "SAGE")
+                                                        AppVisualPreset.NAVY_GOLD -> settings.copy(visualPreset = pr, themePalette = AppThemePalette.NAVY_GOLD, themeMode = ThemeMode.LIGHT, darkMode = false, surfaceWarmth = SurfaceWarmth.NEUTRAL, cardStyle = CardVisualStyle.ELEVATED, cardCornerDp = 18, headerBgPreset = "ARCH")
+                                                        AppVisualPreset.ESPRESSO_AMBER -> settings.copy(visualPreset = pr, themePalette = AppThemePalette.AMBER, themeMode = ThemeMode.DARK, darkMode = true, surfaceWarmth = SurfaceWarmth.WARM, cardStyle = CardVisualStyle.ELEVATED, cardCornerDp = 20, headerBgPreset = "AMBER")
+                                                        AppVisualPreset.DUSTY_ROSE -> settings.copy(visualPreset = pr, themePalette = AppThemePalette.DUSTY_ROSE, themeMode = ThemeMode.LIGHT, darkMode = false, surfaceWarmth = SurfaceWarmth.WARM, cardStyle = CardVisualStyle.ELEVATED, cardCornerDp = 22, headerBgPreset = "TWILIGHT")
+                                                        AppVisualPreset.LAVENDER_MIST -> settings.copy(visualPreset = pr, themePalette = AppThemePalette.LAVENDER, themeMode = ThemeMode.LIGHT, darkMode = false, surfaceWarmth = SurfaceWarmth.NEUTRAL, cardStyle = CardVisualStyle.ELEVATED, cardCornerDp = 20, headerBgPreset = "TWILIGHT")
+                                                        AppVisualPreset.FOREST_MOSS -> settings.copy(visualPreset = pr, themePalette = AppThemePalette.FOREST, themeMode = ThemeMode.DARK, darkMode = true, surfaceWarmth = SurfaceWarmth.WARM, cardStyle = CardVisualStyle.ELEVATED, cardCornerDp = 18, headerBgPreset = "SAGE")
+                                                        AppVisualPreset.SLATE_BLUE -> settings.copy(visualPreset = pr, themePalette = AppThemePalette.SLATE_BLUE, themeMode = ThemeMode.LIGHT, darkMode = false, surfaceWarmth = SurfaceWarmth.COOL, cardStyle = CardVisualStyle.ELEVATED, cardCornerDp = 18, headerBgPreset = "TWILIGHT")
+                                                        AppVisualPreset.MONOCHROME_SOFT -> settings.copy(visualPreset = pr, themePalette = AppThemePalette.CHARCOAL, themeMode = ThemeMode.LIGHT, darkMode = false, surfaceWarmth = SurfaceWarmth.COOL, cardStyle = CardVisualStyle.ELEVATED, cardCornerDp = 20, headerBgPreset = "NONE")
                                                     }
                                                     onUpdateSettings(next)
                                                 },
@@ -223,12 +217,127 @@ fun SettingsDialog(
                                                 modifier = Modifier.weight(1f)
                                             ) {
                                                 Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp)) {
-                                                    Text(pr.labelFa, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = if (sel) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
-                                                    Text(pr.descFa, fontSize = 9.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                                    Text(pr.labelFa, fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = if (sel) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                                    Text(pr.descFa, fontSize = 9.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                                 }
                                             }
                                         }
+                                        if (rowPresets.size == 1) Spacer(modifier = Modifier.weight(1f))
                                     }
+                                }
+
+                                // Surface warmth & layout density
+                                Text("دمای پس‌زمینه", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    SurfaceWarmth.entries.forEach { sw ->
+                                        FilterChip(
+                                            selected = settings.surfaceWarmth == sw,
+                                            onClick = { onUpdateSettings(settings.copy(surfaceWarmth = sw)) },
+                                            label = { Text(sw.labelFa, fontSize = 11.sp) }
+                                        )
+                                    }
+                                }
+                                Text("تراکم چیدمان", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    LayoutDensity.entries.forEach { ld ->
+                                        FilterChip(
+                                            selected = settings.layoutDensity == ld,
+                                            onClick = { onUpdateSettings(settings.copy(layoutDensity = ld, compactMode = ld == LayoutDensity.COMPACT)) },
+                                            label = { Text(ld.labelFa, fontSize = 11.sp) }
+                                        )
+                                    }
+                                }
+
+                                // Header background photo selector (5 built-in + custom gallery!)
+                                val settingsCtx = LocalContext.current
+                                val galleryLauncher = rememberLauncherForActivityResult(
+                                    contract = ActivityResultContracts.GetContent()
+                                ) { uri ->
+                                    if (uri != null) {
+                                        try {
+                                            settingsCtx.contentResolver.openInputStream(uri)?.use { inp ->
+                                                val bmp = BitmapFactory.decodeStream(inp)
+                                                if (bmp != null) {
+                                                    val maxW = 1080
+                                                    val scale = if (bmp.width > maxW) maxW.toFloat() / bmp.width else 1f
+                                                    val scaled = if (scale < 1f) Bitmap.createScaledBitmap(bmp, (bmp.width * scale).toInt(), (bmp.height * scale).toInt(), true) else bmp
+                                                    val outFile = File(settingsCtx.filesDir, "header_bg.jpg")
+                                                    FileOutputStream(outFile).use { os -> scaled.compress(Bitmap.CompressFormat.JPEG, 82, os) }
+                                                    onUpdateSettings(settings.copy(headerBgPreset = "CUSTOM"))
+                                                }
+                                            }
+                                        } catch (_: Exception) {}
+                                    }
+                                }
+
+                                HorizontalDivider()
+                                Text("تصویر پس‌زمینه هدر امروز", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                                val bgOptions = listOf(
+                                    Triple("NONE", "بدون عکس", 0),
+                                    Triple("MOUNTAINS", "کوهستان", R.drawable.header_bg_mountains),
+                                    Triple("SAGE", "مریم‌گلی", R.drawable.header_bg_sage),
+                                    Triple("TWILIGHT", "غروب", R.drawable.header_bg_twilight),
+                                    Triple("ARCH", "طاق ایرانی", R.drawable.header_bg_arch),
+                                    Triple("AMBER", "کهربایی", R.drawable.header_bg_amber)
+                                )
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    bgOptions.forEach { (key, label, resId) ->
+                                        val sel = settings.headerBgPreset == key
+                                        Column(
+                                            horizontalAlignment = Alignment.CenterHorizontally,
+                                            modifier = Modifier.clickable { onUpdateSettings(settings.copy(headerBgPreset = key)) }
+                                        ) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .width(68.dp)
+                                                    .height(44.dp)
+                                                    .clip(RoundedCornerShape(10.dp))
+                                                    .background(MaterialTheme.colorScheme.surfaceVariant)
+                                                    .border(if (sel) 2.dp else 0.5.dp, if (sel) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline, RoundedCornerShape(10.dp)),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                if (resId != 0) {
+                                                    Image(
+                                                        painter = painterResource(resId),
+                                                        contentDescription = label,
+                                                        contentScale = ContentScale.Crop,
+                                                        modifier = Modifier.fillMaxSize()
+                                                    )
+                                                } else {
+                                                    Icon(Icons.Default.Block, contentDescription = null, modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                                                }
+                                            }
+                                            Spacer(modifier = Modifier.height(3.dp))
+                                            Text(label, fontSize = 10.sp, fontWeight = if (sel) FontWeight.Bold else FontWeight.Normal)
+                                        }
+                                    }
+                                }
+                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    OutlinedButton(
+                                        onClick = { galleryLauncher.launch("image/*") },
+                                        shape = RoundedCornerShape(12.dp),
+                                        modifier = Modifier.weight(1f)
+                                    ) {
+                                        Icon(Icons.Default.Image, contentDescription = null, modifier = Modifier.size(16.dp))
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                        Text(if (settings.headerBgPreset == "CUSTOM") "تغییر عکس گالری" else "انتخاب از گالری", fontSize = 11.sp)
+                                    }
+                                    if (settings.headerBgPreset != "NONE") {
+                                        TextButton(onClick = { onUpdateSettings(settings.copy(headerBgPreset = "NONE")) }) {
+                                            Text("حذف", fontSize = 11.sp, color = Color(0xFFC25B4A))
+                                        }
+                                    }
+                                }
+                                if (settings.headerBgPreset != "NONE") {
+                                    Text("تیرگی لایه روی عکس (برای خوانایی متن)", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Slider(
+                                        value = settings.headerBgScrimAlpha,
+                                        onValueChange = { onUpdateSettings(settings.copy(headerBgScrimAlpha = it.coerceIn(0.15f, 0.78f))) },
+                                        valueRange = 0.15f..0.78f
+                                    )
                                 }
 
                                 Text("حالت روشنایی", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
@@ -269,27 +378,33 @@ fun SettingsDialog(
                                         )
                                     }
                                 }
-                                Text("نمایش و ترتیب بخش‌های صفحه امروز", fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
-                                val orderedSections = remember(settings.todaySectionOrder) {
+                                Text("نمایش و ترتیب بخش‌های صفحه امروز (آیکون ↕ را بگیر و بکش)", fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+                                val currentOrder = remember(settings.todaySectionOrder) {
                                     val base = settings.todaySectionOrder.filter { it in com.rooznegar.app.model.DEFAULT_TODAY_SECTION_ORDER }.toMutableList()
                                     com.rooznegar.app.model.DEFAULT_TODAY_SECTION_ORDER.forEach { if (it !in base) base.add(it) }
-                                    base
+                                    mutableStateListOf(*base.toTypedArray())
                                 }
-                                orderedSections.forEachIndexed { idx, key ->
-                                    val moveSection: (Int) -> Unit = { dir ->
-                                        val targetIdx = idx + dir
-                                        if (targetIdx in orderedSections.indices) {
-                                            val next = orderedSections.toMutableList()
-                                            val tmp = next[idx]
-                                            next[idx] = next[targetIdx]
-                                            next[targetIdx] = tmp
-                                            onUpdateSettings(settings.copy(todaySectionOrder = next))
-                                        }
-                                    }
+                                var draggedKey by remember { mutableStateOf<String?>(null) }
+                                var dragAccumY by remember { mutableFloatStateOf(0f) }
+                                val latestSettings by rememberUpdatedState(settings)
+                                val latestOnUpdate by rememberUpdatedState(onUpdateSettings)
+
+                                currentOrder.toList().forEachIndexed { idx, key ->
+                                    val isDragging = draggedKey == key
                                     Surface(
-                                        modifier = Modifier.fillMaxWidth(),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .zIndex(if (isDragging) 1f else 0f)
+                                            .graphicsLayer {
+                                                if (isDragging) {
+                                                    translationY = dragAccumY
+                                                    scaleX = 1.02f
+                                                    scaleY = 1.02f
+                                                    shadowElevation = 10f
+                                                }
+                                            },
                                         shape = RoundedCornerShape(12.dp),
-                                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
+                                        color = if (isDragging) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
                                     ) {
                                         Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)) {
                                             Row(
@@ -298,21 +413,54 @@ fun SettingsDialog(
                                                 horizontalArrangement = Arrangement.SpaceBetween
                                             ) {
                                                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                                    IconButton(
-                                                        onClick = { moveSection(-1) },
-                                                        enabled = idx > 0,
-                                                        modifier = Modifier.size(28.dp)
+                                                    Box(
+                                                        modifier = Modifier
+                                                            .size(34.dp)
+                                                            .clip(RoundedCornerShape(8.dp))
+                                                            .pointerInput(key) {
+                                                                detectVerticalDragGestures(
+                                                                    onDragStart = {
+                                                                        draggedKey = key
+                                                                        dragAccumY = 0f
+                                                                    },
+                                                                    onVerticalDrag = { change, dragAmount ->
+                                                                        change.consume()
+                                                                        dragAccumY += dragAmount
+                                                                        val curIdx = currentOrder.indexOf(key)
+                                                                        val stepPx = 110f
+                                                                        if (dragAccumY > stepPx && curIdx in 0 until currentOrder.lastIndex) {
+                                                                            currentOrder.removeAt(curIdx)
+                                                                            currentOrder.add(curIdx + 1, key)
+                                                                            dragAccumY -= stepPx
+                                                                            latestOnUpdate(latestSettings.copy(todaySectionOrder = currentOrder.toList()))
+                                                                        } else if (dragAccumY < -stepPx && curIdx > 0) {
+                                                                            currentOrder.removeAt(curIdx)
+                                                                            currentOrder.add(curIdx - 1, key)
+                                                                            dragAccumY += stepPx
+                                                                            latestOnUpdate(latestSettings.copy(todaySectionOrder = currentOrder.toList()))
+                                                                        }
+                                                                    },
+                                                                    onDragEnd = {
+                                                                        draggedKey = null
+                                                                        dragAccumY = 0f
+                                                                        latestOnUpdate(latestSettings.copy(todaySectionOrder = currentOrder.toList()))
+                                                                    },
+                                                                    onDragCancel = {
+                                                                        draggedKey = null
+                                                                        dragAccumY = 0f
+                                                                    }
+                                                                )
+                                                            },
+                                                        contentAlignment = Alignment.Center
                                                     ) {
-                                                        Icon(Icons.Default.KeyboardArrowUp, contentDescription = "بالا", modifier = Modifier.size(18.dp))
+                                                        Icon(
+                                                            Icons.Default.SwapVert,
+                                                            contentDescription = "کشیدن برای جابه‌جایی",
+                                                            tint = MaterialTheme.colorScheme.primary,
+                                                            modifier = Modifier.size(20.dp)
+                                                        )
                                                     }
-                                                    IconButton(
-                                                        onClick = { moveSection(1) },
-                                                        enabled = idx < orderedSections.lastIndex,
-                                                        modifier = Modifier.size(28.dp)
-                                                    ) {
-                                                        Icon(Icons.Default.KeyboardArrowDown, contentDescription = "پایین", modifier = Modifier.size(18.dp))
-                                                    }
-                                                    Spacer(modifier = Modifier.width(4.dp))
+                                                    Spacer(modifier = Modifier.width(6.dp))
                                                     Text(
                                                         when (key) {
                                                             "seven_day" -> "نوار تقویم ۷روزه"
@@ -753,6 +901,67 @@ fun SettingsDialog(
                                                 shape = RoundedCornerShape(10.dp)
                                             ) { Text("بازیابی فایل", fontSize = 12.sp) }
                                         }
+                                    }
+                                }
+
+                                HorizontalDivider()
+                                Text("امنیت و قفل برنامه", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                                SettingSwitchRow(
+                                    title = "قفل برنامه",
+                                    subtitle = "محافظت از برنامه یا بخش‌های خصوصی",
+                                    checked = settings.appLockEnabled,
+                                    onCheckedChange = { onUpdateSettings(settings.copy(appLockEnabled = it)) }
+                                )
+                                if (settings.appLockEnabled) {
+                                    var pinDraft by remember(settings.appLockPin) { mutableStateOf(settings.appLockPin) }
+                                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        OutlinedTextField(
+                                            value = pinDraft,
+                                            onValueChange = { if (it.length <= 4 && it.all { ch -> ch.isDigit() }) pinDraft = it },
+                                            label = { Text("رمز ۴ رقمی") },
+                                            singleLine = true,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        Button(
+                                            onClick = { if (pinDraft.length == 4) onUpdateSettings(settings.copy(appLockPin = pinDraft)) },
+                                            enabled = pinDraft.length == 4,
+                                            shape = RoundedCornerShape(10.dp)
+                                        ) { Text("ثبت رمز") }
+                                    }
+                                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        FilterChip(
+                                            selected = settings.appLockScope == "ALL",
+                                            onClick = { onUpdateSettings(settings.copy(appLockScope = "ALL")) },
+                                            label = { Text("کل برنامه", fontSize = 11.sp) }
+                                        )
+                                        FilterChip(
+                                            selected = settings.appLockScope == "PRIVATE",
+                                            onClick = { onUpdateSettings(settings.copy(appLockScope = "PRIVATE")) },
+                                            label = { Text("فقط یادداشت و خودنگار", fontSize = 11.sp) }
+                                        )
+                                    }
+                                    SettingSwitchRow(
+                                        title = "باز کردن با قفل / اثر انگشت گوشی",
+                                        subtitle = "استفاده از احراز هویت سیستم اندروید",
+                                        checked = settings.useDeviceCredential,
+                                        onCheckedChange = { onUpdateSettings(settings.copy(useDeviceCredential = it)) }
+                                    )
+                                }
+
+                                val daysSinceBackup = if (settings.lastBackupAt > 0L) ((System.currentTimeMillis() - settings.lastBackupAt) / 86_400_000L).toInt() else -1
+                                if (daysSinceBackup == -1 || daysSinceBackup >= 14) {
+                                    Surface(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        shape = RoundedCornerShape(12.dp),
+                                        color = Color(0xFFD99A4E).copy(alpha = 0.14f)
+                                    ) {
+                                        Text(
+                                            if (daysSinceBackup == -1) "پیشنهاد: برای امنیت اطلاعاتت یک فایل پشتیبان (بکاپ) ذخیره کن."
+                                            else "بیش از ${TripleCalendar.toPersianDigits(daysSinceBackup)} روز از آخرین بکاپ گذشته است.",
+                                            fontSize = 11.sp,
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                            modifier = Modifier.padding(10.dp)
+                                        )
                                     }
                                 }
 

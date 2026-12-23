@@ -14,6 +14,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.HorizontalRule
 import androidx.compose.material.icons.filled.NotificationsNone
 import androidx.compose.material.icons.filled.Pause
@@ -210,25 +211,34 @@ fun TaskCard(
             }
 
             val isMoralDailyTask = task.title.contains("مشارطه") || task.title.contains("محاسبه")
-            if (task.repeatType != RepeatType.NONE && onToggleExcused != null && !isMoralDailyTask) {
-                TextButton(
-                    onClick = onToggleExcused,
-                    contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp),
-                    modifier = Modifier.defaultMinSize(minWidth = 1.dp, minHeight = 1.dp)
-                ) {
-                    Text(
-                        if (isExcused) "عادی" else "استراحت",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = if (isExcused) Color(0xFF0284C7) else MaterialTheme.colorScheme.onSurfaceVariant
+            var menuExpanded by remember { mutableStateOf(false) }
+            Box {
+                IconButton(onClick = { menuExpanded = true }, modifier = Modifier.size(32.dp)) {
+                    Icon(
+                        Icons.Default.MoreVert,
+                        contentDescription = "گزینه‌ها",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.78f),
+                        modifier = Modifier.size(18.dp)
                     )
                 }
-            }
-
-            IconButton(onClick = onEdit, modifier = Modifier.size(28.dp)) {
-                Icon(Icons.Default.Edit, contentDescription = "ویرایش", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(16.dp))
-            }
-            IconButton(onClick = onDelete, modifier = Modifier.size(28.dp)) {
-                Icon(Icons.Default.DeleteOutline, contentDescription = "حذف", tint = Color(0xFFEF4444).copy(alpha = 0.8f), modifier = Modifier.size(17.dp))
+                DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
+                    DropdownMenuItem(
+                        text = { Text("ویرایش") },
+                        leadingIcon = { Icon(Icons.Default.Edit, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                        onClick = { menuExpanded = false; onEdit() }
+                    )
+                    if (task.repeatType != RepeatType.NONE && onToggleExcused != null && !isMoralDailyTask) {
+                        DropdownMenuItem(
+                            text = { Text(if (isExcused) "برگشت به حالت عادی" else "استراحت (حفظ زنجیره)") },
+                            onClick = { menuExpanded = false; onToggleExcused() }
+                        )
+                    }
+                    DropdownMenuItem(
+                        text = { Text("حذف", color = Color(0xFFC25B4A)) },
+                        leadingIcon = { Icon(Icons.Default.DeleteOutline, contentDescription = null, tint = Color(0xFFC25B4A), modifier = Modifier.size(18.dp)) },
+                        onClick = { menuExpanded = false; onDelete() }
+                    )
+                }
             }
         }
     }

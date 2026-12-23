@@ -37,6 +37,8 @@ import com.rooznegar.app.model.TaskItem
 import com.rooznegar.app.model.TaskStatus
 import com.rooznegar.app.notifications.NotificationScheduler
 import com.rooznegar.app.ui.components.AddEditProjectDialog
+import com.rooznegar.app.ui.components.AppLockOverlay
+import com.rooznegar.app.ui.components.NotebooksDialog
 import com.rooznegar.app.ui.components.AddEditTaskDialog
 import com.rooznegar.app.ui.components.DeepWorkDialog
 import com.rooznegar.app.ui.components.GlobalSearchDialog
@@ -78,7 +80,9 @@ class MainActivity : ComponentActivity() {
                 fontStyle = settings.fontStyle,
                 cardCornerDp = settings.cardCornerDp,
                 cardStyle = settings.cardStyle,
-                compactMode = settings.compactMode
+                compactMode = settings.compactMode,
+                layoutDensity = settings.layoutDensity,
+                surfaceWarmth = settings.surfaceWarmth
             ) {
                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
                     RoozNegarApp(
@@ -147,6 +151,10 @@ fun RoozNegarApp(
     var showDeepWorkDialog by remember { mutableStateOf(false) }
     var showGlobalSearch by remember { mutableStateOf(false) }
     var showOnboardingTour by remember { mutableStateOf(!settings.hasSeenOnboarding) }
+    var showGlobalNotebooks by remember { mutableStateOf(false) }
+    var isAppUnlocked by remember(settings.appLockEnabled) { mutableStateOf(!settings.appLockEnabled) }
+    val lockWholeApp = settings.appLockEnabled && settings.appLockScope == "ALL" && !isAppUnlocked
+    val lockPrivateSections = settings.appLockEnabled && settings.appLockScope == "PRIVATE" && !isAppUnlocked
     var missedMuhasabahDate by remember { mutableStateOf<CalendarDate?>(null) }
     val missedMuhasabahDates = remember(covenants, moralSettings, today) {
         repository.missedMuhasabahDates(today)
@@ -177,6 +185,7 @@ fun RoozNegarApp(
                 context.contentResolver.openOutputStream(uri)?.use { out ->
                     out.write(data.toByteArray(Charsets.UTF_8))
                 }
+                repository.recordBackupTimestamp()
                 Toast.makeText(context, "پشتیبان با موفقیت ذخیره شد", Toast.LENGTH_SHORT).show()
             } catch (_: Exception) {
                 Toast.makeText(context, "خطا در ذخیره فایل پشتیبان", Toast.LENGTH_SHORT).show()
@@ -208,6 +217,16 @@ fun RoozNegarApp(
                 permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
             }
         }
+    }
+
+    if (lockWholeApp) {
+        AppLockOverlay(
+            pin = settings.appLockPin,
+            useDeviceCredential = true,
+            title = "روزنگار قفل است",
+            onUnlocked = { isAppUnlocked = true }
+        )
+        return
     }
 
     Scaffold(
@@ -257,7 +276,7 @@ fun RoozNegarApp(
         snackbarHost = { SnackbarHost(snackbarHostState) },
         bottomBar = {
             Column {
-                HorizontalDivider(thickness = 0.6.dp, color = MaterialTheme.colorScheme.outline.copy(alpha = 0.7f))
+                HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outline.copy(alpha = 0.55f))
                 NavigationBar(containerColor = MaterialTheme.colorScheme.surface, tonalElevation = 0.dp) {
                     NavigationBarItem(selected = currentTab == 0, onClick = { currentTab = 0 }, icon = { Icon(Icons.Default.Today, null) }, label = { Text("امروز", fontSize = 11.sp) })
                     NavigationBarItem(selected = currentTab == 2, onClick = { currentTab = 2 }, icon = { Icon(Icons.Default.SelfImprovement, null) }, label = { Text("خودنگار", fontSize = 11.sp) })
@@ -288,6 +307,9 @@ fun RoozNegarApp(
                     showProjectsCard = settings.showProjectsCard,
                     showMoodRow = settings.showMoodRow,
                     todaySectionOrder = settings.todaySectionOrder,
+                    headerBgPreset = settings.headerBgPreset,
+                    headerBgScrimAlpha = settings.headerBgScrimAlpha,
+                    onOpenNotebooks = { showGlobalNotebooks = true },
                     onOpenAddTask = {
                         editingTask = null
                         dialogTargetDate = activeTodayDate
@@ -381,26 +403,40 @@ fun RoozNegarApp(
                     },
                     onDeleteTask = { id -> repository.deleteTask(id) }
                 )
-                2 -> MoralScreen(
-                    today = today,
-                    covenants = covenants,
-                    covenantLogs = covenantLogs,
-                    muraqabahNotes = muraqabahNotes,
-                    moralSettings = moralSettings,
-                    tasks = tasks,
-                    labels = labels,
-                    onCreateLabel = { name, color -> repository.addLabel(name, color) },
-                    onSaveCovenant = { cov, task -> repository.addOrUpdateCovenant(cov, task) },
-                    onToggleArchive = { cid -> repository.toggleCovenantArchive(cid) },
-                    onDeleteCovenant = { cid -> repository.deleteCovenant(cid) },
-                    onUpdateLog = { log -> repository.updateCovenantLog(log) },
-                    onAddMuraqabahNote = { text -> repository.addMuraqabahNote(today.toKey(), text) },
-                    onDeleteMuraqabahNote = { nid -> repository.deleteMuraqabahNote(nid) },
-                    onPledgeToday = { repository.pledgeToday(today.toKey()) },
-                    onCompleteMuhasabah = { repository.completeMuhasabah(today.toKey()) },
-                    onApplyMuaqabah = { cov, logDk, targetDate, target -> repository.applyMuaqabah(cov, logDk, targetDate, target) },
-                    onUpdateMoralSettings = { ms, task, forMush -> repository.updateMoralSettings(ms, task, forMush) }
-                )
+                2 -> if (lockPrivateSections) {
+                    AppLockOverlay(
+                        pin = settings.appLockPin,
+                        useDeviceCredential = true,
+                        title = "بخش خودنگار قفل است",
+                        onUnlocked = { isAppUnlocked = true }
+                    )
+                } else {
+                    MoralScreen(
+                        today = today,
+                        covenants = covenants,
+                        covenantLogs = covenantLogs,
+                        muraqabahNotes = muraqabahNotes,
+                        moralSettings = moralSettings,
+                        tasks = tasks,
+                        labels = labels,
+                        onCreateLabel = { name, color -> repository.addLabel(name, color) },
+                        onSaveCovenant = { cov, task -> repository.addOrUpdateCovenant(cov, task) },
+                        onToggleArchive = { cid -> repository.toggleCovenantArchive(cid) },
+                        onDeleteCovenant = { cid -> repository.deleteCovenant(cid) },
+                        onUpdateLog = { log -> repository.updateCovenantLog(log) },
+                        onAddMuraqabahNote = { text, cid, nt, showMuh -> repository.addMuraqabahNote(today.toKey(), text, cid, nt, showMuh) },
+                        onToggleMuraqabahShowInMuhasabah = { nid -> repository.toggleMuraqabahShowInMuhasabah(nid) },
+                        onToggleMuraqabahPin = { nid -> repository.toggleMuraqabahPin(nid) },
+                        onDeleteMuraqabahNote = { nid -> repository.deleteMuraqabahNote(nid) },
+                        onSaveCovenantReminder = { rem -> repository.addOrUpdateCovenantReminder(rem) },
+                        onToggleCovenantReminder = { rid -> repository.toggleCovenantReminder(rid) },
+                        onDeleteCovenantReminder = { rid -> repository.deleteCovenantReminder(rid) },
+                        onPledgeToday = { repository.pledgeToday(today.toKey()) },
+                        onCompleteMuhasabah = { repository.completeMuhasabah(today.toKey()) },
+                        onApplyMuaqabah = { cov, logDk, targetDate, target -> repository.applyMuaqabah(cov, logDk, targetDate, target) },
+                        onUpdateMoralSettings = { ms, task, forMush -> repository.updateMoralSettings(ms, task, forMush) }
+                    )
+                }
                 3 -> StatsScreen(
                     today = today,
                     tasks = tasks,
@@ -539,6 +575,24 @@ fun RoozNegarApp(
                 showOnboardingTour = false
             }
         )
+    }
+
+    if (showGlobalNotebooks) {
+        if (lockPrivateSections) {
+            AppLockOverlay(
+                pin = settings.appLockPin,
+                useDeviceCredential = true,
+                title = "یادداشت‌ها قفل هستند",
+                onUnlocked = { isAppUnlocked = true }
+            )
+        } else {
+            NotebooksDialog(
+                notebooks = notebooks,
+                onSaveNotebook = { repository.addOrUpdateNotebook(it) },
+                onDeleteNotebook = { repository.deleteNotebook(it) },
+                onDismiss = { showGlobalNotebooks = false }
+            )
+        }
     }
 
     if (showPrayerSettings) {

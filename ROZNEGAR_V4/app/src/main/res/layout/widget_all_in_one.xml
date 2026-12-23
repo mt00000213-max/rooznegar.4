@@ -1,0 +1,97 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_bg"
+    android:orientation="vertical"
+    android:padding="10dp"
+    android:layoutDirection="rtl">
+
+    <!-- Top row: Week calendar header + امروز button -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:paddingBottom="4dp">
+
+        <TextView
+            android:id="@+id/aio_month_title"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="امروز"
+            android:textColor="#221C17"
+            android:textSize="13sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/aio_today_btn"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:background="@drawable/widget_day_selected"
+            android:paddingLeft="10dp"
+            android:paddingRight="10dp"
+            android:paddingTop="3dp"
+            android:paddingBottom="3dp"
+            android:text="امروز"
+            android:textColor="#FFFFFF"
+            android:textSize="10sp"
+            android:textStyle="bold" />
+    </LinearLayout>
+
+    <!-- Linear 7-day strip -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:gravity="center"
+        android:paddingBottom="4dp">
+
+        <TextView android:id="@+id/aio_d0" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:textColor="#221C17" android:textSize="10sp" android:paddingTop="2dp" android:paddingBottom="2dp" />
+        <TextView android:id="@+id/aio_d1" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:textColor="#221C17" android:textSize="10sp" android:paddingTop="2dp" android:paddingBottom="2dp" />
+        <TextView android:id="@+id/aio_d2" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:textColor="#221C17" android:textSize="10sp" android:paddingTop="2dp" android:paddingBottom="2dp" />
+        <TextView android:id="@+id/aio_d3" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:textColor="#221C17" android:textSize="10sp" android:paddingTop="2dp" android:paddingBottom="2dp" />
+        <TextView android:id="@+id/aio_d4" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:textColor="#221C17" android:textSize="10sp" android:paddingTop="2dp" android:paddingBottom="2dp" />
+        <TextView android:id="@+id/aio_d5" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:textColor="#221C17" android:textSize="10sp" android:paddingTop="2dp" android:paddingBottom="2dp" />
+        <TextView android:id="@+id/aio_d6" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:textColor="#221C17" android:textSize="10sp" android:paddingTop="2dp" android:paddingBottom="2dp" />
+    </LinearLayout>
+
+    <!-- Ultra-slim single-line 6 prayer times (including غروب!) -->
+    <TextView
+        android:id="@+id/aio_prayer_line"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="@drawable/widget_chip_bg"
+        android:gravity="center"
+        android:paddingTop="3dp"
+        android:paddingBottom="3dp"
+        android:paddingLeft="4dp"
+        android:paddingRight="4dp"
+        android:singleLine="true"
+        android:ellipsize="end"
+        android:text="صبح --:--  •  طلوع --:--  •  ظهر --:--  •  غروب --:--  •  مغرب --:--  •  نیمه‌شب --:--"
+        android:textColor="#72655A"
+        android:textSize="8.5sp" />
+
+    <!-- Checkable Tasks list -->
+    <ListView
+        android:id="@+id/aio_task_list"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:layout_marginTop="4dp"
+        android:divider="@null"
+        android:dividerHeight="0dp" />
+
+    <TextView
+        android:id="@+id/aio_empty_view"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:gravity="center"
+        android:text="برای امروز کاری ثبت نشده"
+        android:textColor="#8A7D72"
+        android:textSize="11sp" />
+
+</LinearLayout>

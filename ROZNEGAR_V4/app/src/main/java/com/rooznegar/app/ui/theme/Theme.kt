@@ -12,11 +12,14 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.rooznegar.app.R
 import com.rooznegar.app.model.AppFontStyle
 import com.rooznegar.app.model.AppThemePalette
 import com.rooznegar.app.model.CardVisualStyle
+import com.rooznegar.app.model.LayoutDensity
+import com.rooznegar.app.model.SurfaceWarmth
 
 val VazirmatnFamily = FontFamily(
     Font(R.font.vazirmatn_regular, FontWeight.Normal),
@@ -24,9 +27,13 @@ val VazirmatnFamily = FontFamily(
     Font(R.font.vazirmatn_bold, FontWeight.Bold)
 )
 
-val LocalCardCornerDp = compositionLocalOf { 18 }
+val LocalCardCornerDp = compositionLocalOf { 20 }
 val LocalCardStyle = compositionLocalOf { CardVisualStyle.ELEVATED }
 val LocalCompactMode = compositionLocalOf { false }
+val LocalLayoutDensity = compositionLocalOf { LayoutDensity.BALANCED }
+val LocalSectionGapDp = compositionLocalOf { 12.dp }
+val LocalCardPadDp = compositionLocalOf { 14.dp }
+val LocalIsDarkTheme = compositionLocalOf { false }
 
 private fun scaledTypography(scale: Float, fontStyle: AppFontStyle): Typography {
     val family = when (fontStyle) {
@@ -35,7 +42,7 @@ private fun scaledTypography(scale: Float, fontStyle: AppFontStyle): Typography 
         AppFontStyle.LITERARY_SERIF -> FontFamily.Serif
         AppFontStyle.AIRY_WIDE -> VazirmatnFamily
     }
-    val ls = if (fontStyle == AppFontStyle.AIRY_WIDE) 0.45.sp else 0.sp
+    val ls = if (fontStyle == AppFontStyle.AIRY_WIDE) 0.4.sp else 0.sp
     val lhMul = if (fontStyle == AppFontStyle.AIRY_WIDE || fontStyle == AppFontStyle.LITERARY_SERIF) 1.12f else 1.0f
 
     return Typography(
@@ -45,7 +52,7 @@ private fun scaledTypography(scale: Float, fontStyle: AppFontStyle): Typography 
         titleSmall = TextStyle(fontFamily = family, fontWeight = FontWeight.SemiBold, fontSize = (13.5f * scale).sp, lineHeight = (19f * scale * lhMul).sp, letterSpacing = ls),
         bodyLarge = TextStyle(fontFamily = family, fontWeight = FontWeight.Normal, fontSize = (15f * scale).sp, lineHeight = (23f * scale * lhMul).sp, letterSpacing = ls),
         bodyMedium = TextStyle(fontFamily = family, fontWeight = FontWeight.Normal, fontSize = (13f * scale).sp, lineHeight = (20f * scale * lhMul).sp, letterSpacing = ls),
-        bodySmall = TextStyle(fontFamily = family, fontWeight = FontWeight.Normal, fontSize = (11f * scale).sp, lineHeight = (16f * scale * lhMul).sp, letterSpacing = ls),
+        bodySmall = TextStyle(fontFamily = family, fontWeight = FontWeight.Normal, fontSize = (11.5f * scale).sp, lineHeight = (17f * scale * lhMul).sp, letterSpacing = ls),
         labelLarge = TextStyle(fontFamily = family, fontWeight = FontWeight.Medium, fontSize = (13f * scale).sp, letterSpacing = ls),
         labelMedium = TextStyle(fontFamily = family, fontWeight = FontWeight.Medium, fontSize = (11f * scale).sp, letterSpacing = ls),
         labelSmall = TextStyle(fontFamily = family, fontWeight = FontWeight.Normal, fontSize = (10f * scale).sp, letterSpacing = ls)
@@ -54,53 +61,122 @@ private fun scaledTypography(scale: Float, fontStyle: AppFontStyle): Typography 
 
 @Composable
 fun RoozNegarTheme(
-    palette: AppThemePalette = AppThemePalette.EMERALD,
+    palette: AppThemePalette = AppThemePalette.TERRACOTTA,
     darkMode: Boolean = false,
     fontScale: Float = 1.0f,
     fontStyle: AppFontStyle = AppFontStyle.VAZIRMATN,
-    cardCornerDp: Int = 18,
+    cardCornerDp: Int = 20,
     cardStyle: CardVisualStyle = CardVisualStyle.ELEVATED,
     compactMode: Boolean = false,
+    layoutDensity: LayoutDensity = LayoutDensity.BALANCED,
+    surfaceWarmth: SurfaceWarmth = SurfaceWarmth.WARM,
     content: @Composable () -> Unit
 ) {
     val primaryColor = Color(palette.primaryHex)
     val accentColor = Color(palette.accentHex)
-
     val isCharcoal = palette == AppThemePalette.CHARCOAL
+
     val colors = if (darkMode) {
+        val bg = when (surfaceWarmth) {
+            SurfaceWarmth.WARM -> Color(0xFF151210)
+            SurfaceWarmth.NEUTRAL -> Color(0xFF121315)
+            SurfaceWarmth.COOL -> Color(0xFF0C0F14)
+        }
+        val surf = when (surfaceWarmth) {
+            SurfaceWarmth.WARM -> Color(0xFF211C18)
+            SurfaceWarmth.NEUTRAL -> Color(0xFF1C1E22)
+            SurfaceWarmth.COOL -> Color(0xFF151A22)
+        }
+        val surfVar = when (surfaceWarmth) {
+            SurfaceWarmth.WARM -> Color(0xFF2D2620)
+            SurfaceWarmth.NEUTRAL -> Color(0xFF262930)
+            SurfaceWarmth.COOL -> Color(0xFF1E2530)
+        }
+        val onSurf = when (surfaceWarmth) {
+            SurfaceWarmth.WARM -> Color(0xFFF5EFE8)
+            else -> Color(0xFFF3F4F6)
+        }
+        val outlineCol = when (surfaceWarmth) {
+            SurfaceWarmth.WARM -> Color(0xFF3A312A)
+            SurfaceWarmth.NEUTRAL -> Color(0xFF30343C)
+            SurfaceWarmth.COOL -> Color(0xFF27303D)
+        }
         darkColorScheme(
-            primary = if (isCharcoal) Color(0xFFF4F4F5) else accentColor,
-            onPrimary = if (isCharcoal) Color(0xFF18181B) else Color.White,
-            primaryContainer = if (isCharcoal) Color(0xFF27272A) else primaryColor.copy(alpha = 0.24f),
-            onPrimaryContainer = if (isCharcoal) Color(0xFFF4F4F5) else accentColor,
-            secondary = if (isCharcoal) Color(0xFFA1A1AA) else accentColor,
-            background = Color(0xFF090B0E),
-            surface = Color(0xFF13161C),
-            onSurface = Color(0xFFF4F4F5),
-            surfaceVariant = Color(0xFF1E232C),
-            onSurfaceVariant = Color(0xFF9CA3AF),
-            outline = Color(0xFF262B35)
+            primary = if (isCharcoal) Color(0xFFEBE4DC) else accentColor,
+            onPrimary = if (isCharcoal) Color(0xFF1A1613) else Color(0xFF161310),
+            primaryContainer = if (isCharcoal) surfVar else primaryColor.copy(alpha = 0.28f),
+            onPrimaryContainer = if (isCharcoal) onSurf else accentColor,
+            secondary = if (isCharcoal) Color(0xFFB5ABA1) else accentColor,
+            background = bg,
+            surface = surf,
+            onSurface = onSurf,
+            surfaceVariant = surfVar,
+            onSurfaceVariant = Color(0xFFACA39A),
+            outline = outlineCol
         )
     } else {
+        val bg = when (surfaceWarmth) {
+            SurfaceWarmth.WARM -> Color(0xFFFAF6F0)
+            SurfaceWarmth.NEUTRAL -> Color(0xFFF6F5F2)
+            SurfaceWarmth.COOL -> Color(0xFFF4F6F8)
+        }
+        val surf = when (surfaceWarmth) {
+            SurfaceWarmth.WARM -> Color(0xFFFFFDF9)
+            SurfaceWarmth.NEUTRAL -> Color(0xFFFFFFFF)
+            SurfaceWarmth.COOL -> Color(0xFFFFFFFF)
+        }
+        val surfVar = when (surfaceWarmth) {
+            SurfaceWarmth.WARM -> Color(0xFFF1EAE0)
+            SurfaceWarmth.NEUTRAL -> Color(0xFFECEAE6)
+            SurfaceWarmth.COOL -> Color(0xFFE9EDF2)
+        }
+        val onSurf = when (surfaceWarmth) {
+            SurfaceWarmth.WARM -> Color(0xFF221C17)
+            else -> Color(0xFF18181B)
+        }
+        val onSurfVar = when (surfaceWarmth) {
+            SurfaceWarmth.WARM -> Color(0xFF72655A)
+            else -> Color(0xFF6B7280)
+        }
+        val outlineCol = when (surfaceWarmth) {
+            SurfaceWarmth.WARM -> Color(0xFFE6DDD1)
+            SurfaceWarmth.NEUTRAL -> Color(0xFFE2DFDA)
+            SurfaceWarmth.COOL -> Color(0xFFDDE3EA)
+        }
         lightColorScheme(
             primary = primaryColor,
             onPrimary = Color.White,
-            primaryContainer = if (isCharcoal) Color(0xFFEAEDF1) else primaryColor.copy(alpha = 0.11f),
+            primaryContainer = if (isCharcoal) surfVar else primaryColor.copy(alpha = 0.12f),
             onPrimaryContainer = primaryColor,
             secondary = accentColor,
-            background = Color(0xFFF5F6F8),
-            surface = Color.White,
-            onSurface = Color(0xFF111827),
-            surfaceVariant = Color(0xFFEAEDF1),
-            onSurfaceVariant = Color(0xFF6B7280),
-            outline = Color(0xFFE5E7EB)
+            background = bg,
+            surface = surf,
+            onSurface = onSurf,
+            surfaceVariant = surfVar,
+            onSurfaceVariant = onSurfVar,
+            outline = outlineCol
         )
+    }
+
+    val sectionGap = when (layoutDensity) {
+        LayoutDensity.COZY -> 15.dp
+        LayoutDensity.BALANCED -> 11.dp
+        LayoutDensity.COMPACT -> 8.dp
+    }
+    val cardPad = when (layoutDensity) {
+        LayoutDensity.COZY -> 16.dp
+        LayoutDensity.BALANCED -> 14.dp
+        LayoutDensity.COMPACT -> 10.dp
     }
 
     CompositionLocalProvider(
         LocalCardCornerDp provides cardCornerDp,
         LocalCardStyle provides cardStyle,
-        LocalCompactMode provides compactMode
+        LocalCompactMode provides (compactMode || layoutDensity == LayoutDensity.COMPACT),
+        LocalLayoutDensity provides layoutDensity,
+        LocalSectionGapDp provides sectionGap,
+        LocalCardPadDp provides cardPad,
+        LocalIsDarkTheme provides darkMode
     ) {
         MaterialTheme(
             colorScheme = colors,

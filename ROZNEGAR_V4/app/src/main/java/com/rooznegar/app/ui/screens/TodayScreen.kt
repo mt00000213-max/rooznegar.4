@@ -43,7 +43,18 @@ import com.rooznegar.app.model.*
 import com.rooznegar.app.ui.components.AddEditProjectDialog
 import com.rooznegar.app.ui.components.LabelFilterRow
 import com.rooznegar.app.ui.components.TaskCard
+import android.graphics.BitmapFactory
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Image
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import com.rooznegar.app.R
 import com.rooznegar.app.ui.theme.LocalCardCornerDp
+import com.rooznegar.app.ui.theme.LocalSectionGapDp
+import java.io.File
 import kotlin.math.roundToInt
 
 @Composable
@@ -66,6 +77,9 @@ fun TodayScreen(
     showProjectsCard: Boolean = true,
     showMoodRow: Boolean = false,
     todaySectionOrder: List<String> = DEFAULT_TODAY_SECTION_ORDER,
+    headerBgPreset: String = "MOUNTAINS",
+    headerBgScrimAlpha: Float = 0.42f,
+    onOpenNotebooks: () -> Unit = {},
     onOpenAddTask: () -> Unit = {},
     tasks: List<TaskItem>,
     labels: List<TaskLabel>,
@@ -162,7 +176,7 @@ fun TodayScreen(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(9.dp),
+        verticalArrangement = Arrangement.spacedBy(LocalSectionGapDp.current),
         contentPadding = PaddingValues(top = 10.dp, bottom = 96.dp)
     ) {
         item {
@@ -190,6 +204,16 @@ fun TodayScreen(
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                     Surface(
+                        onClick = onOpenNotebooks,
+                        shape = RoundedCornerShape(10.dp),
+                        color = MaterialTheme.colorScheme.surface,
+                        modifier = Modifier.size(36.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(Icons.Default.EditNote, contentDescription = "دفترچه یادداشت", modifier = Modifier.size(19.dp))
+                        }
+                    }
+                    Surface(
                         onClick = onOpenSearch,
                         shape = RoundedCornerShape(10.dp),
                         color = MaterialTheme.colorScheme.surface,
@@ -214,8 +238,10 @@ fun TodayScreen(
         }
 
         item {
-            val progress = if (totalCount == 0) 0f else completedCount.toFloat() / totalCount
-            val pct = (progress * 100f).roundToInt()
+            val ctx = LocalContext.current
+            val progressTarget = if (totalCount == 0) 0f else completedCount.toFloat() / totalCount
+            val animProgress by animateFloatAsState(targetValue = progressTarget, animationSpec = tween(420), label = "heroRing")
+            val pct = (progressTarget * 100f).roundToInt()
             val primaryCol = MaterialTheme.colorScheme.primary
             val hour = nowMinutes / 60
             val greetingBase = when {
@@ -228,114 +254,162 @@ fun TodayScreen(
             val greeting = if (userName.isNotBlank()) "$greetingBase، ${userName.trim()}" else greetingBase
             val remainingTasks = (totalCount - completedCount).coerceAtLeast(0)
 
+            val builtInRes = when (headerBgPreset) {
+                "MOUNTAINS" -> R.drawable.header_bg_mountains
+                "SAGE" -> R.drawable.header_bg_sage
+                "TWILIGHT" -> R.drawable.header_bg_twilight
+                "ARCH" -> R.drawable.header_bg_arch
+                "AMBER" -> R.drawable.header_bg_amber
+                else -> 0
+            }
+            val customBitmap = remember(headerBgPreset) {
+                if (headerBgPreset == "CUSTOM") {
+                    val f = File(ctx.filesDir, "header_bg.jpg")
+                    if (f.exists()) try { BitmapFactory.decodeFile(f.absolutePath)?.asImageBitmap() } catch (_: Exception) { null } else null
+                } else null
+            }
+            val hasPhoto = builtInRes != 0 || customBitmap != null
+            val fgMain = if (hasPhoto) Color.White else MaterialTheme.colorScheme.onSurface
+            val fgSub = if (hasPhoto) Color.White.copy(alpha = 0.86f) else MaterialTheme.colorScheme.onSurfaceVariant
+            val ringCol = if (hasPhoto) Color.White else primaryCol
+            val ringTrack = if (hasPhoto) Color.White.copy(alpha = 0.28f) else primaryCol.copy(alpha = 0.14f)
+
             Surface(
                 shape = RoundedCornerShape(cornerDp + 2.dp),
                 color = MaterialTheme.colorScheme.surface,
                 tonalElevation = 1.dp,
-                shadowElevation = 1.dp,
+                shadowElevation = 2.dp,
+                border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outline.copy(alpha = if (hasPhoto) 0.15f else 0.7f)),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        // Right: Folded calendar leaf
-                        Surface(
-                            onClick = { onSelectActiveDate(today) },
-                            shape = RoundedCornerShape(14.dp),
-                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
-                            modifier = Modifier.width(58.dp).height(62.dp)
-                        ) {
-                            Column(
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.Center,
-                                modifier = Modifier.fillMaxSize()
-                            ) {
-                                Text(
-                                    TripleCalendar.toPersianDigits(triple.jalali.day),
-                                    fontSize = 20.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    lineHeight = 22.sp
-                                )
-                                Text(
-                                    TripleCalendar.jalaliMonths[triple.jalali.month - 1],
-                                    fontSize = 9.5.sp,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    fontWeight = FontWeight.Medium
-                                )
-                            }
-                        }
+                Box(modifier = Modifier.fillMaxWidth()) {
+                    if (customBitmap != null) {
+                        Image(
+                            bitmap = customBitmap,
+                            contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.matchParentSize()
+                        )
+                    } else if (builtInRes != 0) {
+                        Image(
+                            painter = painterResource(builtInRes),
+                            contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.matchParentSize()
+                        )
+                    }
+                    if (hasPhoto) {
+                        Box(
+                            modifier = Modifier
+                                .matchParentSize()
+                                .background(Color(0xFF1A1410).copy(alpha = headerBgScrimAlpha.coerceIn(0.15f, 0.78f)))
+                        )
+                    }
 
-                        // Center: Greeting, motto, count & calm End Day pill
-                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                            Text(
-                                text = greeting,
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold,
-                                maxLines = 1
-                            )
-                            Text(
-                                text = if (dailyMotto.isNotBlank()) dailyMotto
-                                else "${TripleCalendar.toPersianDigits(completedCount)} از ${TripleCalendar.toPersianDigits(totalCount)} انجام شده • ${TripleCalendar.toPersianDigits(remainingTasks)} مانده",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1
-                            )
-                            Spacer(modifier = Modifier.height(2.dp))
+                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            // Right: Folded calendar leaf
                             Surface(
-                                onClick = {
-                                    val wasClosed = isTodayClosed
-                                    onToggleCloseToday()
-                                    if (!wasClosed) showCloseSummaryDialog = true
-                                },
-                                shape = RoundedCornerShape(10.dp),
-                                color = if (isTodayClosed) primaryCol.copy(alpha = 0.12f)
-                                else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f)
+                                onClick = { onSelectActiveDate(today) },
+                                shape = RoundedCornerShape(14.dp),
+                                color = if (hasPhoto) Color.White.copy(alpha = 0.20f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
+                                modifier = Modifier.width(56.dp).height(60.dp)
                             ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.Center,
+                                    modifier = Modifier.fillMaxSize()
                                 ) {
-                                    Icon(
-                                        imageVector = if (isTodayClosed) Icons.Default.Lock else Icons.Default.DoneAll,
-                                        contentDescription = null,
-                                        tint = if (isTodayClosed) primaryCol else MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.size(13.dp)
+                                    Text(
+                                        TripleCalendar.toPersianDigits(triple.jalali.day),
+                                        fontSize = 20.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = fgMain,
+                                        lineHeight = 22.sp
                                     )
                                     Text(
-                                        text = when {
-                                            !isViewingToday && effectiveClosed -> "بسته شده • قابل ویرایش"
-                                            isTodayClosed -> "بسته شد (بازگشایی)"
-                                            else -> "پایان امروز"
-                                        },
-                                        fontSize = 10.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = if (isTodayClosed) primaryCol else MaterialTheme.colorScheme.onSurface
+                                        TripleCalendar.jalaliMonths[triple.jalali.month - 1],
+                                        fontSize = 9.5.sp,
+                                        color = fgSub,
+                                        fontWeight = FontWeight.Medium
                                     )
                                 }
                             }
-                        }
 
-                        // Left: Minimal Circular Progress Ring
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            // Center: Greeting, motto, count & calm End Day pill
+                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Text(
+                                    text = greeting,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = fgMain,
+                                    maxLines = 1
+                                )
+                                Text(
+                                    text = if (dailyMotto.isNotBlank()) dailyMotto
+                                    else "${TripleCalendar.toPersianDigits(completedCount)} از ${TripleCalendar.toPersianDigits(totalCount)} انجام شده • ${TripleCalendar.toPersianDigits(remainingTasks)} مانده",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = fgSub,
+                                    maxLines = 1
+                                )
+                                Spacer(modifier = Modifier.height(2.dp))
+                                Surface(
+                                    onClick = {
+                                        val wasClosed = isTodayClosed
+                                        onToggleCloseToday()
+                                        if (!wasClosed) showCloseSummaryDialog = true
+                                    },
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = when {
+                                        hasPhoto -> Color.White.copy(alpha = if (isTodayClosed) 0.30f else 0.20f)
+                                        isTodayClosed -> primaryCol.copy(alpha = 0.12f)
+                                        else -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f)
+                                    }
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = if (isTodayClosed) Icons.Default.Lock else Icons.Default.DoneAll,
+                                            contentDescription = null,
+                                            tint = if (hasPhoto) Color.White else if (isTodayClosed) primaryCol else MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.size(13.dp)
+                                        )
+                                        Text(
+                                            text = when {
+                                                !isViewingToday && effectiveClosed -> "بسته شده • قابل ویرایش"
+                                                isTodayClosed -> "بسته شد (بازگشایی)"
+                                                else -> "پایان امروز"
+                                            },
+                                            fontSize = 10.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = if (hasPhoto) Color.White else if (isTodayClosed) primaryCol else MaterialTheme.colorScheme.onSurface
+                                        )
+                                    }
+                                }
+                            }
+
+                            // Left: Animated Circular Progress Ring
                             Box(contentAlignment = Alignment.Center, modifier = Modifier.size(50.dp)) {
                                 Canvas(modifier = Modifier.fillMaxSize()) {
                                     val stroke = 4.5.dp.toPx()
                                     drawArc(
-                                        color = primaryCol.copy(alpha = 0.14f),
+                                        color = ringTrack,
                                         startAngle = -90f,
                                         sweepAngle = 360f,
                                         useCenter = false,
                                         style = Stroke(width = stroke, cap = StrokeCap.Round)
                                     )
                                     drawArc(
-                                        color = primaryCol,
+                                        color = ringCol,
                                         startAngle = -90f,
-                                        sweepAngle = 360f * progress,
+                                        sweepAngle = 360f * animProgress,
                                         useCenter = false,
                                         style = Stroke(width = stroke, cap = StrokeCap.Round)
                                     )
@@ -344,19 +418,19 @@ fun TodayScreen(
                                     text = "${TripleCalendar.toPersianDigits(pct)}٪",
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onSurface
+                                    color = fgMain
                                 )
                             }
                         }
-                    }
 
-                    if (todayOccasions.isNotEmpty()) {
-                        Text(
-                            text = todayOccasions.joinToString(" • ") { it.title },
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1
-                        )
+                        if (todayOccasions.isNotEmpty()) {
+                            Text(
+                                text = todayOccasions.joinToString(" • ") { it.title },
+                                style = MaterialTheme.typography.labelSmall,
+                                color = fgSub,
+                                maxLines = 1
+                            )
+                        }
                     }
                 }
             }

@@ -163,13 +163,22 @@ class TaskRepository(private val context: Context) {
         }
         _tasks.value = current
 
+        val targetProj = linkedProjId?.let { pid -> _projects.value.find { it.id == pid } }
+            ?: _tasks.value.find { it.id == taskId }?.let { t ->
+                _projects.value.find { p -> p.isActive && t.title.contains(p.title) }
+            }
         if (status == TaskStatus.DONE && !wasDone) {
             TickFeedback.play(context)
-            linkedProjId?.let { pid ->
-                _projects.value.find { it.id == pid }?.let { proj ->
-                    val nextVal = (proj.currentProgress + proj.dailyQuota).coerceAtMost(proj.totalTarget)
-                    updateProjectProgressInternal(pid, nextVal)
-                }
+            targetProj?.let { proj ->
+                val step = proj.dailyQuota.coerceAtLeast(1)
+                val nextVal = (proj.currentProgress + step).coerceAtMost(proj.totalTarget)
+                updateProjectProgressInternal(proj.id, nextVal)
+            }
+        } else if (wasDone && status != TaskStatus.DONE) {
+            targetProj?.let { proj ->
+                val step = proj.dailyQuota.coerceAtLeast(1)
+                val nextVal = (proj.currentProgress - step).coerceAtLeast(0)
+                updateProjectProgressInternal(proj.id, nextVal)
             }
         }
 
@@ -543,19 +552,79 @@ class TaskRepository(private val context: Context) {
         save()
     }
 
-    fun addMuraqabahNote(dateKey: String, text: String) {
+    fun addMuraqabahNote(
+        dateKey: String,
+        text: String,
+        covenantId: String? = null,
+        noteType: MuraqabahNoteType = MuraqabahNoteType.REFLECTION,
+        showInMuhasabah: Boolean = (noteType == MuraqabahNoteType.TRIGGER),
+        isPinned: Boolean = false
+    ) {
         val clean = text.trim()
         if (clean.isBlank()) return
         val cal = java.util.Calendar.getInstance()
         val timeText = "%02d:%02d".format(cal.get(java.util.Calendar.HOUR_OF_DAY), cal.get(java.util.Calendar.MINUTE))
         _muraqabahNotes.value = listOf(
-            MuraqabahNote(dateKey = dateKey, timeText = timeText, text = clean)
+            MuraqabahNote(
+                dateKey = dateKey,
+                timeText = timeText,
+                text = clean,
+                covenantId = covenantId,
+                noteType = noteType,
+                showInMuhasabah = showInMuhasabah,
+                isPinned = isPinned,
+                createdAt = System.currentTimeMillis()
+            )
         ) + _muraqabahNotes.value
+        save()
+    }
+
+    fun toggleMuraqabahShowInMuhasabah(noteId: String) {
+        _muraqabahNotes.value = _muraqabahNotes.value.map {
+            if (it.id == noteId) it.copy(showInMuhasabah = !it.showInMuhasabah) else it
+        }
+        save()
+    }
+
+    fun toggleMuraqabahPin(noteId: String) {
+        _muraqabahNotes.value = _muraqabahNotes.value.map {
+            if (it.id == noteId) it.copy(isPinned = !it.isPinned) else it
+        }
         save()
     }
 
     fun deleteMuraqabahNote(noteId: String) {
         _muraqabahNotes.value = _muraqabahNotes.value.filterNot { it.id == noteId }
+        save()
+    }
+
+    fun addOrUpdateCovenantReminder(reminder: CovenantReminder) {
+        val list = _moralSettings.value.covenantReminders.toMutableList()
+        val idx = list.indexOfFirst { it.id == reminder.id }
+        if (idx >= 0) list[idx] = reminder else list.add(0, reminder)
+        _moralSettings.value = _moralSettings.value.copy(covenantReminders = list)
+        save()
+        NotificationScheduler.rescheduleAll(context, _tasks.value, _settings.value, _moralSettings.value)
+    }
+
+    fun toggleCovenantReminder(reminderId: String) {
+        val list = _moralSettings.value.covenantReminders.map {
+            if (it.id == reminderId) it.copy(enabled = !it.enabled) else it
+        }
+        _moralSettings.value = _moralSettings.value.copy(covenantReminders = list)
+        save()
+        NotificationScheduler.rescheduleAll(context, _tasks.value, _settings.value, _moralSettings.value)
+    }
+
+    fun deleteCovenantReminder(reminderId: String) {
+        val list = _moralSettings.value.covenantReminders.filterNot { it.id == reminderId }
+        _moralSettings.value = _moralSettings.value.copy(covenantReminders = list)
+        save()
+        NotificationScheduler.rescheduleAll(context, _tasks.value, _settings.value, _moralSettings.value)
+    }
+
+    fun recordBackupTimestamp() {
+        _settings.value = _settings.value.copy(lastBackupAt = System.currentTimeMillis())
         save()
     }
 
@@ -726,6 +795,11 @@ class TaskRepository(private val context: Context) {
                 nbArr.put(JSONObject().apply {
                     put("id", nb.id); put("title", nb.title); put("content", nb.content)
                     put("colorHex", nb.colorHex); put("updatedAt", nb.updatedAt)
+                    put("paperTintHex", nb.paperTintHex); put("tag", nb.tag)
+                    put("isPinned", nb.isPinned); put("isArchived", nb.isArchived)
+                    put("isChecklist", nb.isChecklist)
+                    put("createdAt", nb.createdAt); put("createdDateKey", nb.createdDateKey)
+                    put("createdTimeText", nb.createdTimeText)
                 })
             }
             root.put("notebooks", nbArr)
@@ -791,6 +865,14 @@ class TaskRepository(private val context: Context) {
                 put("showProjectsCard", s.showProjectsCard)
                 put("showMoodRow", s.showMoodRow)
                 put("lastBackupAt", s.lastBackupAt)
+            put("layoutDensity", s.layoutDensity.name)
+            put("surfaceWarmth", s.surfaceWarmth.name)
+            put("headerBgPreset", s.headerBgPreset)
+            put("headerBgScrimAlpha", s.headerBgScrimAlpha.toDouble())
+            put("appLockEnabled", s.appLockEnabled)
+            put("appLockPin", s.appLockPin)
+            put("appLockScope", s.appLockScope)
+            put("useDeviceCredential", s.useDeviceCredential)
             })
 
             val covArr = JSONArray()
@@ -825,6 +907,11 @@ class TaskRepository(private val context: Context) {
             muraqabahNotesSnap.forEach { n ->
                 mnArr.put(JSONObject().apply {
                     put("id", n.id); put("dateKey", n.dateKey); put("timeText", n.timeText); put("text", n.text)
+                    put("covenantId", n.covenantId ?: JSONObject.NULL)
+                    put("noteType", n.noteType.name)
+                    put("showInMuhasabah", n.showInMuhasabah)
+                    put("isPinned", n.isPinned)
+                    put("createdAt", n.createdAt)
                 })
             }
             root.put("muraqabahNotes", mnArr)
@@ -847,6 +934,17 @@ class TaskRepository(private val context: Context) {
                 put("muhasabahTaskId", ms.muhasabahTaskId ?: JSONObject.NULL)
                 put("pledgedDates", JSONArray(ms.pledgedDates.toList()))
                 put("muhasabahCompletedDates", JSONArray(ms.muhasabahCompletedDates.toList()))
+                put("covenantReminders", JSONArray().apply {
+                    ms.covenantReminders.forEach { r ->
+                        put(JSONObject().apply {
+                            put("id", r.id)
+                            put("covenantId", r.covenantId ?: JSONObject.NULL)
+                            put("message", r.message)
+                            put("hour", r.hour); put("minute", r.minute)
+                            put("repeatDaily", r.repeatDaily); put("enabled", r.enabled)
+                        })
+                    }
+                })
             })
 
             val dwArr = JSONArray()
@@ -960,8 +1058,16 @@ class TaskRepository(private val context: Context) {
                             id = o.getString("id"),
                             title = o.getString("title"),
                             content = o.optString("content", ""),
-                            colorHex = o.optLong("colorHex", 0xFF0F766E),
-                            updatedAt = o.optLong("updatedAt", 0L)
+                            colorHex = o.optLong("colorHex", 0xFF9C5A3C),
+                            updatedAt = o.optLong("updatedAt", 0L),
+                            paperTintHex = o.optLong("paperTintHex", 0L),
+                            tag = o.optString("tag", ""),
+                            isPinned = o.optBoolean("isPinned", false),
+                            isArchived = o.optBoolean("isArchived", false),
+                            isChecklist = o.optBoolean("isChecklist", false),
+                            createdAt = o.optLong("createdAt", o.optLong("updatedAt", System.currentTimeMillis())),
+                            createdDateKey = o.optString("createdDateKey", ""),
+                            createdTimeText = o.optString("createdTimeText", "")
                         )
                     )
                 }
@@ -1068,7 +1174,15 @@ class TaskRepository(private val context: Context) {
                     com.rooznegar.app.model.DEFAULT_TODAY_SECTION_ORDER.forEach { if (it !in loaded) loaded.add(it) }
                     loaded
                 },
-                    lastBackupAt = s.optLong("lastBackupAt", 0L)
+                    lastBackupAt = s.optLong("lastBackupAt", 0L),
+                    layoutDensity = LayoutDensity.entries.find { it.name == s.optString("layoutDensity") } ?: LayoutDensity.BALANCED,
+                    surfaceWarmth = SurfaceWarmth.entries.find { it.name == s.optString("surfaceWarmth") } ?: SurfaceWarmth.WARM,
+                    headerBgPreset = s.optString("headerBgPreset", "MOUNTAINS"),
+                    headerBgScrimAlpha = s.optDouble("headerBgScrimAlpha", 0.42).toFloat().coerceIn(0.1f, 0.8f),
+                    appLockEnabled = s.optBoolean("appLockEnabled", false),
+                    appLockPin = s.optString("appLockPin", ""),
+                    appLockScope = s.optString("appLockScope", "ALL"),
+                    useDeviceCredential = s.optBoolean("useDeviceCredential", false)
                 )
             }
 
@@ -1131,7 +1245,21 @@ class TaskRepository(private val context: Context) {
                 val list = mutableListOf<MuraqabahNote>()
                 for (i in 0 until arr.length()) {
                     val o = arr.getJSONObject(i)
-                    list.add(MuraqabahNote(o.getString("id"), o.getString("dateKey"), o.optString("timeText", ""), o.getString("text")))
+                    val cid = if (o.isNull("covenantId")) null else o.optString("covenantId", "").takeIf { it.isNotBlank() }
+                    val nt = MuraqabahNoteType.entries.find { it.name == o.optString("noteType") } ?: MuraqabahNoteType.REFLECTION
+                    list.add(
+                        MuraqabahNote(
+                            id = o.getString("id"),
+                            dateKey = o.getString("dateKey"),
+                            timeText = o.optString("timeText", ""),
+                            text = o.getString("text"),
+                            covenantId = cid,
+                            noteType = nt,
+                            showInMuhasabah = o.optBoolean("showInMuhasabah", false),
+                            isPinned = o.optBoolean("isPinned", false),
+                            createdAt = o.optLong("createdAt", System.currentTimeMillis())
+                        )
+                    )
                 }
                 _muraqabahNotes.value = list
             }
@@ -1164,7 +1292,26 @@ class TaskRepository(private val context: Context) {
                     muhasabahInDailyTasks = ms.optBoolean("muhasabahInDailyTasks", false),
                     muhasabahTaskId = muTaskId,
                     pledgedDates = pledged,
-                    muhasabahCompletedDates = comp
+                    muhasabahCompletedDates = comp,
+                    covenantReminders = buildList {
+                        ms.optJSONArray("covenantReminders")?.let { ra ->
+                            for (i in 0 until ra.length()) {
+                                val ro = ra.getJSONObject(i)
+                                val rcid = if (ro.isNull("covenantId")) null else ro.optString("covenantId", "").takeIf { it.isNotBlank() }
+                                add(
+                                    CovenantReminder(
+                                        id = ro.getString("id"),
+                                        covenantId = rcid,
+                                        message = ro.optString("message", ""),
+                                        hour = ro.optInt("hour", 14),
+                                        minute = ro.optInt("minute", 0),
+                                        repeatDaily = ro.optBoolean("repeatDaily", true),
+                                        enabled = ro.optBoolean("enabled", true)
+                                    )
+                                )
+                            }
+                        }
+                    }
                 )
             }
 

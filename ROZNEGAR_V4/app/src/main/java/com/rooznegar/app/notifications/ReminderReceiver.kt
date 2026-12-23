@@ -147,6 +147,30 @@ class ReminderReceiver : BroadcastReceiver() {
                 nm.notify(920100 + slot, notification)
                 NotificationScheduler.rescheduleAll(context, repo.tasks.value, settings, moral)
             }
+            NotificationScheduler.TYPE_COVENANT_REMINDER -> {
+                val slot = intent.getIntExtra(NotificationScheduler.EXTRA_SLOT_INDEX, -1)
+                val rem = moral.covenantReminders.getOrNull(slot)
+                if (rem != null && rem.enabled) {
+                    val covTitle = rem.covenantId?.let { cid -> repo.covenants.value.find { it.id == cid }?.title }
+                    val notifTitle = if (!covTitle.isNullOrBlank()) "تلنگر مراقبه • $covTitle" else "تلنگر مراقبه"
+                    val body = rem.message.ifBlank { "لحظه‌ای درنگ کن و مراقب عهدت باش" }
+                    val notification = NotificationCompat.Builder(context, NotificationScheduler.CHANNEL_MORAL)
+                        .setSmallIcon(R.drawable.ic_launcher_foreground)
+                        .setContentTitle(notifTitle)
+                        .setContentText(body)
+                        .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+                        .setPriority(NotificationCompat.PRIORITY_HIGH)
+                        .setAutoCancel(true)
+                        .setContentIntent(contentPi)
+                        .build()
+                    nm.notify(940000 + slot, notification)
+                    if (!rem.repeatDaily) {
+                        repo.toggleCovenantReminder(rem.id)
+                    } else {
+                        NotificationScheduler.rescheduleAll(context, repo.tasks.value, settings, moral)
+                    }
+                }
+            }
             NotificationScheduler.TYPE_PRAYER_TIME -> if (settings.prayerNotifEnabled) {
                 val slot = intent.getIntExtra(NotificationScheduler.EXTRA_SLOT_INDEX, 0)
                 val city = PrayerTimesCalculator.cityById(settings.prayerCityId)

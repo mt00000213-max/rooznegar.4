@@ -19,6 +19,7 @@ import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -37,6 +38,7 @@ import com.rooznegar.app.ui.components.AddEditProjectDialog
 import com.rooznegar.app.ui.components.NotebooksDialog
 import com.rooznegar.app.ui.components.TaskCard
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CalendarScreen(
     today: CalendarDate,
@@ -61,6 +63,7 @@ fun CalendarScreen(
     var displayMonth by remember(selectedDate) { mutableIntStateOf(selectedDate.month) }
     var showNotebooks by remember { mutableStateOf(false) }
     var showProjectDialog by remember { mutableStateOf(false) }
+    var showToolsSheet by remember { mutableStateOf(false) }
 
     val daysInMonth = TripleCalendar.jalaliMonthLength(displayYear, displayMonth)
     val firstDayDow = TripleCalendar.getTripleInfo(CalendarDate(displayYear, displayMonth, 1), settings.hijriOffsetDays).dayOfWeekIndex
@@ -101,6 +104,12 @@ fun CalendarScreen(
                         selected = settings.womenCycleEnabled,
                         onClick = { onUpdateSettings(settings.copy(womenCycleEnabled = !settings.womenCycleEnabled)) },
                         label = { Text("تقویم بانوان", fontSize = 10.sp) }
+                    )
+
+                    AssistChip(
+                        onClick = { showToolsSheet = true },
+                        label = { Text("ابزارها", fontSize = 10.sp) },
+                        leadingIcon = { Icon(Icons.Default.Tune, contentDescription = null, modifier = Modifier.size(14.dp)) }
                     )
                 }
             }
@@ -372,7 +381,20 @@ fun CalendarScreen(
             }
         }
 
-        Spacer(modifier = Modifier.height(8.dp))
+        val dayNotesCount = remember(notebooks, selectedKey) { notebooks.count { !it.isArchived && it.createdDateKey == selectedKey } }
+        if (dayNotesCount > 0) {
+            TextButton(
+                onClick = { showNotebooks = true },
+                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 2.dp),
+                modifier = Modifier.align(Alignment.Start)
+            ) {
+                Icon(Icons.Default.EditNote, contentDescription = null, modifier = Modifier.size(16.dp))
+                Spacer(modifier = Modifier.width(4.dp))
+                Text("${TripleCalendar.toPersianDigits(dayNotesCount)} یادداشت در این روز", fontSize = 12.sp)
+            }
+        }
+
+        Spacer(modifier = Modifier.height(6.dp))
 
         if (dayTasks.isEmpty()) {
             Box(modifier = Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
@@ -407,6 +429,20 @@ fun CalendarScreen(
         )
     }
 
+    if (showToolsSheet) {
+        CalendarToolsBottomSheet(
+            initialDate = selectedDate,
+            hijriOffsetDays = settings.hijriOffsetDays,
+            onJumpToDate = { d ->
+                displayYear = d.year
+                displayMonth = d.month
+                onSelectDate(d)
+                showToolsSheet = false
+            },
+            onDismiss = { showToolsSheet = false }
+        )
+    }
+
     if (showProjectDialog) {
         AddEditProjectDialog(
             existing = null,
@@ -424,5 +460,139 @@ private fun LegendDot(color: Color, label: String) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
         Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(color))
         Text(label, fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun CalendarToolsBottomSheet(
+    initialDate: CalendarDate,
+    hijriOffsetDays: Int,
+    onJumpToDate: (CalendarDate) -> Unit,
+    onDismiss: () -> Unit
+) {
+    var tab by remember { mutableIntStateOf(0) } // 0 = برو به تاریخ, 1 = تبدیل تاریخ
+    var jYear by remember { mutableStateOf(initialDate.year.toString()) }
+    var jMonth by remember { mutableIntStateOf(initialDate.month) }
+    var jDay by remember { mutableIntStateOf(initialDate.day) }
+
+    var convMode by remember { mutableIntStateOf(0) } // 0=شمسی, 1=میلادی, 2=قمری
+    var cYear by remember { mutableStateOf(initialDate.year.toString()) }
+    var cMonth by remember { mutableStateOf(initialDate.month.toString()) }
+    var cDay by remember { mutableStateOf(initialDate.day.toString()) }
+
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp).padding(bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Text("ابزارهای تقویم", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(selected = tab == 0, onClick = { tab = 0 }, label = { Text("برو به تاریخ مشخص") }, modifier = Modifier.weight(1f))
+                FilterChip(selected = tab == 1, onClick = { tab = 1 }, label = { Text("تبدیل تاریخ") }, modifier = Modifier.weight(1f))
+            }
+
+            if (tab == 0) {
+                val parsedYear = (jYear.toIntOrNull() ?: initialDate.year).coerceIn(1350, 1450)
+                val maxDay = TripleCalendar.jalaliMonthLength(parsedYear, jMonth)
+                val safeDay = jDay.coerceIn(1, maxDay)
+                val previewDate = CalendarDate(parsedYear, jMonth, safeDay)
+                val previewTriple = TripleCalendar.getTripleInfo(previewDate, hijriOffsetDays)
+                val previewOccs = PersianOccasions.getOccasions(previewTriple.jalali, previewTriple.hijri, previewTriple.gregorian, true, true)
+
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    OutlinedTextField(
+                        value = jYear,
+                        onValueChange = { if (it.length <= 4 && it.all { ch -> ch.isDigit() }) jYear = it },
+                        label = { Text("سال (۱۳۵۰ تا ۱۴۵۰)") },
+                        singleLine = true,
+                        modifier = Modifier.weight(1.2f)
+                    )
+                    OutlinedButton(onClick = { jMonth = if (jMonth == 12) 1 else jMonth + 1 }, modifier = Modifier.weight(1f)) {
+                        Text(TripleCalendar.jalaliMonths[jMonth - 1], fontSize = 12.sp)
+                    }
+                    OutlinedButton(onClick = { jDay = if (safeDay >= maxDay) 1 else safeDay + 1 }, modifier = Modifier.weight(0.7f)) {
+                        Text(TripleCalendar.toPersianDigits(safeDay), fontSize = 12.sp)
+                    }
+                }
+
+                Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f), modifier = Modifier.fillMaxWidth()) {
+                    Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(
+                            "${previewTriple.weekDayFa}، ${TripleCalendar.formatJalaliFull(previewDate)}",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            "${TripleCalendar.formatHijriFull(previewTriple.hijri)}  •  ${TripleCalendar.formatGregorianFull(previewTriple.gregorian)}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        if (previewOccs.isNotEmpty()) {
+                            Text(
+                                "مناسبت‌ها: ${previewOccs.joinToString(" • ") { it.title }}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                    }
+                }
+
+                Button(
+                    onClick = { onJumpToDate(previewDate) },
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("پرش به این تاریخ در تقویم") }
+            } else {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf(0 to "شمسی", 1 to "میلادی", 2 to "قمری").forEach { (id, lbl) ->
+                        FilterChip(
+                            selected = convMode == id,
+                            onClick = {
+                                convMode = id
+                                val info = TripleCalendar.getTripleInfo(initialDate, hijriOffsetDays)
+                                val src = when (id) { 0 -> info.jalali; 1 -> info.gregorian; else -> info.hijri }
+                                cYear = src.year.toString(); cMonth = src.month.toString(); cDay = src.day.toString()
+                            },
+                            label = { Text(lbl, fontSize = 11.sp) }
+                        )
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(value = cYear, onValueChange = { if (it.length <= 4 && it.all { ch -> ch.isDigit() }) cYear = it }, label = { Text("سال") }, singleLine = true, modifier = Modifier.weight(1.2f))
+                    OutlinedTextField(value = cMonth, onValueChange = { if (it.length <= 2 && it.all { ch -> ch.isDigit() }) cMonth = it }, label = { Text("ماه") }, singleLine = true, modifier = Modifier.weight(0.8f))
+                    OutlinedTextField(value = cDay, onValueChange = { if (it.length <= 2 && it.all { ch -> ch.isDigit() }) cDay = it }, label = { Text("روز") }, singleLine = true, modifier = Modifier.weight(0.8f))
+                }
+                val y = cYear.toIntOrNull()
+                val m = cMonth.toIntOrNull()
+                val d = cDay.toIntOrNull()
+                val convertedJalali = if (y != null && m != null && d != null && m in 1..12 && d in 1..31) {
+                    try {
+                        when (convMode) {
+                            0 -> CalendarDate(y.coerceIn(1300, 1500), m, d.coerceIn(1, TripleCalendar.jalaliMonthLength(y.coerceIn(1300, 1500), m)))
+                            1 -> TripleCalendar.gregorianToJalali(y.coerceIn(1900, 2150), m, d)
+                            else -> TripleCalendar.jdnToJalali(TripleCalendar.hijriToJdn(y.coerceIn(1300, 1550), m, d, hijriOffsetDays))
+                        }
+                    } catch (_: Exception) { null }
+                } else null
+
+                if (convertedJalali != null) {
+                    val info = TripleCalendar.getTripleInfo(convertedJalali, hijriOffsetDays)
+                    Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f), modifier = Modifier.fillMaxWidth()) {
+                        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text("روز هفته: ${info.weekDayFa}", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                            Text("شمسی: ${TripleCalendar.formatJalaliFull(info.jalali)}", style = MaterialTheme.typography.bodySmall)
+                            Text("قمری: ${TripleCalendar.formatHijriFull(info.hijri)}", style = MaterialTheme.typography.bodySmall)
+                            Text("میلادی: ${TripleCalendar.formatGregorianFull(info.gregorian)}", style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                    OutlinedButton(onClick = { onJumpToDate(convertedJalali) }, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
+                        Text("باز کردن این تاریخ در تقویم")
+                    }
+                }
+            }
+        }
     }
 }

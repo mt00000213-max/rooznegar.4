@@ -67,6 +67,23 @@
                 android:resource="@xml/rooznegar_prayer_widget_info" />
         </receiver>
 
+        <receiver android:name=".widget.RoozNegarAllInOneWidgetProvider" android:exported="true" android:label="روزنگار — تقویم، اوقات و کارها">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="com.rooznegar.app.AIO_WIDGET_TOGGLE_TASK" />
+                <action android:name="com.rooznegar.app.AIO_WIDGET_SELECT_DAY" />
+                <action android:name="com.rooznegar.app.AIO_WIDGET_RESET_TODAY" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/rooznegar_all_in_one_widget_info" />
+        </receiver>
+
+        <service
+            android:name=".widget.RoozNegarAllInOneWidgetService"
+            android:permission="android.permission.BIND_REMOTEVIEWS"
+            android:exported="false" />
+
         <service
             android:name=".widget.RoozNegarWidgetService"
             android:permission="android.permission.BIND_REMOTEVIEWS"

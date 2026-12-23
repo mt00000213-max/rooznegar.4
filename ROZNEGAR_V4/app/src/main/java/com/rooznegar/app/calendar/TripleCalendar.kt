@@ -200,6 +200,14 @@ object TripleCalendar {
         return "${toPersianDigits(date.day)} $mName ${toPersianDigits(date.year)}"
     }
 
+    fun addDays(date: CalendarDate, days: Int): CalendarDate =
+        jdnToJalali(jalaliToJdn(date.year, date.month, date.day) + days)
+
+    fun hijriToJdn(hy: Int, hm: Int, hd: Int, offsetDays: Int = 0): Int {
+        val base = ((11L * hy + 3L) / 30L) + 354L * hy + 30L * hm - ((hm - 1L) / 2L) + hd + 1948440L - 385L
+        return (base - offsetDays).toInt()
+    }
+
     fun formatHijriFull(date: CalendarDate): String {
         val mName = hijriMonths.getOrElse(date.month - 1) { "" }
         return "${toPersianDigits(date.day)} $mName ${toPersianDigits(date.year)}"

@@ -77,6 +77,7 @@ class RoozNegarWidgetProvider : AppWidgetProvider() {
             for (id in ids) updateWidget(context, mgr, id)
             RoozNegarCompactWidgetProvider.refreshAll(context)
             RoozNegarPrayerWidgetProvider.refreshAll(context)
+            RoozNegarAllInOneWidgetProvider.refreshAll(context)
         }
 
         fun updateWidget(context: Context, manager: AppWidgetManager, widgetId: Int) {

@@ -45,6 +45,7 @@ object NotificationScheduler {
     const val TYPE_PRAYER_TIME = "type_prayer_time"
     const val TYPE_DAILY_REVIEW = "type_daily_review"
     const val TYPE_MIDNIGHT_REFRESH = "type_midnight_refresh"
+    const val TYPE_COVENANT_REMINDER = "type_covenant_reminder"
 
     private const val MOTIVATIONAL_BASE_REQ_CODE = 900000
     private const val SPIRITUAL_BASE_REQ_CODE = 910000
@@ -54,6 +55,7 @@ object NotificationScheduler {
     private const val PRAYER_BASE_REQ_CODE = 930000
     private const val DAILY_REVIEW_REQ_CODE = 930010
     private const val MIDNIGHT_REFRESH_REQ_CODE = 930020
+    private const val COVENANT_REMINDER_BASE_REQ_CODE = 940000
 
     fun defaultSpiritualTimes(count: Int): List<Pair<Int, Int>> = when (count.coerceIn(1, 5)) {
         1 -> listOf(10 to 0)
@@ -197,6 +199,16 @@ object NotificationScheduler {
             moralSettings.muraqabahMiddayTimes.take(10).forEachIndexed { idx, tStr ->
                 val (h, m) = parseTime(tStr) ?: (13 to 0)
                 scheduleDailyAlarm(context, MURAQABAH_BASE_REQ_CODE + idx, TYPE_MURAQABAH, h, m, idx)
+            }
+        }
+
+        // اعلان‌های اختصاصی سنجاق‌شده به عهد در مراقبه
+        for (i in 0 until 30) {
+            cancelAlarmByCode(context, COVENANT_REMINDER_BASE_REQ_CODE + i)
+        }
+        moralSettings.covenantReminders.take(30).forEachIndexed { idx, rem ->
+            if (rem.enabled) {
+                scheduleDailyAlarm(context, COVENANT_REMINDER_BASE_REQ_CODE + idx, TYPE_COVENANT_REMINDER, rem.hour, rem.minute, idx)
             }
         }
 

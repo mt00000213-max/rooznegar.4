@@ -62,7 +62,15 @@ data class NotebookEntry(
     val id: String = UUID.randomUUID().toString(),
     val title: String,
     val content: String = "",
-    val colorHex: Long = 0xFF0F766E,
+    val colorHex: Long = 0xFF9C5A3C,
+    val paperTintHex: Long = 0L,
+    val tag: String = "",
+    val isPinned: Boolean = false,
+    val isArchived: Boolean = false,
+    val isChecklist: Boolean = false,
+    val createdAt: Long = System.currentTimeMillis(),
+    val createdDateKey: String = "",
+    val createdTimeText: String = "",
     val updatedAt: Long = System.currentTimeMillis()
 )
 
@@ -92,22 +100,45 @@ enum class ThemeMode(val labelFa: String) {
     SYSTEM("خودکار سیستم")
 }
 
+enum class LayoutDensity(val labelFa: String) {
+    COZY("دنج و باز"),
+    BALANCED("متعادل"),
+    COMPACT("فشرده")
+}
+
+enum class SurfaceWarmth(val labelFa: String) {
+    COOL("خنثی سرد"),
+    NEUTRAL("متعادل"),
+    WARM("گرم و دنج")
+}
+
 enum class AppVisualPreset(val labelFa: String, val descFa: String) {
-    MONOCHROME_SOFT("مونوکروم نرم", "سفید و ذغالی آرام"),
-    EMERALD_CALM("زمردی آرام", "هویت اصیل روزنگار"),
-    WARM_PAPER("کاغذی گرم", "کرم و مناسب مطالعه"),
-    DEEP_NIGHT("شب عمیق", "تیره مات و مینیمال")
+    WARM_PAPER("کاغذ کاهی و تراکوتا", "دنج، گرم و دفترچه‌ای"),
+    SAGE_CALM("سبز مریم‌گلی", "آرام، مدرن و لطیف"),
+    NAVY_GOLD("سرمه‌ای و طلایی", "کلاسیک و مجلسی"),
+    ESPRESSO_AMBER("کهربایی و اسپرسو", "گرم، عمیق و شبانه"),
+    DUSTY_ROSE("رز داستی", "شیک، لطیف و آرام"),
+    LAVENDER_MIST("اسطوخودوس", "روشن و خلاقانه"),
+    FOREST_MOSS("جنگل و خزه", "طبیعی و متمرکز"),
+    SLATE_BLUE("آبی اسلیت", "مدرن و حرفه‌ای"),
+    MONOCHROME_SOFT("مونوکروم سافت", "مینیمال خنثی")
 }
 
 enum class AppThemePalette(val labelFa: String, val primaryHex: Long, val accentHex: Long) {
-    CHARCOAL("ذغالی مونوکروم", 0xFF18181B, 0xFF3F3F46),
+    TERRACOTTA("تراکوتا گرم", 0xFF9C5A3C, 0xFFC88462),
+    SAGE("سبز مریم‌گلی", 0xFF567360, 0xFF7D9B84),
+    NAVY_GOLD("سرمه‌ای و طلایی", 0xFF1F324D, 0xFFC59B5F),
+    AMBER("کهربایی", 0xFF9A5B13, 0xFFD99A4E),
+    DUSTY_ROSE("رز داستی", 0xFF9E5B69, 0xFFC98B96),
+    LAVENDER("اسطوخودوس", 0xFF6B5B8C, 0xFF9A8AC0),
+    FOREST("جنگل و خزه", 0xFF2E4E3D, 0xFF5C836B),
+    SLATE_BLUE("آبی اسلیت", 0xFF3D5A73, 0xFF6D8DAA),
+    CHARCOAL("ذغالی مونوکروم", 0xFF24211E, 0xFF5C544D),
     EMERALD("زمردی", 0xFF0F766E, 0xFF14B8A6),
     OCEAN("اقیانوسی", 0xFF0369A1, 0xFF0EA5E9),
     INDIGO("نیلی شب", 0xFF4338CA, 0xFF6366F1),
     VIOLET("یاسی سلطنتی", 0xFF6D28D9, 0xFFA855F7),
     ROSE("رز مرجانی", 0xFFBE123C, 0xFFF43F5E),
-    AMBER("کهربایی", 0xFFB45309, 0xFFF59E0B),
-    SAGE("زیتونی", 0xFF15803D, 0xFF22C55E),
     MATTE_SAGE("زیتونی مات", 0xFF3F6212, 0xFF65A30D),
     PETROL("آبی نفتی", 0xFF0F4C5C, 0xFF1A759F),
     WARM_SAND("کرم کاغذی", 0xFF7C5A3A, 0xFFB08968),
@@ -319,11 +350,32 @@ data class CovenantDailyLog(
     }
 }
 
+enum class MuraqabahNoteType(val labelFa: String, val colorHex: Long) {
+    NUDGE("تلنگر / هشدار", 0xFFD99A4E),
+    TRIGGER("علت لغزش", 0xFFC25B4A),
+    REFLECTION("تجربه / نکته", 0xFF567360)
+}
+
 data class MuraqabahNote(
     val id: String = UUID.randomUUID().toString(),
     val dateKey: String,
     val timeText: String,
-    val text: String
+    val text: String,
+    val covenantId: String? = null,
+    val noteType: MuraqabahNoteType = MuraqabahNoteType.REFLECTION,
+    val showInMuhasabah: Boolean = false,
+    val isPinned: Boolean = false,
+    val createdAt: Long = System.currentTimeMillis()
+)
+
+data class CovenantReminder(
+    val id: String = UUID.randomUUID().toString(),
+    val covenantId: String? = null,
+    val message: String,
+    val hour: Int = 14,
+    val minute: Int = 0,
+    val repeatDaily: Boolean = true,
+    val enabled: Boolean = true
 )
 
 data class MoralModuleSettings(
@@ -344,7 +396,8 @@ data class MoralModuleSettings(
     val muhasabahInDailyTasks: Boolean = false,
     val muhasabahTaskId: String? = null,
     val pledgedDates: Set<String> = emptySet(),
-    val muhasabahCompletedDates: Set<String> = emptySet()
+    val muhasabahCompletedDates: Set<String> = emptySet(),
+    val covenantReminders: List<CovenantReminder> = emptyList()
 )
 
 val DEFAULT_TODAY_SECTION_ORDER = listOf("seven_day", "prayers", "deep_work", "projects", "mood")
@@ -364,7 +417,7 @@ data class AppSettings(
     val spiritualTimes: List<String> = emptyList(),
     val hijriOffsetDays: Int = 0,
     val customQuotes: List<String> = emptyList(),
-    val themePalette: AppThemePalette = AppThemePalette.CHARCOAL,
+    val themePalette: AppThemePalette = AppThemePalette.TERRACOTTA,
     val darkMode: Boolean = false,
     val cardCornerDp: Int = 20,
     val fontScale: Float = 1.0f,
@@ -387,7 +440,15 @@ data class AppSettings(
     val showGlobalOccasions: Boolean = false,
     val showRevolutionOccasions: Boolean = false,
     val themeMode: ThemeMode = ThemeMode.LIGHT,
-    val visualPreset: AppVisualPreset = AppVisualPreset.MONOCHROME_SOFT,
+    val visualPreset: AppVisualPreset = AppVisualPreset.WARM_PAPER,
+    val layoutDensity: LayoutDensity = LayoutDensity.BALANCED,
+    val surfaceWarmth: SurfaceWarmth = SurfaceWarmth.WARM,
+    val headerBgPreset: String = "MOUNTAINS",
+    val headerBgScrimAlpha: Float = 0.42f,
+    val appLockEnabled: Boolean = false,
+    val appLockPin: String = "",
+    val appLockScope: String = "ALL",
+    val useDeviceCredential: Boolean = false,
     val userName: String = "",
     val dailyMotto: String = "",
     val startTab: Int = 0,
