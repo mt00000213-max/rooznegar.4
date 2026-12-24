@@ -170,19 +170,20 @@ fun StatsScreen(
             for (c in activeCovenants) {
                 if (!c.isActiveOn(d)) continue
                 val log = covenantLogs["${c.id}_$dk"] ?: continue
-                if (log.status == CovenantStatus.UNMARKED || log.status == CovenantStatus.EXCUSED) continue
+                if (!log.isRecorded(c)) continue
                 totalEval++
                 val cur = perCov[c.id] ?: (0 to 0)
-                val isMet = log.status == CovenantStatus.MET
+                val isMet = log.meetsThreshold(c)
                 if (isMet) met++
                 perCov[c.id] = (cur.first + if (isMet) 1 else 0) to (cur.second + 1)
-                if (log.metricValue > 0) {
-                    if (c.metricType == CovenantMetricType.COUNT) totalCountSum += log.metricValue
-                    if (c.metricType == CovenantMetricType.MINUTES) totalMinuteSum += log.metricValue
+                if (log.value > 0 && c.type == CovenantType.COUNT_TIME) {
+                    if (c.unit == CovenantUnit.COUNT) totalCountSum += log.value
+                    if (c.unit == CovenantUnit.MINUTE) totalMinuteSum += log.value
                 }
-                if (log.qualityScore > 0) { qualSum += log.qualityScore; qualCount++ }
-                if (log.status == CovenantStatus.FAILED && log.causeTag.isNotBlank()) {
-                    causeCounts[log.causeTag] = (causeCounts[log.causeTag] ?: 0) + 1
+                if (log.qualityRating > 0) { qualSum += log.qualityRating; qualCount++ }
+                if (!isMet && log.triggerNote.isNotBlank()) {
+                    val causeKey = log.triggerNote.trim()
+                    causeCounts[causeKey] = (causeCounts[causeKey] ?: 0) + 1
                 }
             }
         }
@@ -657,7 +658,7 @@ fun StatsScreen(
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         Text(
-                                            s.taskTitle?.takeIf { it.isNotBlank() } ?: "جلسه تمرکز آزاد",
+                                            s.taskTitle.takeIf { it.isNotBlank() } ?: "جلسه تمرکز آزاد",
                                             style = MaterialTheme.typography.bodySmall,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis,
@@ -681,7 +682,7 @@ fun StatsScreen(
 
                 // Routine streaks
                 item {
-                    val routines = tasks.filter { it.recurrence != RecurrenceType.NONE }
+                    val routines = tasks.filter { it.repeatType != RepeatType.NONE }
                     Surface(
                         shape = RoundedCornerShape(cornerDp),
                         color = MaterialTheme.colorScheme.surface,

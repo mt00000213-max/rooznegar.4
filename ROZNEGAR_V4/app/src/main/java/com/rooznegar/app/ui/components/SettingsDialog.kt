@@ -35,6 +35,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import kotlin.math.max
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -250,6 +255,7 @@ fun SettingsDialog(
 
                                 // Header background photo selector (5 built-in + custom gallery!)
                                 val settingsCtx = LocalContext.current
+                                var pendingCropBitmap by remember { mutableStateOf<Bitmap?>(null) }
                                 val galleryLauncher = rememberLauncherForActivityResult(
                                     contract = ActivityResultContracts.GetContent()
                                 ) { uri ->
@@ -258,16 +264,33 @@ fun SettingsDialog(
                                             settingsCtx.contentResolver.openInputStream(uri)?.use { inp ->
                                                 val bmp = BitmapFactory.decodeStream(inp)
                                                 if (bmp != null) {
-                                                    val maxW = 1080
-                                                    val scale = if (bmp.width > maxW) maxW.toFloat() / bmp.width else 1f
-                                                    val scaled = if (scale < 1f) Bitmap.createScaledBitmap(bmp, (bmp.width * scale).toInt(), (bmp.height * scale).toInt(), true) else bmp
-                                                    val outFile = File(settingsCtx.filesDir, "header_bg.jpg")
-                                                    FileOutputStream(outFile).use { os -> scaled.compress(Bitmap.CompressFormat.JPEG, 82, os) }
-                                                    onUpdateSettings(settings.copy(headerBgPreset = "CUSTOM"))
+                                                    val maxSide = 1800
+                                                    val largest = max(bmp.width, bmp.height)
+                                                    val scaled = if (largest > maxSide) {
+                                                        val s = maxSide.toFloat() / largest
+                                                        Bitmap.createScaledBitmap(bmp, (bmp.width * s).toInt().coerceAtLeast(1), (bmp.height * s).toInt().coerceAtLeast(1), true)
+                                                    } else bmp
+                                                    pendingCropBitmap = scaled
                                                 }
                                             }
                                         } catch (_: Exception) {}
                                     }
+                                }
+                                pendingCropBitmap?.let { cropBmp ->
+                                    HeaderImageCropDialog(
+                                        source = cropBmp,
+                                        onCancel = { pendingCropBitmap = null },
+                                        onConfirm = { cropped ->
+                                            try {
+                                                val outFile = File(settingsCtx.filesDir, "header_bg.jpg")
+                                                FileOutputStream(outFile).use { os ->
+                                                    cropped.compress(Bitmap.CompressFormat.JPEG, 86, os)
+                                                }
+                                                onUpdateSettings(settings.copy(headerBgPreset = "CUSTOM"))
+                                            } catch (_: Exception) {}
+                                            pendingCropBitmap = null
+                                        }
+                                    )
                                 }
 
                                 HorizontalDivider()
@@ -1104,5 +1127,150 @@ private fun SettingSwitchRow(
             Text(subtitle, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Switch(checked = checked, onCheckedChange = onCheckedChange)
+    }
+}
+
+@Composable
+private fun HeaderImageCropDialog(
+    source: Bitmap,
+    onCancel: () -> Unit,
+    onConfirm: (Bitmap) -> Unit
+) {
+    val imgBitmap = remember(source) { source.asImageBitmap() }
+    var zoom by remember { mutableFloatStateOf(1f) }
+    var offsetX by remember { mutableFloatStateOf(0f) }
+    var offsetY by remember { mutableFloatStateOf(0f) }
+    var boxSize by remember { mutableStateOf(IntSize.Zero) }
+
+    // Base cover scale so the image always fills the fixed header frame
+    val baseScale = if (boxSize.width > 0 && boxSize.height > 0) {
+        max(
+            boxSize.width.toFloat() / source.width.toFloat(),
+            boxSize.height.toFloat() / source.height.toFloat()
+        )
+    } else 1f
+    val totalScale = baseScale * zoom
+    val scaledW = source.width * totalScale
+    val scaledH = source.height * totalScale
+    val maxOffX = ((scaledW - boxSize.width) / 2f).coerceAtLeast(0f)
+    val maxOffY = ((scaledH - boxSize.height) / 2f).coerceAtLeast(0f)
+
+    Dialog(
+        onDismissRequest = onCancel,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+            Surface(
+                modifier = Modifier.fillMaxWidth(0.94f),
+                shape = RoundedCornerShape(22.dp),
+                color = MaterialTheme.colorScheme.surface,
+                tonalElevation = 6.dp
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Text("برش و تنظیم کادر هدر", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                    Text(
+                        "عکس را با انگشت جابه‌جا یا زوم کنید تا قسمت دلخواه داخل کادر قرار بگیرد.",
+                        fontSize = 11.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .aspectRatio(1.9f)
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(Color(0xFF14110E))
+                            .border(1.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.85f), RoundedCornerShape(16.dp))
+                            .onSizeChanged { boxSize = it }
+                            .pointerInput(boxSize, baseScale) {
+                                detectTransformGestures { _, pan, gestureZoom, _ ->
+                                    val nz = (zoom * gestureZoom).coerceIn(1f, 3.5f)
+                                    val ns = baseScale * nz
+                                    val mx = ((source.width * ns - boxSize.width) / 2f).coerceAtLeast(0f)
+                                    val my = ((source.height * ns - boxSize.height) / 2f).coerceAtLeast(0f)
+                                    zoom = nz
+                                    offsetX = (offsetX + pan.x).coerceIn(-mx, mx)
+                                    offsetY = (offsetY + pan.y).coerceIn(-my, my)
+                                }
+                            },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Image(
+                            bitmap = imgBitmap,
+                            contentDescription = "پیش‌نمایش برش",
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .graphicsLayer {
+                                    scaleX = zoom
+                                    scaleY = zoom
+                                    translationX = offsetX.coerceIn(-maxOffX, maxOffX)
+                                    translationY = offsetY.coerceIn(-maxOffY, maxOffY)
+                                }
+                        )
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text("بزرگ‌نمایی", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Slider(
+                            value = zoom,
+                            onValueChange = { nz ->
+                                zoom = nz.coerceIn(1f, 3.5f)
+                                val ns = baseScale * zoom
+                                val mx = ((source.width * ns - boxSize.width) / 2f).coerceAtLeast(0f)
+                                val my = ((source.height * ns - boxSize.height) / 2f).coerceAtLeast(0f)
+                                offsetX = offsetX.coerceIn(-mx, mx)
+                                offsetY = offsetY.coerceIn(-my, my)
+                            },
+                            valueRange = 1f..3.5f,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        TextButton(onClick = { zoom = 1f; offsetX = 0f; offsetY = 0f }) {
+                            Text("بازنشانی", fontSize = 12.sp)
+                        }
+                        Spacer(modifier = Modifier.weight(1f))
+                        OutlinedButton(onClick = onCancel, shape = RoundedCornerShape(12.dp)) {
+                            Text("انصراف", fontSize = 12.sp)
+                        }
+                        Button(
+                            shape = RoundedCornerShape(12.dp),
+                            onClick = {
+                                val cropped = try {
+                                    if (boxSize.width > 0 && boxSize.height > 0 && totalScale > 0f) {
+                                        val cx = source.width / 2f - offsetX.coerceIn(-maxOffX, maxOffX) / totalScale
+                                        val cy = source.height / 2f - offsetY.coerceIn(-maxOffY, maxOffY) / totalScale
+                                        val cropW = (boxSize.width / totalScale).toInt().coerceIn(1, source.width)
+                                        val cropH = (boxSize.height / totalScale).toInt().coerceIn(1, source.height)
+                                        val left = (cx - cropW / 2f).toInt().coerceIn(0, source.width - cropW)
+                                        val top = (cy - cropH / 2f).toInt().coerceIn(0, source.height - cropH)
+                                        val raw = Bitmap.createBitmap(source, left, top, cropW, cropH)
+                                        Bitmap.createScaledBitmap(raw, 960, 506, true)
+                                    } else source
+                                } catch (_: Exception) {
+                                    source
+                                }
+                                onConfirm(cropped)
+                            }
+                        ) {
+                            Text("برش و ذخیره", fontSize = 12.sp)
+                        }
+                    }
+                }
+            }
+        }
     }
 }
