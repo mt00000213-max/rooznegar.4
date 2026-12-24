@@ -25,6 +25,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.animation.core.*
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Path
+import kotlin.math.sin
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -79,6 +85,7 @@ fun TodayScreen(
     todaySectionOrder: List<String> = DEFAULT_TODAY_SECTION_ORDER,
     headerBgPreset: String = "MOUNTAINS",
     headerBgScrimAlpha: Float = 0.42f,
+    headerBgAnimation: String = "BOTH",
     onOpenNotebooks: () -> Unit = {},
     onOpenAddTask: () -> Unit = {},
     tasks: List<TaskItem>,
@@ -255,6 +262,23 @@ fun TodayScreen(
             val remainingTasks = (totalCount - completedCount).coerceAtLeast(0)
 
             val builtInRes = when (headerBgPreset) {
+                "U1" -> R.drawable.header_bg_u1
+                "U2" -> R.drawable.header_bg_u2
+                "U3" -> R.drawable.header_bg_u3
+                "U4" -> R.drawable.header_bg_u4
+                "U5" -> R.drawable.header_bg_u5
+                "U6" -> R.drawable.header_bg_u6
+                "U7" -> R.drawable.header_bg_u7
+                "A1" -> R.drawable.header_bg_a1
+                "A2" -> R.drawable.header_bg_a2
+                "A3" -> R.drawable.header_bg_a3
+                "A4" -> R.drawable.header_bg_a4
+                "A5" -> R.drawable.header_bg_a5
+                "A6" -> R.drawable.header_bg_a6
+                "A7" -> R.drawable.header_bg_a7
+                "A8" -> R.drawable.header_bg_a8
+                "A9" -> R.drawable.header_bg_a9
+                "A10" -> R.drawable.header_bg_a10
                 "MOUNTAINS" -> R.drawable.header_bg_mountains
                 "SAGE" -> R.drawable.header_bg_sage
                 "TWILIGHT" -> R.drawable.header_bg_twilight
@@ -283,19 +307,40 @@ fun TodayScreen(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Box(modifier = Modifier.fillMaxWidth()) {
+                    val animActive = hasPhoto && headerBgAnimation != "OFF"
+                    val kbTransition = rememberInfiniteTransition(label = "kenBurns")
+                    val kbScale by kbTransition.animateFloat(
+                        initialValue = 1.0f,
+                        targetValue = 1.055f,
+                        animationSpec = infiniteRepeatable(tween(24000, easing = LinearEasing), RepeatMode.Reverse),
+                        label = "kbScale"
+                    )
+                    val kbTransX by kbTransition.animateFloat(
+                        initialValue = -8f,
+                        targetValue = 8f,
+                        animationSpec = infiniteRepeatable(tween(28000, easing = LinearEasing), RepeatMode.Reverse),
+                        label = "kbTransX"
+                    )
+                    val imgMod = if (animActive) {
+                        Modifier.matchParentSize().graphicsLayer {
+                            scaleX = kbScale
+                            scaleY = kbScale
+                            translationX = kbTransX
+                        }
+                    } else Modifier.matchParentSize()
                     if (customBitmap != null) {
                         Image(
                             bitmap = customBitmap,
                             contentDescription = null,
                             contentScale = ContentScale.Crop,
-                            modifier = Modifier.matchParentSize()
+                            modifier = imgMod
                         )
                     } else if (builtInRes != 0) {
                         Image(
                             painter = painterResource(builtInRes),
                             contentDescription = null,
                             contentScale = ContentScale.Crop,
-                            modifier = Modifier.matchParentSize()
+                            modifier = imgMod
                         )
                     }
                     if (hasPhoto) {
@@ -304,6 +349,12 @@ fun TodayScreen(
                                 .matchParentSize()
                                 .background(Color(0xFF1A1410).copy(alpha = headerBgScrimAlpha.coerceIn(0.15f, 0.78f)))
                         )
+                        if (animActive) {
+                            HeaderAtmosphereOverlay(
+                                mode = headerBgAnimation,
+                                modifier = Modifier.matchParentSize()
+                            )
+                        }
                     }
 
                     Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -1095,15 +1146,35 @@ fun TodayScreen(
                 }
             }
         } else {
-            items(sorted, key = { it.id }) { task ->
-                val lbl = task.labelId?.let { id -> labels.find { it.id == id } }
-                TaskCard(
-                    task = task, label = lbl, dateKey = todayKey,
-                    onToggleDone = { onToggleDone(task.id, todayKey) },
-                    onTogglePartial = { onTogglePartial(task.id, todayKey) },
-                    onToggleExcused = { onToggleExcused(task.id, todayKey) },
-                    onEdit = { onEditTask(task) }, onDelete = { onDeleteTask(task.id) }
-                )
+            item(key = "grouped_daily_tasks") {
+                Surface(
+                    shape = RoundedCornerShape(cornerDp),
+                    color = MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.55f)),
+                    tonalElevation = 0.5.dp,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        sorted.forEachIndexed { idx, task ->
+                            val lbl = task.labelId?.let { id -> labels.find { it.id == id } }
+                            TaskCard(
+                                task = task, label = lbl, dateKey = todayKey,
+                                onToggleDone = { onToggleDone(task.id, todayKey) },
+                                onTogglePartial = { onTogglePartial(task.id, todayKey) },
+                                onToggleExcused = { onToggleExcused(task.id, todayKey) },
+                                onEdit = { onEditTask(task) }, onDelete = { onDeleteTask(task.id) },
+                                inGroup = true
+                            )
+                            if (idx < sorted.lastIndex) {
+                                HorizontalDivider(
+                                    thickness = 0.5.dp,
+                                    color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f),
+                                    modifier = Modifier.padding(horizontal = 14.dp)
+                                )
+                            }
+                        }
+                    }
+                }
             }
         }
     }
@@ -1315,5 +1386,86 @@ private fun PrayerRow(prayerType: PrayerType, entry: PrayerEntry, onUpdate: (Pra
             }
         }
 
+    }
+}
+
+@Composable
+private fun HeaderAtmosphereOverlay(
+    mode: String,
+    modifier: Modifier = Modifier
+) {
+    val showClouds = mode == "CLOUDS" || mode == "BOTH"
+    val showBirds = mode == "BIRDS" || mode == "BOTH"
+    val inf = rememberInfiniteTransition(label = "headerAtmosphere")
+    val drift by inf.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(42000, easing = LinearEasing), RepeatMode.Restart),
+        label = "drift"
+    )
+    val birdPhase by inf.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(26000, easing = LinearEasing), RepeatMode.Restart),
+        label = "birdPhase"
+    )
+    val flap by inf.animateFloat(
+        initialValue = 0f,
+        targetValue = (2 * Math.PI).toFloat(),
+        animationSpec = infiniteRepeatable(tween(1400, easing = LinearEasing), RepeatMode.Restart),
+        label = "flap"
+    )
+
+    androidx.compose.foundation.Canvas(modifier = modifier) {
+        val w = size.width
+        val h = size.height
+
+        if (showClouds) {
+            val c1x = ((drift * 1.4f) % 1.4f - 0.2f) * w
+            val c2x = (((drift + 0.55f) * 1.25f) % 1.45f - 0.25f) * w
+            val c3x = (((drift + 0.25f) * 1.1f) % 1.4f - 0.2f) * w
+            drawOval(
+                color = Color.White.copy(alpha = 0.055f),
+                topLeft = Offset(c1x - w * 0.22f, h * 0.04f),
+                size = Size(w * 0.48f, h * 0.28f)
+            )
+            drawOval(
+                color = Color.White.copy(alpha = 0.045f),
+                topLeft = Offset(c2x - w * 0.26f, h * 0.14f),
+                size = Size(w * 0.56f, h * 0.30f)
+            )
+            drawOval(
+                color = Color.White.copy(alpha = 0.035f),
+                topLeft = Offset(c3x - w * 0.18f, h * 0.34f),
+                size = Size(w * 0.40f, h * 0.22f)
+            )
+        }
+
+        if (showBirds) {
+            val birds = listOf(
+                Triple(0f, 0.18f, 1.0f),
+                Triple(0.055f, 0.23f, 0.78f),
+                Triple(0.11f, 0.15f, 0.65f)
+            )
+            for ((offsetT, baseY, sc) in birds) {
+                val p = (birdPhase + offsetT) % 1.2f - 0.1f
+                if (p in -0.05f..1.05f) {
+                    val bx = p * w
+                    val by = baseY * h + sin((p * 6f + offsetT * 10f).toDouble()).toFloat() * 4f
+                    val wing = (6f * sc) + sin((flap + offsetT * 8f).toDouble()).toFloat() * (3.2f * sc)
+                    val span = 8.5f * sc
+                    val path = Path().apply {
+                        moveTo(bx - span, by - wing * 0.45f)
+                        quadraticTo(bx - span * 0.45f, by - wing, bx, by)
+                        quadraticTo(bx + span * 0.45f, by - wing, bx + span, by - wing * 0.45f)
+                    }
+                    drawPath(
+                        path = path,
+                        color = Color.White.copy(alpha = 0.38f),
+                        style = Stroke(width = 1.4f * sc, cap = StrokeCap.Round)
+                    )
+                }
+            }
+        }
     }
 }

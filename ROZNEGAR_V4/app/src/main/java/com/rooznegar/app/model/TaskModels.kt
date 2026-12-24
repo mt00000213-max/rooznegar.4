@@ -445,6 +445,7 @@ data class AppSettings(
     val surfaceWarmth: SurfaceWarmth = SurfaceWarmth.WARM,
     val headerBgPreset: String = "MOUNTAINS",
     val headerBgScrimAlpha: Float = 0.42f,
+    val headerBgAnimation: String = "BOTH",
     val appLockEnabled: Boolean = false,
     val appLockPin: String = "",
     val appLockScope: String = "ALL",

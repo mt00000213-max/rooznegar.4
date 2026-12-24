@@ -44,7 +44,8 @@ fun TaskCard(
     onTogglePartial: () -> Unit,
     onToggleExcused: (() -> Unit)? = null,
     onEdit: () -> Unit,
-    onDelete: () -> Unit
+    onDelete: () -> Unit,
+    inGroup: Boolean = false
 ) {
     val cornerDp = LocalCardCornerDp.current.dp
     val cardStyle = LocalCardStyle.current
@@ -81,10 +82,10 @@ fun TaskCard(
 
     Card(
         modifier = Modifier.fillMaxWidth().clickable { onEdit() },
-        shape = RoundedCornerShape(cornerDp),
-        border = borderStroke,
-        colors = CardDefaults.cardColors(containerColor = containerColor),
-        elevation = CardDefaults.cardElevation(defaultElevation = elevation)
+        shape = if (inGroup) RoundedCornerShape(0.dp) else RoundedCornerShape(cornerDp),
+        border = if (inGroup) null else borderStroke,
+        colors = CardDefaults.cardColors(containerColor = if (inGroup) (if (isDone) MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.28f) else Color.Transparent) else containerColor),
+        elevation = CardDefaults.cardElevation(defaultElevation = if (inGroup) 0.dp else elevation)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(start = 6.dp, end = 12.dp, top = vPad - 4.dp, bottom = vPad - 4.dp),

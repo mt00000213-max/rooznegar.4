@@ -102,7 +102,7 @@ fun SettingsDialog(
                     ) {
                         Column {
                             Text("تنظیمات روزنگار", fontWeight = FontWeight.Bold, fontSize = 18.sp)
-                            Text("نسخه ۱۱.۰ • دنج، مدرن و لوکس", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("نسخه ۱۲.۰ • دنج، مدرن و لوکس", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         IconButton(onClick = onDismiss, modifier = Modifier.size(32.dp)) {
                             Icon(Icons.Default.Close, contentDescription = "بستن")
@@ -120,7 +120,7 @@ fun SettingsDialog(
                             modifier = Modifier.fillMaxWidth().padding(4.dp),
                             horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
-                            listOf("ظاهر", "اعلان و جملات", "تقویم و صدا").forEachIndexed { idx, title ->
+                            listOf("ظاهر", "اعلان و جملات", "ابزار و امنیت").forEachIndexed { idx, title ->
                                 val active = selectedTab == idx
                                 Box(
                                     modifier = Modifier
@@ -274,6 +274,23 @@ fun SettingsDialog(
                                 Text("تصویر پس‌زمینه هدر امروز", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
                                 val bgOptions = listOf(
                                     Triple("NONE", "بدون عکس", 0),
+                                    Triple("U1", "ایستگاه برفی", R.drawable.header_bg_u1),
+                                    Triple("U2", "جاده تنها", R.drawable.header_bg_u2),
+                                    Triple("U3", "گل صخره", R.drawable.header_bg_u3),
+                                    Triple("U4", "ساحل مه", R.drawable.header_bg_u4),
+                                    Triple("U5", "نیمکت درخت", R.drawable.header_bg_u5),
+                                    Triple("U6", "تک‌درخت ابری", R.drawable.header_bg_u6),
+                                    Triple("U7", "دره مه‌آلود", R.drawable.header_bg_u7),
+                                    Triple("A1", "مسیر جنگل", R.drawable.header_bg_a1),
+                                    Triple("A2", "دریاچه مه", R.drawable.header_bg_a2),
+                                    Triple("A3", "درخت دشت", R.drawable.header_bg_a3),
+                                    Triple("A4", "کوهستان مه", R.drawable.header_bg_a4),
+                                    Triple("A5", "پنجره باران", R.drawable.header_bg_a5),
+                                    Triple("A6", "ساحل غروب", R.drawable.header_bg_a6),
+                                    Triple("A7", "کوچه فانوس", R.drawable.header_bg_a7),
+                                    Triple("A8", "دشت گندم", R.drawable.header_bg_a8),
+                                    Triple("A9", "نیمکت دره", R.drawable.header_bg_a9),
+                                    Triple("A10", "هلال شب", R.drawable.header_bg_a10),
                                     Triple("MOUNTAINS", "کوهستان", R.drawable.header_bg_mountains),
                                     Triple("SAGE", "مریم‌گلی", R.drawable.header_bg_sage),
                                     Triple("TWILIGHT", "غروب", R.drawable.header_bg_twilight),
@@ -338,6 +355,19 @@ fun SettingsDialog(
                                         onValueChange = { onUpdateSettings(settings.copy(headerBgScrimAlpha = it.coerceIn(0.15f, 0.78f))) },
                                         valueRange = 0.15f..0.78f
                                     )
+                                    Text("حرکت ظریف پس‌زمینه (میکروانیمیشن)", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        listOf("OFF" to "خاموش", "CLOUDS" to "ابر و مه", "BIRDS" to "پرنده", "BOTH" to "ترکیبی").forEach { (ak, al) ->
+                                            FilterChip(
+                                                selected = settings.headerBgAnimation == ak,
+                                                onClick = { onUpdateSettings(settings.copy(headerBgAnimation = ak)) },
+                                                label = { Text(al, fontSize = 11.sp) }
+                                            )
+                                        }
+                                    }
                                 }
 
                                 Text("حالت روشنایی", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)

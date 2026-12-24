@@ -4,7 +4,9 @@ import android.content.Intent
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -72,6 +74,7 @@ private fun formatNoteStamp(entry: NotebookEntry): String {
     return listOf(datePart, timePart).filter { it.isNotBlank() }.joinToString(" • ")
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun NotebooksDialog(
     notebooks: List<NotebookEntry>,
@@ -99,6 +102,11 @@ fun NotebooksDialog(
     var showArchived by remember { mutableStateOf(false) }
     var selectedTag by remember { mutableStateOf<String?>(null) }
     var gridView by remember { mutableStateOf(true) }
+    var selectMode by remember { mutableStateOf(false) }
+    var selectedIds by remember { mutableStateOf(setOf<String>()) }
+    var showBatchDeleteConfirm by remember { mutableStateOf(false) }
+    var showBatchTagDialog by remember { mutableStateOf(false) }
+    var batchTagDraft by remember { mutableStateOf("") }
 
     val allTags = remember(notebooks) {
         notebooks.mapNotNull { it.tag.trim().takeIf { t -> t.isNotBlank() } }.distinct().sorted()
@@ -428,34 +436,63 @@ fun NotebooksDialog(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Column {
-                                Text(
-                                    if (showArchived) "یادداشت‌های آرشیو" else "دفترچه یادداشت",
-                                    style = MaterialTheme.typography.headlineMedium,
-                                    fontWeight = FontWeight.Bold
-                                )
-                                Text(
-                                    "${TripleCalendar.toPersianDigits(filteredNotebooks.size)} یادداشت",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                IconButton(onClick = { gridView = !gridView }) {
-                                    Icon(
-                                        if (gridView) Icons.Default.ViewAgenda else Icons.Default.GridView,
-                                        contentDescription = "تغییر نما"
+                            if (selectMode) {
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    IconButton(onClick = { selectMode = false; selectedIds = emptySet() }) {
+                                        Icon(Icons.Default.Close, contentDescription = "لغو انتخاب")
+                                    }
+                                    Text(
+                                        "${TripleCalendar.toPersianDigits(selectedIds.size)} انتخاب‌شده",
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.Bold
                                     )
                                 }
-                                IconButton(onClick = { showArchived = !showArchived }) {
-                                    Icon(
-                                        Icons.Default.Inventory2,
-                                        contentDescription = "آرشیو",
-                                        tint = if (showArchived) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    TextButton(onClick = {
+                                        selectedIds = if (selectedIds.size == filteredNotebooks.size) emptySet()
+                                        else filteredNotebooks.map { it.id }.toSet()
+                                    }) {
+                                        Text(
+                                            if (selectedIds.size == filteredNotebooks.size && filteredNotebooks.isNotEmpty()) "لغو همه" else "انتخاب همه",
+                                            fontSize = 11.sp
+                                        )
+                                    }
+                                }
+                            } else {
+                                Column {
+                                    Text(
+                                        if (showArchived) "یادداشت‌های آرشیو" else "دفترچه یادداشت",
+                                        style = MaterialTheme.typography.headlineMedium,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    Text(
+                                        "${TripleCalendar.toPersianDigits(filteredNotebooks.size)} یادداشت",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
-                                IconButton(onClick = onDismiss) {
-                                    Icon(Icons.Default.Close, contentDescription = "بستن")
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    if (filteredNotebooks.isNotEmpty()) {
+                                        TextButton(onClick = { selectMode = true; selectedIds = emptySet() }) {
+                                            Text("انتخاب", fontSize = 12.sp)
+                                        }
+                                    }
+                                    IconButton(onClick = { gridView = !gridView }) {
+                                        Icon(
+                                            if (gridView) Icons.Default.ViewAgenda else Icons.Default.GridView,
+                                            contentDescription = "تغییر نما"
+                                        )
+                                    }
+                                    IconButton(onClick = { showArchived = !showArchived; selectMode = false; selectedIds = emptySet() }) {
+                                        Icon(
+                                            Icons.Default.Inventory2,
+                                            contentDescription = "آرشیو",
+                                            tint = if (showArchived) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                    IconButton(onClick = onDismiss) {
+                                        Icon(Icons.Default.Close, contentDescription = "بستن")
+                                    }
                                 }
                             }
                         }
@@ -500,23 +537,71 @@ fun NotebooksDialog(
 
                         Spacer(modifier = Modifier.height(10.dp))
 
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Button(
-                                onClick = { openEditor(null, checklist = false) },
+                        if (selectMode) {
+                            Surface(
                                 shape = RoundedCornerShape(14.dp),
-                                modifier = Modifier.weight(1f)
+                                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
+                                modifier = Modifier.fillMaxWidth()
                             ) {
-                                Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text("یادداشت جدید")
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 4.dp),
+                                    horizontalArrangement = Arrangement.SpaceEvenly,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    val hasSel = selectedIds.isNotEmpty()
+                                    val selList = notebooks.filter { it.id in selectedIds }
+                                    val allPinned = selList.isNotEmpty() && selList.all { it.isPinned }
+                                    TextButton(
+                                        enabled = hasSel,
+                                        onClick = {
+                                            selList.forEach { onSaveNotebook(it.copy(isPinned = !allPinned)) }
+                                            selectMode = false; selectedIds = emptySet()
+                                        }
+                                    ) {
+                                        Text(if (allPinned) "بی‌پین" else "پین", fontSize = 11.sp)
+                                    }
+                                    TextButton(
+                                        enabled = hasSel,
+                                        onClick = {
+                                            selList.forEach { onSaveNotebook(it.copy(isArchived = !showArchived)) }
+                                            selectMode = false; selectedIds = emptySet()
+                                        }
+                                    ) {
+                                        Text(if (showArchived) "خروج آرشیو" else "آرشیو", fontSize = 11.sp)
+                                    }
+                                    TextButton(
+                                        enabled = hasSel,
+                                        onClick = { batchTagDraft = ""; showBatchTagDialog = true }
+                                    ) {
+                                        Text("برچسب", fontSize = 11.sp)
+                                    }
+                                    TextButton(
+                                        enabled = hasSel,
+                                        onClick = { showBatchDeleteConfirm = true }
+                                    ) {
+                                        Text("حذف", fontSize = 11.sp, color = Color(0xFFC25B4A), fontWeight = FontWeight.Bold)
+                                    }
+                                }
                             }
-                            FilledTonalButton(
-                                onClick = { openEditor(null, checklist = true) },
-                                shape = RoundedCornerShape(14.dp)
-                            ) {
-                                Icon(Icons.Default.CheckBox, contentDescription = null, modifier = Modifier.size(18.dp))
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text("چک‌لیست")
+                        } else {
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Button(
+                                    onClick = { openEditor(null, checklist = false) },
+                                    shape = RoundedCornerShape(14.dp),
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text("یادداشت جدید")
+                                }
+                                FilledTonalButton(
+                                    onClick = { openEditor(null, checklist = true) },
+                                    shape = RoundedCornerShape(14.dp)
+                                ) {
+                                    Icon(Icons.Default.CheckBox, contentDescription = null, modifier = Modifier.size(18.dp))
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text("چک‌لیست")
+                                }
                             }
                         }
 
@@ -549,7 +634,17 @@ fun NotebooksDialog(
                                             ModernNoteCard(
                                                 entry = entry,
                                                 modifier = Modifier.weight(1f),
-                                                onClick = { openEditor(entry) },
+                                                isSelected = entry.id in selectedIds,
+                                                selectMode = selectMode,
+                                                onClick = {
+                                                    if (selectMode) {
+                                                        selectedIds = if (entry.id in selectedIds) selectedIds - entry.id else selectedIds + entry.id
+                                                    } else openEditor(entry)
+                                                },
+                                                onLongClick = {
+                                                    selectMode = true
+                                                    selectedIds = selectedIds + entry.id
+                                                },
                                                 onToggleChecklistLine = { lineIdx ->
                                                     val ls = entry.content.split("\n").toMutableList()
                                                     if (lineIdx in ls.indices) {
@@ -576,7 +671,17 @@ fun NotebooksDialog(
                                     ModernNoteCard(
                                         entry = entry,
                                         modifier = Modifier.fillMaxWidth(),
-                                        onClick = { openEditor(entry) },
+                                        isSelected = entry.id in selectedIds,
+                                        selectMode = selectMode,
+                                        onClick = {
+                                            if (selectMode) {
+                                                selectedIds = if (entry.id in selectedIds) selectedIds - entry.id else selectedIds + entry.id
+                                            } else openEditor(entry)
+                                        },
+                                        onLongClick = {
+                                            selectMode = true
+                                            selectedIds = selectedIds + entry.id
+                                        },
                                         onToggleChecklistLine = { lineIdx ->
                                             val ls = entry.content.split("\n").toMutableList()
                                             if (lineIdx in ls.indices) {
@@ -596,13 +701,85 @@ fun NotebooksDialog(
             }
         }
     }
+
+    if (showBatchDeleteConfirm) {
+        AlertDialog(
+            onDismissRequest = { showBatchDeleteConfirm = false },
+            title = { Text("حذف جمعی یادداشت‌ها", fontWeight = FontWeight.Bold) },
+            text = { Text("آیا از حذف ${TripleCalendar.toPersianDigits(selectedIds.size)} یادداشت انتخاب‌شده مطمئن هستید؟") },
+            confirmButton = {
+                Button(
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFC25B4A)),
+                    onClick = {
+                        selectedIds.toList().forEach { onDeleteNotebook(it) }
+                        showBatchDeleteConfirm = false
+                        selectMode = false
+                        selectedIds = emptySet()
+                    }
+                ) { Text("بله، حذف کن") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showBatchDeleteConfirm = false }) { Text("انصراف") }
+            }
+        )
+    }
+
+    if (showBatchTagDialog) {
+        AlertDialog(
+            onDismissRequest = { showBatchTagDialog = false },
+            title = { Text("تغییر برچسب جمعی", fontWeight = FontWeight.Bold) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = batchTagDraft,
+                        onValueChange = { batchTagDraft = it },
+                        label = { Text("نام برچسب جدید (خالی = حذف برچسب)") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    if (allTags.isNotEmpty()) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            allTags.forEach { t ->
+                                FilterChip(
+                                    selected = batchTagDraft == t,
+                                    onClick = { batchTagDraft = t },
+                                    label = { Text(t, fontSize = 11.sp) }
+                                )
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                Button(onClick = {
+                    val cleanTag = batchTagDraft.trim()
+                    notebooks.filter { it.id in selectedIds }.forEach {
+                        onSaveNotebook(it.copy(tag = cleanTag))
+                    }
+                    showBatchTagDialog = false
+                    selectMode = false
+                    selectedIds = emptySet()
+                }) { Text("اعمال") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showBatchTagDialog = false }) { Text("انصراف") }
+            }
+        )
+    }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun ModernNoteCard(
     entry: NotebookEntry,
     modifier: Modifier = Modifier,
+    isSelected: Boolean = false,
+    selectMode: Boolean = false,
     onClick: () -> Unit,
+    onLongClick: () -> Unit = {},
     onToggleChecklistLine: (Int) -> Unit
 ) {
     val accent = Color(entry.colorHex)
@@ -612,11 +789,14 @@ private fun ModernNoteCard(
     val stamp = formatNoteStamp(entry)
 
     Surface(
-        modifier = modifier.clickable { onClick() },
+        modifier = modifier.combinedClickable(onClick = onClick, onLongClick = onLongClick),
         shape = RoundedCornerShape(18.dp),
-        color = cardBg,
-        tonalElevation = 1.dp,
-        border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.7f))
+        color = if (isSelected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f) else cardBg,
+        tonalElevation = if (isSelected) 2.dp else 1.dp,
+        border = BorderStroke(
+            if (isSelected) 1.8.dp else 0.5.dp,
+            if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.7f)
+        )
     ) {
         Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(

@@ -20,6 +20,8 @@ import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Tune
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -77,7 +79,13 @@ fun CalendarScreen(
     }
     val cycleLen = settings.cycleLengthDays.coerceIn(24, 38)
 
-    Column(modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
+    LazyColumn(
+        modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
+        contentPadding = PaddingValues(bottom = 92.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        item(key = "calendar_top_block") {
+            Column(modifier = Modifier.fillMaxWidth()) {
         Spacer(modifier = Modifier.height(8.dp))
 
         Row(
@@ -114,17 +122,9 @@ fun CalendarScreen(
                 }
             }
 
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onOpenSearch, modifier = Modifier.size(34.dp)) {
-                    Icon(Icons.Default.Search, contentDescription = "جستجو", tint = MaterialTheme.colorScheme.primary)
-                }
-                IconButton(onClick = { showNotebooks = true }, modifier = Modifier.size(34.dp)) {
-                    Icon(Icons.Default.EditNote, contentDescription = "دفترچه یادداشت", tint = MaterialTheme.colorScheme.primary)
-                }
-                IconButton(onClick = {
-                    if (displayMonth == 12) { displayMonth = 1; displayYear += 1 } else displayMonth += 1
-                }, modifier = Modifier.size(34.dp)) { Icon(Icons.Default.ChevronLeft, contentDescription = "ماه بعد") }
-            }
+            IconButton(onClick = {
+                if (displayMonth == 12) { displayMonth = 1; displayYear += 1 } else displayMonth += 1
+            }) { Icon(Icons.Default.ChevronLeft, contentDescription = "ماه بعد") }
         }
 
         if (settings.womenCycleEnabled) {
@@ -381,40 +381,44 @@ fun CalendarScreen(
             }
         }
 
-        val dayNotesCount = remember(notebooks, selectedKey) { notebooks.count { !it.isArchived && it.createdDateKey == selectedKey } }
-        if (dayNotesCount > 0) {
-            TextButton(
-                onClick = { showNotebooks = true },
-                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 2.dp),
-                modifier = Modifier.align(Alignment.Start)
-            ) {
-                Icon(Icons.Default.EditNote, contentDescription = null, modifier = Modifier.size(16.dp))
-                Spacer(modifier = Modifier.width(4.dp))
-                Text("${TripleCalendar.toPersianDigits(dayNotesCount)} یادداشت در این روز", fontSize = 12.sp)
             }
         }
 
-        Spacer(modifier = Modifier.height(6.dp))
-
         if (dayTasks.isEmpty()) {
-            Box(modifier = Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
-                Text("وظیفه‌ای برای این روز ثبت نشده است", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+            item(key = "calendar_empty_tasks") {
+                Box(modifier = Modifier.fillMaxWidth().padding(vertical = 32.dp), contentAlignment = Alignment.Center) {
+                    Text("وظیفه‌ای برای این روز ثبت نشده است", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+                }
             }
         } else {
-            LazyColumn(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-                contentPadding = PaddingValues(bottom = 84.dp)
-            ) {
-                items(dayTasks, key = { it.id }) { task ->
-                    val lbl = task.labelId?.let { id -> labels.find { it.id == id } }
-                    TaskCard(
-                        task = task, label = lbl, dateKey = selectedKey,
-                        onToggleDone = { onToggleDone(task.id, selectedKey) },
-                        onTogglePartial = { onTogglePartial(task.id, selectedKey) },
-                        onToggleExcused = { onToggleExcused(task.id, selectedKey) },
-                        onEdit = { onEditTask(task) }, onDelete = { onDeleteTask(task.id) }
-                    )
+            item(key = "calendar_grouped_tasks") {
+                Surface(
+                    shape = RoundedCornerShape(18.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.55f)),
+                    tonalElevation = 0.5.dp,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        dayTasks.forEachIndexed { idx, task ->
+                            val lbl = task.labelId?.let { id -> labels.find { it.id == id } }
+                            TaskCard(
+                                task = task, label = lbl, dateKey = selectedKey,
+                                onToggleDone = { onToggleDone(task.id, selectedKey) },
+                                onTogglePartial = { onTogglePartial(task.id, selectedKey) },
+                                onToggleExcused = { onToggleExcused(task.id, selectedKey) },
+                                onEdit = { onEditTask(task) }, onDelete = { onDeleteTask(task.id) },
+                                inGroup = true
+                            )
+                            if (idx < dayTasks.lastIndex) {
+                                HorizontalDivider(
+                                    thickness = 0.5.dp,
+                                    color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f),
+                                    modifier = Modifier.padding(horizontal = 14.dp)
+                                )
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -475,7 +479,8 @@ private fun CalendarToolsBottomSheet(
     var tab by remember { mutableIntStateOf(0) } // 0 = برو به تاریخ, 1 = تبدیل تاریخ
     var jYear by remember { mutableStateOf(initialDate.year.toString()) }
     var jMonth by remember { mutableIntStateOf(initialDate.month) }
-    var jDay by remember { mutableIntStateOf(initialDate.day) }
+    var jDayText by remember { mutableStateOf(initialDate.day.toString()) }
+    var monthMenuOpen by remember { mutableStateOf(false) }
 
     var convMode by remember { mutableIntStateOf(0) } // 0=شمسی, 1=میلادی, 2=قمری
     var cYear by remember { mutableStateOf(initialDate.year.toString()) }
@@ -497,7 +502,7 @@ private fun CalendarToolsBottomSheet(
             if (tab == 0) {
                 val parsedYear = (jYear.toIntOrNull() ?: initialDate.year).coerceIn(1350, 1450)
                 val maxDay = TripleCalendar.jalaliMonthLength(parsedYear, jMonth)
-                val safeDay = jDay.coerceIn(1, maxDay)
+                val safeDay = (jDayText.toIntOrNull() ?: initialDate.day).coerceIn(1, maxDay)
                 val previewDate = CalendarDate(parsedYear, jMonth, safeDay)
                 val previewTriple = TripleCalendar.getTripleInfo(previewDate, hijriOffsetDays)
                 val previewOccs = PersianOccasions.getOccasions(previewTriple.jalali, previewTriple.hijri, previewTriple.gregorian, true, true)
@@ -506,16 +511,36 @@ private fun CalendarToolsBottomSheet(
                     OutlinedTextField(
                         value = jYear,
                         onValueChange = { if (it.length <= 4 && it.all { ch -> ch.isDigit() }) jYear = it },
-                        label = { Text("سال (۱۳۵۰ تا ۱۴۵۰)") },
+                        label = { Text("سال") },
                         singleLine = true,
-                        modifier = Modifier.weight(1.2f)
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        modifier = Modifier.weight(1.1f)
                     )
-                    OutlinedButton(onClick = { jMonth = if (jMonth == 12) 1 else jMonth + 1 }, modifier = Modifier.weight(1f)) {
-                        Text(TripleCalendar.jalaliMonths[jMonth - 1], fontSize = 12.sp)
+                    Box(modifier = Modifier.weight(1.1f)) {
+                        OutlinedButton(
+                            onClick = { monthMenuOpen = true },
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier.fillMaxWidth().height(52.dp)
+                        ) {
+                            Text(TripleCalendar.jalaliMonths[jMonth - 1], fontSize = 12.sp, maxLines = 1)
+                        }
+                        DropdownMenu(expanded = monthMenuOpen, onDismissRequest = { monthMenuOpen = false }) {
+                            TripleCalendar.jalaliMonths.forEachIndexed { idx, name ->
+                                DropdownMenuItem(
+                                    text = { Text(name) },
+                                    onClick = { jMonth = idx + 1; monthMenuOpen = false }
+                                )
+                            }
+                        }
                     }
-                    OutlinedButton(onClick = { jDay = if (safeDay >= maxDay) 1 else safeDay + 1 }, modifier = Modifier.weight(0.7f)) {
-                        Text(TripleCalendar.toPersianDigits(safeDay), fontSize = 12.sp)
-                    }
+                    OutlinedTextField(
+                        value = jDayText,
+                        onValueChange = { if (it.length <= 2 && it.all { ch -> ch.isDigit() }) jDayText = it },
+                        label = { Text("روز") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        modifier = Modifier.weight(0.8f)
+                    )
                 }
 
                 Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f), modifier = Modifier.fillMaxWidth()) {
@@ -561,9 +586,9 @@ private fun CalendarToolsBottomSheet(
                     }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(value = cYear, onValueChange = { if (it.length <= 4 && it.all { ch -> ch.isDigit() }) cYear = it }, label = { Text("سال") }, singleLine = true, modifier = Modifier.weight(1.2f))
-                    OutlinedTextField(value = cMonth, onValueChange = { if (it.length <= 2 && it.all { ch -> ch.isDigit() }) cMonth = it }, label = { Text("ماه") }, singleLine = true, modifier = Modifier.weight(0.8f))
-                    OutlinedTextField(value = cDay, onValueChange = { if (it.length <= 2 && it.all { ch -> ch.isDigit() }) cDay = it }, label = { Text("روز") }, singleLine = true, modifier = Modifier.weight(0.8f))
+                    OutlinedTextField(value = cYear, onValueChange = { if (it.length <= 4 && it.all { ch -> ch.isDigit() }) cYear = it }, label = { Text("سال") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.weight(1.2f))
+                    OutlinedTextField(value = cMonth, onValueChange = { if (it.length <= 2 && it.all { ch -> ch.isDigit() }) cMonth = it }, label = { Text("ماه") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.weight(0.8f))
+                    OutlinedTextField(value = cDay, onValueChange = { if (it.length <= 2 && it.all { ch -> ch.isDigit() }) cDay = it }, label = { Text("روز") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.weight(0.8f))
                 }
                 val y = cYear.toIntOrNull()
                 val m = cMonth.toIntOrNull()

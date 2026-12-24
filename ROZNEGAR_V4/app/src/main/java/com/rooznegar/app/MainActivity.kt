@@ -309,6 +309,7 @@ fun RoozNegarApp(
                     todaySectionOrder = settings.todaySectionOrder,
                     headerBgPreset = settings.headerBgPreset,
                     headerBgScrimAlpha = settings.headerBgScrimAlpha,
+                    headerBgAnimation = settings.headerBgAnimation,
                     onOpenNotebooks = { showGlobalNotebooks = true },
                     onOpenAddTask = {
                         editingTask = null

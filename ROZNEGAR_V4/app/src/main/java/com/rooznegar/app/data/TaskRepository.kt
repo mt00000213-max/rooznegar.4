@@ -249,6 +249,37 @@ class TaskRepository(private val context: Context) {
         save()
     }
 
+    fun batchDeleteNotebooks(ids: Set<String>) {
+        if (ids.isEmpty()) return
+        _notebooks.value = _notebooks.value.filterNot { it.id in ids }
+        save()
+    }
+
+    fun batchPinNotebooks(ids: Set<String>, pinned: Boolean) {
+        if (ids.isEmpty()) return
+        _notebooks.value = _notebooks.value.map {
+            if (it.id in ids) it.copy(isPinned = pinned) else it
+        }
+        save()
+    }
+
+    fun batchArchiveNotebooks(ids: Set<String>, archived: Boolean) {
+        if (ids.isEmpty()) return
+        _notebooks.value = _notebooks.value.map {
+            if (it.id in ids) it.copy(isArchived = archived) else it
+        }
+        save()
+    }
+
+    fun batchTagNotebooks(ids: Set<String>, tag: String) {
+        if (ids.isEmpty()) return
+        val clean = tag.trim()
+        _notebooks.value = _notebooks.value.map {
+            if (it.id in ids) it.copy(tag = clean) else it
+        }
+        save()
+    }
+
     private fun computeProjectTaskEndDateKey(project: ProjectItem, task: TaskItem, anchorDate: CalendarDate): String {
         val anchorKey = anchorDate.toKey()
         val anchorJdn = TripleCalendar.jalaliToJdn(anchorDate.year, anchorDate.month, anchorDate.day)
@@ -869,6 +900,7 @@ class TaskRepository(private val context: Context) {
             put("surfaceWarmth", s.surfaceWarmth.name)
             put("headerBgPreset", s.headerBgPreset)
             put("headerBgScrimAlpha", s.headerBgScrimAlpha.toDouble())
+                put("headerBgAnimation", s.headerBgAnimation)
             put("appLockEnabled", s.appLockEnabled)
             put("appLockPin", s.appLockPin)
             put("appLockScope", s.appLockScope)
@@ -1179,6 +1211,7 @@ class TaskRepository(private val context: Context) {
                     surfaceWarmth = SurfaceWarmth.entries.find { it.name == s.optString("surfaceWarmth") } ?: SurfaceWarmth.WARM,
                     headerBgPreset = s.optString("headerBgPreset", "MOUNTAINS"),
                     headerBgScrimAlpha = s.optDouble("headerBgScrimAlpha", 0.42).toFloat().coerceIn(0.1f, 0.8f),
+                    headerBgAnimation = s.optString("headerBgAnimation", "BOTH"),
                     appLockEnabled = s.optBoolean("appLockEnabled", false),
                     appLockPin = s.optString("appLockPin", ""),
                     appLockScope = s.optString("appLockScope", "ALL"),
