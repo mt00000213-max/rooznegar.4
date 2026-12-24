@@ -37,6 +37,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import kotlin.math.max
 import androidx.compose.ui.unit.IntSize
+import kotlin.math.roundToInt
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.foundation.gestures.detectTransformGestures
@@ -77,9 +80,10 @@ fun SettingsDialog(
     onImportBackup: () -> Unit,
     onStartTour: () -> Unit,
     onOpenPrayerSettings: () -> Unit,
+    initialTab: Int = 0,
     onDismiss: () -> Unit
 ) {
-    var selectedTab by remember { mutableIntStateOf(0) }
+    var selectedTab by remember(initialTab) { mutableIntStateOf(initialTab.coerceIn(0, 2)) }
     var newQuote by remember { mutableStateOf("") }
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
@@ -294,7 +298,7 @@ fun SettingsDialog(
                                 }
 
                                 HorizontalDivider()
-                                Text("تصویر پس‌زمینه هدر امروز", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                                Text("تصویر پس‌زمینه سربرگ امروز", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
                                 val bgOptions = listOf(
                                     Triple("NONE", "بدون عکس", 0),
                                     Triple("U1", "ایستگاه برفی", R.drawable.header_bg_u1),
@@ -383,7 +387,7 @@ fun SettingsDialog(
                                         modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                                     ) {
-                                        listOf("OFF" to "خاموش", "CLOUDS" to "ابر و مه", "BIRDS" to "پرنده", "BOTH" to "ترکیبی").forEach { (ak, al) ->
+                                        listOf("OFF" to "ثابت (خاموش)", "SOFT" to "حرکت ملایم متناسب با عکس").forEach { (ak, al) ->
                                             FilterChip(
                                                 selected = settings.headerBgAnimation == ak,
                                                 onClick = { onUpdateSettings(settings.copy(headerBgAnimation = ak)) },
@@ -578,7 +582,7 @@ fun SettingsDialog(
                                 )
 
                                 SettingSwitchRow(
-                                    title = "گرادیان رنگی هدر امروز",
+                                    title = "گرادیان رنگی سربرگ امروز",
                                     subtitle = "ترکیب دو رنگ لطیف در کارت بالای صفحه امروز",
                                     checked = settings.headerGradient,
                                     onCheckedChange = { onUpdateSettings(settings.copy(headerGradient = it)) }
@@ -1170,17 +1174,21 @@ private fun HeaderImageCropDialog(
                     modifier = Modifier.padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Text("برش و تنظیم کادر هدر", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                    Text("برش و تنظیم کادر سربرگ", fontWeight = FontWeight.Bold, fontSize = 16.sp)
                     Text(
                         "عکس را با انگشت جابه‌جا یا زوم کنید تا قسمت دلخواه داخل کادر قرار بگیرد.",
                         fontSize = 11.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
 
+                    val density = LocalDensity.current
+                    val clampedX = offsetX.coerceIn(-maxOffX, maxOffX)
+                    val clampedY = offsetY.coerceIn(-maxOffY, maxOffY)
+
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .aspectRatio(1.9f)
+                            .aspectRatio(2.0f)
                             .clip(RoundedCornerShape(16.dp))
                             .background(Color(0xFF14110E))
                             .border(1.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.85f), RoundedCornerShape(16.dp))
@@ -1198,19 +1206,19 @@ private fun HeaderImageCropDialog(
                             },
                         contentAlignment = Alignment.Center
                     ) {
-                        Image(
-                            bitmap = imgBitmap,
-                            contentDescription = "پیش‌نمایش برش",
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .graphicsLayer {
-                                    scaleX = zoom
-                                    scaleY = zoom
-                                    translationX = offsetX.coerceIn(-maxOffX, maxOffX)
-                                    translationY = offsetY.coerceIn(-maxOffY, maxOffY)
-                                }
-                        )
+                        if (boxSize.width > 0 && boxSize.height > 0) {
+                            Image(
+                                bitmap = imgBitmap,
+                                contentDescription = "پیش‌نمایش برش",
+                                contentScale = ContentScale.FillBounds,
+                                modifier = Modifier
+                                    .requiredSize(
+                                        width = with(density) { scaledW.toDp() },
+                                        height = with(density) { scaledH.toDp() }
+                                    )
+                                    .offset { IntOffset(clampedX.roundToInt(), clampedY.roundToInt()) }
+                            )
+                        }
                     }
 
                     Row(
@@ -1258,7 +1266,7 @@ private fun HeaderImageCropDialog(
                                         val left = (cx - cropW / 2f).toInt().coerceIn(0, source.width - cropW)
                                         val top = (cy - cropH / 2f).toInt().coerceIn(0, source.height - cropH)
                                         val raw = Bitmap.createBitmap(source, left, top, cropW, cropH)
-                                        Bitmap.createScaledBitmap(raw, 960, 506, true)
+                                        Bitmap.createScaledBitmap(raw, 960, 480, true)
                                     } else source
                                 } catch (_: Exception) {
                                     source

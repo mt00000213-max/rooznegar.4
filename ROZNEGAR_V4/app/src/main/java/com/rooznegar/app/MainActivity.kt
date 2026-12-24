@@ -148,6 +148,7 @@ fun RoozNegarApp(
     var editingTask by remember { mutableStateOf<TaskItem?>(null) }
     var dialogTargetDate by remember { mutableStateOf(today) }
     var showSettings by remember { mutableStateOf(false) }
+    var settingsInitialTab by remember { mutableIntStateOf(0) }
     var showDeepWorkDialog by remember { mutableStateOf(false) }
     var showGlobalSearch by remember { mutableStateOf(false) }
     var showOnboardingTour by remember { mutableStateOf(!settings.hasSeenOnboarding) }
@@ -379,7 +380,7 @@ fun RoozNegarApp(
                             }
                         }
                     },
-                    onOpenSettings = { showSettings = true }
+                    onOpenSettings = { settingsInitialTab = 0; showSettings = true }
                 )
                 1 -> CalendarScreen(
                     today = today,
@@ -540,6 +541,7 @@ fun RoozNegarApp(
                     Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
                 }
             },
+            initialTab = settingsInitialTab,
             onDismiss = { showSettings = false }
         )
     }
@@ -564,6 +566,7 @@ fun RoozNegarApp(
                 currentTab = 1
             },
             onOpenKhodNegar = { currentTab = 2 },
+            onOpenSettingsTab = { tab -> settingsInitialTab = tab; showSettings = true },
             onDismiss = { showGlobalSearch = false }
         )
     }

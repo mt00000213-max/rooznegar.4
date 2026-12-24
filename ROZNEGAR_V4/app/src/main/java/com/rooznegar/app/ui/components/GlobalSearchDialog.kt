@@ -44,7 +44,8 @@ private enum class SearchScope(val labelFa: String) {
     NOTEBOOKS("یادداشت‌ها"),
     OCCASIONS("مناسبت‌ها"),
     PROJECTS("پروژه‌ها"),
-    KHODNEGAR("خودنگار")
+    KHODNEGAR("خودنگار"),
+    SETTINGS("تنظیمات")
 }
 
 private data class SearchResultItem(
@@ -56,7 +57,8 @@ private data class SearchResultItem(
     val badgeColor: Color,
     val icon: ImageVector,
     val jumpDate: CalendarDate? = null,
-    val task: TaskItem? = null
+    val task: TaskItem? = null,
+    val settingsTab: Int? = null
 )
 
 @Composable
@@ -72,6 +74,7 @@ fun GlobalSearchDialog(
     onSelectTask: (TaskItem) -> Unit,
     onJumpToDate: (CalendarDate) -> Unit,
     onOpenKhodNegar: () -> Unit,
+    onOpenSettingsTab: (Int) -> Unit = {},
     onDismiss: () -> Unit
 ) {
     var query by remember { mutableStateOf("") }
@@ -98,6 +101,43 @@ fun GlobalSearchDialog(
     val results = remember(query, scope, tasks, labels, notebooks, projects, covenants, muraqabahNotes, yearOccasions) {
         val q = query.trim()
         val out = mutableListOf<SearchResultItem>()
+
+        if (scope == SearchScope.ALL || scope == SearchScope.SETTINGS) {
+            val settingsIndex = listOf(
+                Triple("تم و رنگ‌بندی برنامه", "ظاهر، پیش‌تنظیم، رنگ، پالت، روشن، تاریک، شب، روز", 0),
+                Triple("گرمی سطوح و تراکم چیدمان", "گرم، سرد، خنثی، دنج، متعادل، فشرده، کارت، فاصله", 0),
+                Triple("تصویر پس‌زمینه سربرگ امروز", "عکس، گالری، برش، کراپ، منظره، والپیپر، تیرگی، لایه", 0),
+                Triple("حرکت ملایم پس‌زمینه سربرگ", "انیمیشن، متحرک، ثابت، خاموش", 0),
+                Triple("فونت و اندازه متن", "قلم، اندازه، ریز، درشت، مقیاس، وزیرمتن", 0),
+                Triple("نام و شعار صفحه امروز", "سلام، نام، لقب، شعار", 0),
+                Triple("ترتیب بخش‌های صفحه امروز", "چیدمان، نمایش، جابه‌جایی، مرتب‌سازی، کار عمیق، پروژه‌ها", 0),
+                Triple("صفحه شروع برنامه", "شروع، تب پیش‌فرض، امروز، تقویم، آمار، خودنگار", 0),
+                Triple("اعلان‌ها و صدا", "نوتیف، یادآور، صدا، تیک، ویبره، تست اعلان، سکوت", 1),
+                Triple("جملات معنوی روزانه", "سخن، جمله، امام، شهید، معنوی، تصادفی، بسته", 1),
+                Triple("جملات انگیزشی شخصی", "انگیزشی، دلخواه، نقل‌قول، افزودن جمله", 1),
+                Triple("اوقات شرعی و شهر", "نماز، اذان، صبح، ظهر، غروب، مغرب، نیمه‌شب، افق، شهر", 2),
+                Triple("تنظیم اختلاف روز قمری", "قمری، هلال، هجری، اختلاف", 2),
+                Triple("قفل برنامه و امنیت", "رمز، پین، قفل، خصوصی، یادداشت، خودنگار، اثر انگشت", 2),
+                Triple("پشتیبان‌گیری و بازیابی", "بکاپ، پشتیبان، بازیابی، ذخیره، اکسل، json، فایل", 2),
+                Triple("تقویم بانوان و راهنمای شروع", "بانوان، چرخه، تور، راهنما، آموزش", 2)
+            )
+            settingsIndex.forEachIndexed { idx, (title, keywords, tabIdx) ->
+                if (q.isEmpty() || title.contains(q, true) || keywords.contains(q, true)) {
+                    out.add(
+                        SearchResultItem(
+                            id = "setting_$idx",
+                            scope = SearchScope.SETTINGS,
+                            title = title,
+                            subtitle = when (tabIdx) { 0 -> "تنظیمات ← ظاهر"; 1 -> "تنظیمات ← اعلان و جملات"; else -> "تنظیمات ← ابزار و امنیت" },
+                            badge = "تنظیمات",
+                            badgeColor = Color(0xFF475569),
+                            icon = Icons.Default.Settings,
+                            settingsTab = tabIdx
+                        )
+                    )
+                }
+            }
+        }
 
         if (scope == SearchScope.ALL || scope == SearchScope.TASKS) {
             tasks.filter { t ->
@@ -311,6 +351,10 @@ fun GlobalSearchDialog(
                                                 item.scope == SearchScope.KHODNEGAR -> {
                                                     onDismiss()
                                                     onOpenKhodNegar()
+                                                }
+                                                item.scope == SearchScope.SETTINGS && item.settingsTab != null -> {
+                                                    onDismiss()
+                                                    onOpenSettingsTab(item.settingsTab)
                                                 }
                                             }
                                         },

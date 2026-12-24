@@ -50,6 +50,11 @@ import com.rooznegar.app.ui.components.AddEditProjectDialog
 import com.rooznegar.app.ui.components.LabelFilterRow
 import com.rooznegar.app.ui.components.TaskCard
 import android.graphics.BitmapFactory
+import android.graphics.ImageDecoder
+import android.graphics.drawable.AnimatedImageDrawable
+import android.os.Build
+import android.widget.ImageView
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
@@ -250,15 +255,20 @@ fun TodayScreen(
             val animProgress by animateFloatAsState(targetValue = progressTarget, animationSpec = tween(420), label = "heroRing")
             val pct = (progressTarget * 100f).roundToInt()
             val primaryCol = MaterialTheme.colorScheme.primary
-            val hour = nowMinutes / 60
-            val greetingBase = when {
-                hour < 5 -> "شب خوش"
-                hour < 12 -> "صبح بخیر"
-                hour < 17 -> "روز بخیر"
-                hour < 20 -> "عصر بخیر"
-                else -> "شب بخیر"
+            val midMin = ((prayerTimes.midnightMinutes % 1440) + 1440) % 1440
+            val isSahar = if (midMin < prayerTimes.fajrMinutes) {
+                nowMinutes in midMin until prayerTimes.fajrMinutes
+            } else {
+                nowMinutes >= midMin || nowMinutes < prayerTimes.fajrMinutes
             }
-            val greeting = if (userName.isNotBlank()) "$greetingBase، ${userName.trim()}" else greetingBase
+            val greetingBase = when {
+                isSahar -> "سحر به‌خیر"
+                nowMinutes < 11 * 60 -> "صبح به‌خیر"
+                nowMinutes < 15 * 60 -> "ظهر به‌خیر"
+                nowMinutes < prayerTimes.maghribMinutes -> "عصر به‌خیر"
+                else -> "شب به‌خیر"
+            }
+            val greeting = if (userName.isNotBlank()) "$greetingBase، ${userName.trim()}!" else "$greetingBase!"
             val remainingTasks = (totalCount - completedCount).coerceAtLeast(0)
 
             val builtInRes = when (headerBgPreset) {
@@ -292,6 +302,17 @@ fun TodayScreen(
                     if (f.exists()) try { BitmapFactory.decodeFile(f.absolutePath)?.asImageBitmap() } catch (_: Exception) { null } else null
                 } else null
             }
+            val animWebpRes = when (headerBgPreset) {
+                "U1" -> R.drawable.header_anim_u1
+                "U2" -> R.drawable.header_anim_u2
+                "U3" -> R.drawable.header_anim_u3
+                "U4" -> R.drawable.header_anim_u4
+                "U5" -> R.drawable.header_anim_u5
+                "U6" -> R.drawable.header_anim_u6
+                "U7" -> R.drawable.header_anim_u7
+                else -> 0
+            }
+            val useAnimatedWebp = animWebpRes != 0 && headerBgAnimation != "OFF" && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
             val hasPhoto = builtInRes != 0 || customBitmap != null
             val fgMain = if (hasPhoto) Color.White else MaterialTheme.colorScheme.onSurface
             val fgSub = if (hasPhoto) Color.White.copy(alpha = 0.86f) else MaterialTheme.colorScheme.onSurfaceVariant
@@ -306,34 +327,92 @@ fun TodayScreen(
                 border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outline.copy(alpha = if (hasPhoto) 0.15f else 0.7f)),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Box(modifier = Modifier.fillMaxWidth()) {
+                Box(modifier = Modifier.fillMaxWidth().heightIn(min = if (hasPhoto) 204.dp else 0.dp)) {
                     val animActive = hasPhoto && headerBgAnimation != "OFF"
-                    val kbTransition = rememberInfiniteTransition(label = "kenBurns")
+                    // Scene-specific subtle optical motion (no fake floating shapes)
+                    val isWindScene = headerBgPreset in setOf("U5", "U6", "A3", "A8")
+                    val isHorizonScene = headerBgPreset in setOf("U4", "U7", "A2", "A4", "A6", "A9", "MOUNTAINS", "SAGE")
+                    val isWarmLightScene = headerBgPreset in setOf("A5", "A7", "A10", "AMBER", "TWILIGHT")
+
+                    val kbTransition = rememberInfiniteTransition(label = "sceneMotion")
                     val kbScale by kbTransition.animateFloat(
-                        initialValue = 1.0f,
-                        targetValue = 1.055f,
-                        animationSpec = infiniteRepeatable(tween(24000, easing = LinearEasing), RepeatMode.Reverse),
+                        initialValue = if (isHorizonScene) 1.03f else 1.01f,
+                        targetValue = if (isWindScene) 1.045f else 1.065f,
+                        animationSpec = infiniteRepeatable(
+                            tween(if (isWindScene) 11000 else 22000, easing = FastOutSlowInEasing),
+                            RepeatMode.Reverse
+                        ),
                         label = "kbScale"
                     )
                     val kbTransX by kbTransition.animateFloat(
-                        initialValue = -8f,
-                        targetValue = 8f,
-                        animationSpec = infiniteRepeatable(tween(28000, easing = LinearEasing), RepeatMode.Reverse),
+                        initialValue = if (isHorizonScene) -14f else if (isWindScene) -5f else -6f,
+                        targetValue = if (isHorizonScene) 14f else if (isWindScene) 5f else 6f,
+                        animationSpec = infiniteRepeatable(
+                            tween(if (isHorizonScene) 28000 else if (isWindScene) 9500 else 24000, easing = FastOutSlowInEasing),
+                            RepeatMode.Reverse
+                        ),
                         label = "kbTransX"
                     )
-                    val imgMod = if (animActive) {
+                    val kbTransY by kbTransition.animateFloat(
+                        initialValue = -3f,
+                        targetValue = 3f,
+                        animationSpec = infiniteRepeatable(
+                            tween(if (isWindScene) 13000 else 26000, easing = FastOutSlowInEasing),
+                            RepeatMode.Reverse
+                        ),
+                        label = "kbTransY"
+                    )
+                    val warmShimmer by kbTransition.animateFloat(
+                        initialValue = 0.0f,
+                        targetValue = if (isWarmLightScene) 0.11f else 0.0f,
+                        animationSpec = infiniteRepeatable(tween(4200, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+                        label = "warmShimmer"
+                    )
+
+                    val imgMod = if (animActive && !useAnimatedWebp) {
                         Modifier.matchParentSize().graphicsLayer {
                             scaleX = kbScale
                             scaleY = kbScale
                             translationX = kbTransX
+                            translationY = kbTransY
                         }
                     } else Modifier.matchParentSize()
+
                     if (customBitmap != null) {
                         Image(
                             bitmap = customBitmap,
                             contentDescription = null,
                             contentScale = ContentScale.Crop,
                             modifier = imgMod
+                        )
+                    } else if (useAnimatedWebp) {
+                        AndroidView(
+                            modifier = Modifier.matchParentSize(),
+                            factory = { viewCtx ->
+                                ImageView(viewCtx).apply {
+                                    scaleType = ImageView.ScaleType.CENTER_CROP
+                                }
+                            },
+                            update = { imageView ->
+                                if (imageView.tag != animWebpRes) {
+                                    imageView.tag = animWebpRes
+                                    try {
+                                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                                            val source = ImageDecoder.createSource(imageView.resources, animWebpRes)
+                                            val drawable = ImageDecoder.decodeDrawable(source)
+                                            imageView.setImageDrawable(drawable)
+                                            if (drawable is AnimatedImageDrawable) {
+                                                drawable.repeatCount = AnimatedImageDrawable.REPEAT_INFINITE
+                                                drawable.start()
+                                            }
+                                        } else {
+                                            imageView.setImageResource(builtInRes)
+                                        }
+                                    } catch (_: Exception) {
+                                        imageView.setImageResource(builtInRes)
+                                    }
+                                }
+                            }
                         )
                     } else if (builtInRes != 0) {
                         Image(
@@ -344,20 +423,33 @@ fun TodayScreen(
                         )
                     }
                     if (hasPhoto) {
+                        val bottomAlpha = headerBgScrimAlpha.coerceIn(0.22f, 0.80f)
                         Box(
                             modifier = Modifier
                                 .matchParentSize()
-                                .background(Color(0xFF1A1410).copy(alpha = headerBgScrimAlpha.coerceIn(0.15f, 0.78f)))
+                                .background(
+                                    Brush.verticalGradient(
+                                        colors = listOf(
+                                            Color(0xFF14100D).copy(alpha = (bottomAlpha * 0.22f).coerceIn(0.05f, 0.28f)),
+                                            Color(0xFF14100D).copy(alpha = (bottomAlpha * 0.55f).coerceIn(0.14f, 0.48f)),
+                                            Color(0xFF14100D).copy(alpha = bottomAlpha)
+                                        )
+                                    )
+                                )
                         )
-                        if (animActive) {
-                            HeaderAtmosphereOverlay(
-                                mode = headerBgAnimation,
-                                modifier = Modifier.matchParentSize()
+                        if (animActive && isWarmLightScene) {
+                            Box(
+                                modifier = Modifier
+                                    .matchParentSize()
+                                    .background(Color(0xFFFFB76B).copy(alpha = warmShimmer))
                             )
                         }
                     }
 
-                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = if (hasPhoto) 20.dp else 14.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
@@ -1386,86 +1478,5 @@ private fun PrayerRow(prayerType: PrayerType, entry: PrayerEntry, onUpdate: (Pra
             }
         }
 
-    }
-}
-
-@Composable
-private fun HeaderAtmosphereOverlay(
-    mode: String,
-    modifier: Modifier = Modifier
-) {
-    val showClouds = mode == "CLOUDS" || mode == "BOTH"
-    val showBirds = mode == "BIRDS" || mode == "BOTH"
-    val inf = rememberInfiniteTransition(label = "headerAtmosphere")
-    val drift by inf.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(42000, easing = LinearEasing), RepeatMode.Restart),
-        label = "drift"
-    )
-    val birdPhase by inf.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(26000, easing = LinearEasing), RepeatMode.Restart),
-        label = "birdPhase"
-    )
-    val flap by inf.animateFloat(
-        initialValue = 0f,
-        targetValue = (2 * Math.PI).toFloat(),
-        animationSpec = infiniteRepeatable(tween(1400, easing = LinearEasing), RepeatMode.Restart),
-        label = "flap"
-    )
-
-    androidx.compose.foundation.Canvas(modifier = modifier) {
-        val w = size.width
-        val h = size.height
-
-        if (showClouds) {
-            val c1x = ((drift * 1.4f) % 1.4f - 0.2f) * w
-            val c2x = (((drift + 0.55f) * 1.25f) % 1.45f - 0.25f) * w
-            val c3x = (((drift + 0.25f) * 1.1f) % 1.4f - 0.2f) * w
-            drawOval(
-                color = Color.White.copy(alpha = 0.055f),
-                topLeft = Offset(c1x - w * 0.22f, h * 0.04f),
-                size = Size(w * 0.48f, h * 0.28f)
-            )
-            drawOval(
-                color = Color.White.copy(alpha = 0.045f),
-                topLeft = Offset(c2x - w * 0.26f, h * 0.14f),
-                size = Size(w * 0.56f, h * 0.30f)
-            )
-            drawOval(
-                color = Color.White.copy(alpha = 0.035f),
-                topLeft = Offset(c3x - w * 0.18f, h * 0.34f),
-                size = Size(w * 0.40f, h * 0.22f)
-            )
-        }
-
-        if (showBirds) {
-            val birds = listOf(
-                Triple(0f, 0.18f, 1.0f),
-                Triple(0.055f, 0.23f, 0.78f),
-                Triple(0.11f, 0.15f, 0.65f)
-            )
-            for ((offsetT, baseY, sc) in birds) {
-                val p = (birdPhase + offsetT) % 1.2f - 0.1f
-                if (p in -0.05f..1.05f) {
-                    val bx = p * w
-                    val by = baseY * h + sin((p * 6f + offsetT * 10f).toDouble()).toFloat() * 4f
-                    val wing = (6f * sc) + sin((flap + offsetT * 8f).toDouble()).toFloat() * (3.2f * sc)
-                    val span = 8.5f * sc
-                    val path = Path().apply {
-                        moveTo(bx - span, by - wing * 0.45f)
-                        quadraticTo(bx - span * 0.45f, by - wing, bx, by)
-                        quadraticTo(bx + span * 0.45f, by - wing, bx + span, by - wing * 0.45f)
-                    }
-                    drawPath(
-                        path = path,
-                        color = Color.White.copy(alpha = 0.38f),
-                        style = Stroke(width = 1.4f * sc, cap = StrokeCap.Round)
-                    )
-                }
-            }
-        }
     }
 }
