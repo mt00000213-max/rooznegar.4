@@ -33,6 +33,9 @@ import com.rooznegar.app.calendar.TripleCalendar
 import com.rooznegar.app.model.*
 import com.rooznegar.app.ui.theme.LocalCardCornerDp
 import com.rooznegar.app.ui.theme.LocalCardStyle
+import com.rooznegar.app.ui.theme.cardBorderStroke
+import com.rooznegar.app.ui.theme.cardContainerColor
+import com.rooznegar.app.ui.theme.cardShadowElevation
 import com.rooznegar.app.ui.theme.LocalCompactMode
 
 @Composable
@@ -68,17 +71,9 @@ fun TaskCard(
         label = "checkBg"
     )
 
-    val containerColor = when {
-        isDone -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
-        cardStyle == CardVisualStyle.TINTED -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.25f)
-        else -> MaterialTheme.colorScheme.surface
-    }
-    val borderStroke = when (cardStyle) {
-        CardVisualStyle.BORDERED -> BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
-        CardVisualStyle.TINTED -> BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.16f))
-        CardVisualStyle.ELEVATED -> null
-    }
-    val elevation = if (cardStyle == CardVisualStyle.ELEVATED) 1.5.dp else 0.dp
+    val containerColor = if (isDone) MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f) else cardContainerColor()
+    val borderStroke = cardBorderStroke()
+    val elevation = cardShadowElevation()
 
     Card(
         modifier = Modifier.fillMaxWidth().clickable { onEdit() },

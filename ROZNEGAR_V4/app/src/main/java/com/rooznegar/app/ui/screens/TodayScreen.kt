@@ -50,11 +50,6 @@ import com.rooznegar.app.ui.components.AddEditProjectDialog
 import com.rooznegar.app.ui.components.LabelFilterRow
 import com.rooznegar.app.ui.components.TaskCard
 import android.graphics.BitmapFactory
-import android.graphics.ImageDecoder
-import android.graphics.drawable.AnimatedImageDrawable
-import android.os.Build
-import android.widget.ImageView
-import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
@@ -64,6 +59,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import com.rooznegar.app.R
 import com.rooznegar.app.ui.theme.LocalCardCornerDp
+import com.rooznegar.app.ui.theme.cardBorderStroke
+import com.rooznegar.app.ui.theme.cardContainerColor
+import com.rooznegar.app.ui.theme.cardShadowElevation
 import com.rooznegar.app.ui.theme.LocalSectionGapDp
 import java.io.File
 import kotlin.math.roundToInt
@@ -272,6 +270,16 @@ fun TodayScreen(
             val remainingTasks = (totalCount - completedCount).coerceAtLeast(0)
 
             val builtInRes = when (headerBgPreset) {
+                "N1" -> R.drawable.header_bg_n1
+                "N2" -> R.drawable.header_bg_n2
+                "N3" -> R.drawable.header_bg_n3
+                "N4" -> R.drawable.header_bg_n4
+                "N5" -> R.drawable.header_bg_n5
+                "N6" -> R.drawable.header_bg_n6
+                "N7" -> R.drawable.header_bg_n7
+                "N8" -> R.drawable.header_bg_n8
+                "N9" -> R.drawable.header_bg_n9
+                "N10" -> R.drawable.header_bg_n10
                 "U1" -> R.drawable.header_bg_u1
                 "U2" -> R.drawable.header_bg_u2
                 "U3" -> R.drawable.header_bg_u3
@@ -302,17 +310,6 @@ fun TodayScreen(
                     if (f.exists()) try { BitmapFactory.decodeFile(f.absolutePath)?.asImageBitmap() } catch (_: Exception) { null } else null
                 } else null
             }
-            val animWebpRes = when (headerBgPreset) {
-                "U1" -> R.drawable.header_anim_u1
-                "U2" -> R.drawable.header_anim_u2
-                "U3" -> R.drawable.header_anim_u3
-                "U4" -> R.drawable.header_anim_u4
-                "U5" -> R.drawable.header_anim_u5
-                "U6" -> R.drawable.header_anim_u6
-                "U7" -> R.drawable.header_anim_u7
-                else -> 0
-            }
-            val useAnimatedWebp = animWebpRes != 0 && headerBgAnimation != "OFF" && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
             val hasPhoto = builtInRes != 0 || customBitmap != null
             val fgMain = if (hasPhoto) Color.White else MaterialTheme.colorScheme.onSurface
             val fgSub = if (hasPhoto) Color.White.copy(alpha = 0.86f) else MaterialTheme.colorScheme.onSurfaceVariant
@@ -321,14 +318,13 @@ fun TodayScreen(
 
             Surface(
                 shape = RoundedCornerShape(cornerDp + 2.dp),
-                color = MaterialTheme.colorScheme.surface,
-                tonalElevation = 1.dp,
-                shadowElevation = 2.dp,
-                border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outline.copy(alpha = if (hasPhoto) 0.15f else 0.7f)),
+                color = if (hasPhoto) MaterialTheme.colorScheme.surface else cardContainerColor(),
+                shadowElevation = if (hasPhoto) 2.dp else cardShadowElevation(),
+                border = if (hasPhoto) BorderStroke(0.5.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.15f)) else cardBorderStroke(),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Box(modifier = Modifier.fillMaxWidth().heightIn(min = if (hasPhoto) 204.dp else 0.dp)) {
-                    val animActive = hasPhoto && headerBgAnimation != "OFF"
+                    val animActive = false
                     // Scene-specific subtle optical motion (no fake floating shapes)
                     val isWindScene = headerBgPreset in setOf("U5", "U6", "A3", "A8")
                     val isHorizonScene = headerBgPreset in setOf("U4", "U7", "A2", "A4", "A6", "A9", "MOUNTAINS", "SAGE")
@@ -369,7 +365,7 @@ fun TodayScreen(
                         label = "warmShimmer"
                     )
 
-                    val imgMod = if (animActive && !useAnimatedWebp) {
+                    val imgMod = if (animActive) {
                         Modifier.matchParentSize().graphicsLayer {
                             scaleX = kbScale
                             scaleY = kbScale
@@ -384,35 +380,6 @@ fun TodayScreen(
                             contentDescription = null,
                             contentScale = ContentScale.Crop,
                             modifier = imgMod
-                        )
-                    } else if (useAnimatedWebp) {
-                        AndroidView(
-                            modifier = Modifier.matchParentSize(),
-                            factory = { viewCtx ->
-                                ImageView(viewCtx).apply {
-                                    scaleType = ImageView.ScaleType.CENTER_CROP
-                                }
-                            },
-                            update = { imageView ->
-                                if (imageView.tag != animWebpRes) {
-                                    imageView.tag = animWebpRes
-                                    try {
-                                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                                            val source = ImageDecoder.createSource(imageView.resources, animWebpRes)
-                                            val drawable = ImageDecoder.decodeDrawable(source)
-                                            imageView.setImageDrawable(drawable)
-                                            if (drawable is AnimatedImageDrawable) {
-                                                drawable.repeatCount = AnimatedImageDrawable.REPEAT_INFINITE
-                                                drawable.start()
-                                            }
-                                        } else {
-                                            imageView.setImageResource(builtInRes)
-                                        }
-                                    } catch (_: Exception) {
-                                        imageView.setImageResource(builtInRes)
-                                    }
-                                }
-                            }
                         )
                     } else if (builtInRes != 0) {
                         Image(

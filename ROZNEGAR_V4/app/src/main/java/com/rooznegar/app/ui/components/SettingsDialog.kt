@@ -67,6 +67,7 @@ import com.rooznegar.app.model.SurfaceWarmth
 import com.rooznegar.app.model.ThemeMode
 import com.rooznegar.app.model.AppThemePalette
 import com.rooznegar.app.model.CardVisualStyle
+import com.rooznegar.app.ui.theme.fontFamilyForStyle
 import com.rooznegar.app.notifications.NotificationScheduler
 
 @Composable
@@ -165,12 +166,12 @@ fun SettingsDialog(
                                 // Live minimal preview card
                                 val previewCorner = settings.cardCornerDp.dp
                                 val previewContainer = when (settings.cardStyle) {
-                                    CardVisualStyle.TINTED -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.28f)
+                                    CardVisualStyle.TINTED -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.44f)
                                     else -> MaterialTheme.colorScheme.surface
                                 }
                                 val previewBorder = when (settings.cardStyle) {
-                                    CardVisualStyle.BORDERED -> BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
-                                    CardVisualStyle.TINTED -> BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.2f))
+                                    CardVisualStyle.BORDERED -> BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline)
+                                    CardVisualStyle.TINTED -> BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.30f))
                                     CardVisualStyle.ELEVATED -> null
                                 }
                                 Card(
@@ -178,7 +179,7 @@ fun SettingsDialog(
                                     shape = RoundedCornerShape(previewCorner),
                                     border = previewBorder,
                                     colors = CardDefaults.cardColors(containerColor = previewContainer),
-                                    elevation = CardDefaults.cardElevation(if (settings.cardStyle == CardVisualStyle.ELEVATED) 4.dp else 0.dp)
+                                    elevation = CardDefaults.cardElevation(if (settings.cardStyle == CardVisualStyle.ELEVATED) 6.dp else 0.dp)
                                 ) {
                                     Row(
                                         modifier = Modifier.fillMaxWidth().padding(12.dp),
@@ -297,104 +298,98 @@ fun SettingsDialog(
                                     )
                                 }
 
-                                HorizontalDivider()
-                                Text("تصویر پس‌زمینه سربرگ امروز", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-                                val bgOptions = listOf(
-                                    Triple("NONE", "بدون عکس", 0),
-                                    Triple("U1", "ایستگاه برفی", R.drawable.header_bg_u1),
-                                    Triple("U2", "جاده تنها", R.drawable.header_bg_u2),
-                                    Triple("U3", "گل صخره", R.drawable.header_bg_u3),
-                                    Triple("U4", "ساحل مه", R.drawable.header_bg_u4),
-                                    Triple("U5", "نیمکت درخت", R.drawable.header_bg_u5),
-                                    Triple("U6", "تک‌درخت ابری", R.drawable.header_bg_u6),
-                                    Triple("U7", "دره مه‌آلود", R.drawable.header_bg_u7),
-                                    Triple("A1", "مسیر جنگل", R.drawable.header_bg_a1),
-                                    Triple("A2", "دریاچه مه", R.drawable.header_bg_a2),
-                                    Triple("A3", "درخت دشت", R.drawable.header_bg_a3),
-                                    Triple("A4", "کوهستان مه", R.drawable.header_bg_a4),
-                                    Triple("A5", "پنجره باران", R.drawable.header_bg_a5),
-                                    Triple("A6", "ساحل غروب", R.drawable.header_bg_a6),
-                                    Triple("A7", "کوچه فانوس", R.drawable.header_bg_a7),
-                                    Triple("A8", "دشت گندم", R.drawable.header_bg_a8),
-                                    Triple("A9", "نیمکت دره", R.drawable.header_bg_a9),
-                                    Triple("A10", "هلال شب", R.drawable.header_bg_a10),
-                                    Triple("MOUNTAINS", "کوهستان", R.drawable.header_bg_mountains),
-                                    Triple("SAGE", "مریم‌گلی", R.drawable.header_bg_sage),
-                                    Triple("TWILIGHT", "غروب", R.drawable.header_bg_twilight),
-                                    Triple("ARCH", "طاق ایرانی", R.drawable.header_bg_arch),
-                                    Triple("AMBER", "کهربایی", R.drawable.header_bg_amber)
-                                )
-                                Row(
-                                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    bgOptions.forEach { (key, label, resId) ->
-                                        val sel = settings.headerBgPreset == key
-                                        Column(
-                                            horizontalAlignment = Alignment.CenterHorizontally,
-                                            modifier = Modifier.clickable { onUpdateSettings(settings.copy(headerBgPreset = key)) }
-                                        ) {
-                                            Box(
-                                                modifier = Modifier
-                                                    .width(68.dp)
-                                                    .height(44.dp)
-                                                    .clip(RoundedCornerShape(10.dp))
-                                                    .background(MaterialTheme.colorScheme.surfaceVariant)
-                                                    .border(if (sel) 2.dp else 0.5.dp, if (sel) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline, RoundedCornerShape(10.dp)),
-                                                contentAlignment = Alignment.Center
-                                            ) {
-                                                if (resId != 0) {
-                                                    Image(
-                                                        painter = painterResource(resId),
-                                                        contentDescription = label,
-                                                        contentScale = ContentScale.Crop,
-                                                        modifier = Modifier.fillMaxSize()
-                                                    )
-                                                } else {
-                                                    Icon(Icons.Default.Block, contentDescription = null, modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                                                }
-                                            }
-                                            Spacer(modifier = Modifier.height(3.dp))
-                                            Text(label, fontSize = 10.sp, fontWeight = if (sel) FontWeight.Bold else FontWeight.Normal)
-                                        }
-                                    }
+                                HorizontalDivider(thickness = 0.6.dp, color = MaterialTheme.colorScheme.outline.copy(alpha = 0.55f))
+                                var showPresetsDialog by remember { mutableStateOf(false) }
+                                val bgOptions = remember {
+                                    listOf(
+                                        Triple("NONE", "بدون عکس", 0),
+                                        Triple("N1", "یاد شهید آوینی", R.drawable.header_bg_n1),
+                                        Triple("N2", "شهید (مرمر)", R.drawable.header_bg_n2),
+                                        Triple("N3", "زادگاه و دلتنگی", R.drawable.header_bg_n3),
+                                        Triple("N4", "کاشی فیروزه‌ای", R.drawable.header_bg_n4),
+                                        Triple("N5", "لا راحة فی الدنیا", R.drawable.header_bg_n5),
+                                        Triple("N6", "انا فتحنا", R.drawable.header_bg_n6),
+                                        Triple("N7", "الله ولی التوفیق", R.drawable.header_bg_n7),
+                                        Triple("N8", "نقاشی انار", R.drawable.header_bg_n8),
+                                        Triple("N9", "انار و فرش", R.drawable.header_bg_n9),
+                                        Triple("N10", "دشت شقایق", R.drawable.header_bg_n10),
+                                        Triple("U1", "ایستگاه برفی", R.drawable.header_bg_u1),
+                                        Triple("U2", "جاده تنها", R.drawable.header_bg_u2),
+                                        Triple("U3", "گل صخره", R.drawable.header_bg_u3),
+                                        Triple("U4", "ساحل مه", R.drawable.header_bg_u4),
+                                        Triple("U5", "نیمکت درخت", R.drawable.header_bg_u5),
+                                        Triple("U6", "تک‌درخت ابری", R.drawable.header_bg_u6),
+                                        Triple("U7", "دره مه‌آلود", R.drawable.header_bg_u7),
+                                        Triple("A1", "مسیر جنگل", R.drawable.header_bg_a1),
+                                        Triple("A2", "دریاچه مه", R.drawable.header_bg_a2),
+                                        Triple("A3", "درخت دشت", R.drawable.header_bg_a3),
+                                        Triple("A4", "کوهستان مه", R.drawable.header_bg_a4),
+                                        Triple("A5", "پنجره باران", R.drawable.header_bg_a5),
+                                        Triple("A6", "ساحل آرام", R.drawable.header_bg_a6),
+                                        Triple("A7", "کوچه فانوس", R.drawable.header_bg_a7),
+                                        Triple("A8", "دشت گندم", R.drawable.header_bg_a8),
+                                        Triple("A9", "نیمکت دره", R.drawable.header_bg_a9),
+                                        Triple("A10", "هلال شب", R.drawable.header_bg_a10),
+                                        Triple("MOUNTAINS", "کوهستان", R.drawable.header_bg_mountains),
+                                        Triple("SAGE", "مریم‌گلی", R.drawable.header_bg_sage),
+                                        Triple("TWILIGHT", "شفق", R.drawable.header_bg_twilight),
+                                        Triple("ARCH", "طاق ایرانی", R.drawable.header_bg_arch),
+                                        Triple("AMBER", "کهربایی", R.drawable.header_bg_amber)
+                                    )
                                 }
+                                val currentBgLabel = when (settings.headerBgPreset) {
+                                    "CUSTOM" -> "عکس انتخابی از گالری"
+                                    else -> bgOptions.firstOrNull { it.first == settings.headerBgPreset }?.second ?: "بدون عکس"
+                                }
+                                Text("تصویر پس‌زمینه سربرگ امروز", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                                Text("انتخاب فعلی: $currentBgLabel", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     OutlinedButton(
                                         onClick = { galleryLauncher.launch("image/*") },
                                         shape = RoundedCornerShape(12.dp),
                                         modifier = Modifier.weight(1f)
                                     ) {
-                                        Icon(Icons.Default.Image, contentDescription = null, modifier = Modifier.size(16.dp))
+                                        Icon(Icons.Default.PhotoLibrary, contentDescription = null, modifier = Modifier.size(16.dp))
                                         Spacer(modifier = Modifier.width(6.dp))
-                                        Text(if (settings.headerBgPreset == "CUSTOM") "تغییر عکس گالری" else "انتخاب از گالری", fontSize = 11.sp)
+                                        Text("گالری", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                                     }
-                                    if (settings.headerBgPreset != "NONE") {
-                                        TextButton(onClick = { onUpdateSettings(settings.copy(headerBgPreset = "NONE")) }) {
-                                            Text("حذف", fontSize = 11.sp, color = Color(0xFFC25B4A))
-                                        }
+                                    Button(
+                                        onClick = { showPresetsDialog = true },
+                                        shape = RoundedCornerShape(12.dp),
+                                        modifier = Modifier.weight(1f)
+                                    ) {
+                                        Icon(Icons.Default.Collections, contentDescription = null, modifier = Modifier.size(16.dp))
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                        Text("طرح‌های آماده", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                                     }
                                 }
                                 if (settings.headerBgPreset != "NONE") {
-                                    Text("تیرگی لایه روی عکس (برای خوانایی متن)", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text("تیرگی لایه روی عکس (برای خوانایی متن)", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        TextButton(onClick = { onUpdateSettings(settings.copy(headerBgPreset = "NONE")) }) {
+                                            Text("حذف تصویر", fontSize = 11.sp, color = Color(0xFFC25B4A))
+                                        }
+                                    }
                                     Slider(
                                         value = settings.headerBgScrimAlpha,
                                         onValueChange = { onUpdateSettings(settings.copy(headerBgScrimAlpha = it.coerceIn(0.15f, 0.78f))) },
                                         valueRange = 0.15f..0.78f
                                     )
-                                    Text("حرکت ظریف پس‌زمینه (میکروانیمیشن)", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                    ) {
-                                        listOf("OFF" to "ثابت (خاموش)", "SOFT" to "حرکت ملایم متناسب با عکس").forEach { (ak, al) ->
-                                            FilterChip(
-                                                selected = settings.headerBgAnimation == ak,
-                                                onClick = { onUpdateSettings(settings.copy(headerBgAnimation = ak)) },
-                                                label = { Text(al, fontSize = 11.sp) }
-                                            )
-                                        }
-                                    }
+                                }
+                                if (showPresetsDialog) {
+                                    PresetsGalleryDialog(
+                                        options = bgOptions,
+                                        selectedKey = settings.headerBgPreset,
+                                        onSelect = { key ->
+                                            onUpdateSettings(settings.copy(headerBgPreset = key, headerBgAnimation = "OFF"))
+                                            showPresetsDialog = false
+                                        },
+                                        onDismiss = { showPresetsDialog = false }
+                                    )
                                 }
 
                                 Text("حالت روشنایی", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
@@ -435,113 +430,89 @@ fun SettingsDialog(
                                         )
                                     }
                                 }
-                                Text("نمایش و ترتیب بخش‌های صفحه امروز (آیکون ↕ را بگیر و بکش)", fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
-                                val currentOrder = remember(settings.todaySectionOrder) {
+                                Text("نمایش و ترتیب بخش‌های صفحه امروز", fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+                                Text("با دکمه‌های ↑ ↓ به‌صورت آنی جابه‌جا کنید.", fontSize = 10.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                val localOrder = remember {
                                     val base = settings.todaySectionOrder.filter { it in com.rooznegar.app.model.DEFAULT_TODAY_SECTION_ORDER }.toMutableList()
                                     com.rooznegar.app.model.DEFAULT_TODAY_SECTION_ORDER.forEach { if (it !in base) base.add(it) }
                                     mutableStateListOf(*base.toTypedArray())
                                 }
-                                var draggedKey by remember { mutableStateOf<String?>(null) }
-                                var dragAccumY by remember { mutableFloatStateOf(0f) }
-                                val latestSettings by rememberUpdatedState(settings)
-                                val latestOnUpdate by rememberUpdatedState(onUpdateSettings)
+                                // Keep synced only when settings reset externally
+                                LaunchedEffect(settings.todaySectionOrder) {
+                                    val normalized = settings.todaySectionOrder.filter { it in com.rooznegar.app.model.DEFAULT_TODAY_SECTION_ORDER }.toMutableList()
+                                    com.rooznegar.app.model.DEFAULT_TODAY_SECTION_ORDER.forEach { if (it !in normalized) normalized.add(it) }
+                                    if (normalized != localOrder.toList()) {
+                                        localOrder.clear()
+                                        localOrder.addAll(normalized)
+                                    }
+                                }
 
-                                currentOrder.toList().forEachIndexed { idx, key ->
-                                    val isDragging = draggedKey == key
-                                    Surface(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .zIndex(if (isDragging) 1f else 0f)
-                                            .graphicsLayer {
-                                                if (isDragging) {
-                                                    translationY = dragAccumY
-                                                    scaleX = 1.02f
-                                                    scaleY = 1.02f
-                                                    shadowElevation = 10f
-                                                }
-                                            },
-                                        shape = RoundedCornerShape(12.dp),
-                                        color = if (isDragging) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
-                                    ) {
-                                        Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)) {
-                                            Row(
-                                                modifier = Modifier.fillMaxWidth(),
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.SpaceBetween
-                                            ) {
-                                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                                    Box(
-                                                        modifier = Modifier
-                                                            .size(34.dp)
-                                                            .clip(RoundedCornerShape(8.dp))
-                                                            .pointerInput(key) {
-                                                                detectVerticalDragGestures(
-                                                                    onDragStart = {
-                                                                        draggedKey = key
-                                                                        dragAccumY = 0f
-                                                                    },
-                                                                    onVerticalDrag = { change, dragAmount ->
-                                                                        change.consume()
-                                                                        dragAccumY += dragAmount
-                                                                        val curIdx = currentOrder.indexOf(key)
-                                                                        val stepPx = 110f
-                                                                        if (dragAccumY > stepPx && curIdx in 0 until currentOrder.lastIndex) {
-                                                                            currentOrder.removeAt(curIdx)
-                                                                            currentOrder.add(curIdx + 1, key)
-                                                                            dragAccumY -= stepPx
-                                                                            latestOnUpdate(latestSettings.copy(todaySectionOrder = currentOrder.toList()))
-                                                                        } else if (dragAccumY < -stepPx && curIdx > 0) {
-                                                                            currentOrder.removeAt(curIdx)
-                                                                            currentOrder.add(curIdx - 1, key)
-                                                                            dragAccumY += stepPx
-                                                                            latestOnUpdate(latestSettings.copy(todaySectionOrder = currentOrder.toList()))
-                                                                        }
-                                                                    },
-                                                                    onDragEnd = {
-                                                                        draggedKey = null
-                                                                        dragAccumY = 0f
-                                                                        latestOnUpdate(latestSettings.copy(todaySectionOrder = currentOrder.toList()))
-                                                                    },
-                                                                    onDragCancel = {
-                                                                        draggedKey = null
-                                                                        dragAccumY = 0f
-                                                                    }
-                                                                )
+                                Surface(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = RoundedCornerShape(14.dp),
+                                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
+                                    border = BorderStroke(0.6.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.6f))
+                                ) {
+                                    Column(modifier = Modifier.fillMaxWidth()) {
+                                        localOrder.forEachIndexed { idx, key ->
+                                            if (idx > 0) {
+                                                HorizontalDivider(thickness = 0.6.dp, color = MaterialTheme.colorScheme.outline.copy(alpha = 0.45f))
+                                            }
+                                            Column(modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)) {
+                                                Row(
+                                                    modifier = Modifier.fillMaxWidth(),
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.SpaceBetween
+                                                ) {
+                                                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                                                        IconButton(
+                                                            enabled = idx > 0,
+                                                            onClick = {
+                                                                val moved = localOrder.removeAt(idx)
+                                                                localOrder.add(idx - 1, moved)
+                                                                onUpdateSettings(settings.copy(todaySectionOrder = localOrder.toList()))
                                                             },
-                                                        contentAlignment = Alignment.Center
-                                                    ) {
-                                                        Icon(
-                                                            Icons.Default.SwapVert,
-                                                            contentDescription = "کشیدن برای جابه‌جایی",
-                                                            tint = MaterialTheme.colorScheme.primary,
-                                                            modifier = Modifier.size(20.dp)
+                                                            modifier = Modifier.size(30.dp)
+                                                        ) {
+                                                            Icon(Icons.Default.KeyboardArrowUp, contentDescription = "بالا", modifier = Modifier.size(18.dp))
+                                                        }
+                                                        IconButton(
+                                                            enabled = idx < localOrder.lastIndex,
+                                                            onClick = {
+                                                                val moved = localOrder.removeAt(idx)
+                                                                localOrder.add(idx + 1, moved)
+                                                                onUpdateSettings(settings.copy(todaySectionOrder = localOrder.toList()))
+                                                            },
+                                                            modifier = Modifier.size(30.dp)
+                                                        ) {
+                                                            Icon(Icons.Default.KeyboardArrowDown, contentDescription = "پایین", modifier = Modifier.size(18.dp))
+                                                        }
+                                                        Spacer(modifier = Modifier.width(4.dp))
+                                                        Text(
+                                                            when (key) {
+                                                                "seven_day" -> "نوار تقویم ۷روزه"
+                                                                "prayers" -> "نماز و اوقات شرعی"
+                                                                "deep_work" -> "کارت کار عمیق"
+                                                                "projects" -> "کارت پروژه‌های فعال"
+                                                                else -> "ردیف حال روزانه"
+                                                            },
+                                                            fontWeight = FontWeight.SemiBold,
+                                                            fontSize = 13.sp
                                                         )
                                                     }
-                                                    Spacer(modifier = Modifier.width(6.dp))
-                                                    Text(
-                                                        when (key) {
-                                                            "seven_day" -> "نوار تقویم ۷روزه"
-                                                            "prayers" -> "نماز و اوقات شرعی"
-                                                            "deep_work" -> "کارت کار عمیق"
-                                                            "projects" -> "کارت پروژه‌های فعال"
-                                                            else -> "ردیف حال روزانه"
-                                                        },
-                                                        fontWeight = FontWeight.SemiBold,
-                                                        fontSize = 13.sp
-                                                    )
+                                                    when (key) {
+                                                        "seven_day" -> Switch(checked = settings.showSevenDayStrip, onCheckedChange = { onUpdateSettings(settings.copy(showSevenDayStrip = it)) })
+                                                        "deep_work" -> Switch(checked = settings.showDeepWorkCard, onCheckedChange = { onUpdateSettings(settings.copy(showDeepWorkCard = it)) })
+                                                        "projects" -> Switch(checked = settings.showProjectsCard, onCheckedChange = { onUpdateSettings(settings.copy(showProjectsCard = it)) })
+                                                        "mood" -> Switch(checked = settings.showMoodRow, onCheckedChange = { onUpdateSettings(settings.copy(showMoodRow = it)) })
+                                                        else -> Spacer(modifier = Modifier.width(4.dp))
+                                                    }
                                                 }
-                                                when (key) {
-                                                    "seven_day" -> Switch(checked = settings.showSevenDayStrip, onCheckedChange = { onUpdateSettings(settings.copy(showSevenDayStrip = it)) })
-                                                    "deep_work" -> Switch(checked = settings.showDeepWorkCard, onCheckedChange = { onUpdateSettings(settings.copy(showDeepWorkCard = it)) })
-                                                    "projects" -> Switch(checked = settings.showProjectsCard, onCheckedChange = { onUpdateSettings(settings.copy(showProjectsCard = it)) })
-                                                    "mood" -> Switch(checked = settings.showMoodRow, onCheckedChange = { onUpdateSettings(settings.copy(showMoodRow = it)) })
-                                                    else -> Spacer(modifier = Modifier.width(4.dp))
+                                                if (key == "prayers") {
+                                                    Spacer(modifier = Modifier.height(2.dp))
+                                                    SettingSwitchRow("ردیف نمازهای پنج‌گانه", "ثبت سریع یک‌لمسی نماز", settings.showDailyPrayersRow) { onUpdateSettings(settings.copy(showDailyPrayersRow = it)) }
+                                                    SettingSwitchRow("نوار اوقات شرعی", "نمایش ۶ زمان شرعی و شمارش معکوس", settings.showPrayerTimesBar) { onUpdateSettings(settings.copy(showPrayerTimesBar = it)) }
                                                 }
-                                            }
-                                            if (key == "prayers") {
-                                                Spacer(modifier = Modifier.height(2.dp))
-                                                SettingSwitchRow("ردیف نمازهای پنج‌گانه", "ثبت سریع یک‌لمسی نماز", settings.showDailyPrayersRow) { onUpdateSettings(settings.copy(showDailyPrayersRow = it)) }
-                                                SettingSwitchRow("نوار اوقات شرعی", "نمایش ۶ زمان شرعی و شمارش معکوس", settings.showPrayerTimesBar) { onUpdateSettings(settings.copy(showPrayerTimesBar = it)) }
                                             }
                                         }
                                     }
@@ -580,6 +551,7 @@ fun SettingsDialog(
                                     checked = settings.darkMode,
                                     onCheckedChange = { onUpdateSettings(settings.copy(darkMode = it)) }
                                 )
+                                HorizontalDivider(thickness = 0.6.dp, color = MaterialTheme.colorScheme.outline.copy(alpha = 0.45f))
 
                                 SettingSwitchRow(
                                     title = "گرادیان رنگی سربرگ امروز",
@@ -587,6 +559,7 @@ fun SettingsDialog(
                                     checked = settings.headerGradient,
                                     onCheckedChange = { onUpdateSettings(settings.copy(headerGradient = it)) }
                                 )
+                                HorizontalDivider(thickness = 0.6.dp, color = MaterialTheme.colorScheme.outline.copy(alpha = 0.45f))
 
                                 SettingSwitchRow(
                                     title = "حالت نمایش فشرده",
@@ -594,6 +567,7 @@ fun SettingsDialog(
                                     checked = settings.compactMode,
                                     onCheckedChange = { onUpdateSettings(settings.copy(compactMode = it)) }
                                 )
+                                HorizontalDivider(thickness = 0.6.dp, color = MaterialTheme.colorScheme.outline.copy(alpha = 0.55f))
 
                                 Text("سبک کارت‌ها", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
                                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -643,14 +617,15 @@ fun SettingsDialog(
                                                 modifier = Modifier.weight(1f)
                                             ) {
                                                 Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
-                                                    Text(fs.labelFa, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = if (sel) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
-                                                    Text(fs.descFa, fontSize = 9.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                                    Text(fs.labelFa, fontFamily = fontFamilyForStyle(fs), fontSize = 13.sp, fontWeight = FontWeight.Bold, color = if (sel) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
+                                                    Text(fs.descFa, fontFamily = fontFamilyForStyle(fs), fontSize = 9.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                                 }
                                             }
                                         }
                                     }
                                 }
 
+                                HorizontalDivider(thickness = 0.6.dp, color = MaterialTheme.colorScheme.outline.copy(alpha = 0.55f))
                                 Text("اندازه متن", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
                                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     listOf(0.9f to "کوچک", 1.0f to "متعادل", 1.12f to "بزرگ").forEach { (sc, label) ->
@@ -660,6 +635,34 @@ fun SettingsDialog(
                                             label = { Text(label, fontSize = 11.sp) }
                                         )
                                     }
+                                }
+                                HorizontalDivider(thickness = 0.6.dp, color = MaterialTheme.colorScheme.outline.copy(alpha = 0.55f))
+                                var showResetConfirm by remember { mutableStateOf(false) }
+                                OutlinedButton(
+                                    onClick = { showResetConfirm = true },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = RoundedCornerShape(12.dp),
+                                    border = BorderStroke(1.dp, Color(0xFFC25B4A).copy(alpha = 0.6f))
+                                ) {
+                                    Icon(Icons.Default.RestartAlt, contentDescription = null, tint = Color(0xFFC25B4A), modifier = Modifier.size(18.dp))
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text("بازگشت تنظیمات به حالت پیش‌فرض", color = Color(0xFFC25B4A), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                }
+                                if (showResetConfirm) {
+                                    AlertDialog(
+                                        onDismissRequest = { showResetConfirm = false },
+                                        title = { Text("بازنشانی تنظیمات", fontWeight = FontWeight.Bold) },
+                                        text = { Text("همه تنظیمات ظاهری، فونت، سربرگ و چیدمان به حالت پیش‌فرض برمی‌گردند. کارها، یادداشت‌ها و سابقه‌های شما حذف نمی‌شوند.") },
+                                        confirmButton = {
+                                            TextButton(onClick = {
+                                                onUpdateSettings(AppSettings())
+                                                showResetConfirm = false
+                                            }) { Text("بازگرداندن", color = Color(0xFFC25B4A), fontWeight = FontWeight.Bold) }
+                                        },
+                                        dismissButton = {
+                                            TextButton(onClick = { showResetConfirm = false }) { Text("انصراف") }
+                                        }
+                                    )
                                 }
                             }
 
@@ -1275,6 +1278,90 @@ private fun HeaderImageCropDialog(
                             }
                         ) {
                             Text("برش و ذخیره", fontSize = 12.sp)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+
+@Composable
+private fun PresetsGalleryDialog(
+    options: List<Triple<String, String, Int>>,
+    selectedKey: String,
+    onSelect: (String) -> Unit,
+    onDismiss: () -> Unit
+) {
+    Dialog(onDismissRequest = onDismiss) {
+        Surface(
+            shape = RoundedCornerShape(22.dp),
+            color = MaterialTheme.colorScheme.surface,
+            modifier = Modifier.fillMaxWidth().heightIn(max = 580.dp)
+        ) {
+            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("طرح‌های آماده سربرگ", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                    IconButton(onClick = onDismiss, modifier = Modifier.size(32.dp)) {
+                        Icon(Icons.Default.Close, contentDescription = "بستن")
+                    }
+                }
+                HorizontalDivider(thickness = 0.6.dp, color = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
+                Column(
+                    modifier = Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    options.chunked(2).forEach { pair ->
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            pair.forEach { (key, label, resId) ->
+                                val sel = selectedKey == key
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .clickable { onSelect(key) }
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .aspectRatio(2f)
+                                            .clip(RoundedCornerShape(12.dp))
+                                            .background(MaterialTheme.colorScheme.surfaceVariant)
+                                            .border(
+                                                width = if (sel) 2.5.dp else 0.7.dp,
+                                                color = if (sel) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
+                                                shape = RoundedCornerShape(12.dp)
+                                            ),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        if (resId != 0) {
+                                            Image(
+                                                painter = painterResource(resId),
+                                                contentDescription = label,
+                                                contentScale = ContentScale.Crop,
+                                                modifier = Modifier.fillMaxSize()
+                                            )
+                                        } else {
+                                            Icon(Icons.Default.Block, contentDescription = null, modifier = Modifier.size(22.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        }
+                                    }
+                                    Spacer(modifier = Modifier.height(4.dp))
+                                    Text(
+                                        label,
+                                        fontSize = 11.sp,
+                                        fontWeight = if (sel) FontWeight.Bold else FontWeight.Medium,
+                                        color = if (sel) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                                        maxLines = 1
+                                    )
+                                }
+                            }
+                            if (pair.size == 1) Spacer(modifier = Modifier.weight(1f))
                         }
                     }
                 }

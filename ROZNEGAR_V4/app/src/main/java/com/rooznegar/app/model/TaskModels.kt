@@ -147,9 +147,13 @@ enum class AppThemePalette(val labelFa: String, val primaryHex: Long, val accent
 
 enum class AppFontStyle(val labelFa: String, val descFa: String) {
     VAZIRMATN("وزیرمتن مدرن", "خوانا و متعادل"),
-    CLEAN_SANS("سانس مینیمال", "ساده و سبک سیستمی"),
-    LITERARY_SERIF("ادبی و کتابی", "شکیل و مناسب مطالعه"),
-    AIRY_WIDE("آرام و کشیده", "فاصله حروف بیشتر و مدرن")
+    NOTO_SANS("نوتو مدرن", "شفاف و گرد امروزی"),
+    KUFI("کوفی هندسی", "رسمی و متمایز"),
+    NASKH("نسخ کلاسیک", "زیبا و کتابی"),
+    NASTALIQ("نستعلیق هنری", "سنتی و خوشنویسی"),
+    LITERARY_SERIF("ادبی و مطالعه‌ای", "شکیل با فاصله سطر باز"),
+    AIRY_WIDE("آرام و کشیده", "فاصله حروف بیشتر و مدرن"),
+    CLEAN_SANS("سانس سیستمی", "ساده و سبک دستگاه")
 }
 
 enum class CardVisualStyle(val labelFa: String) {

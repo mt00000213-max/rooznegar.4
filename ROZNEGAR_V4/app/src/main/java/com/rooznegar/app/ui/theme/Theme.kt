@@ -1,6 +1,8 @@
 package com.rooznegar.app.ui.theme
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.unit.Dp
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
@@ -27,6 +29,68 @@ val VazirmatnFamily = FontFamily(
     Font(R.font.vazirmatn_bold, FontWeight.Bold)
 )
 
+val NotoNaskhFamily = FontFamily(
+    Font(R.font.noto_naskh_regular, FontWeight.Normal),
+    Font(R.font.noto_naskh_regular, FontWeight.Medium),
+    Font(R.font.noto_naskh_bold, FontWeight.SemiBold),
+    Font(R.font.noto_naskh_bold, FontWeight.Bold)
+)
+
+val NotoKufiFamily = FontFamily(
+    Font(R.font.noto_kufi_regular, FontWeight.Normal),
+    Font(R.font.noto_kufi_regular, FontWeight.Medium),
+    Font(R.font.noto_kufi_bold, FontWeight.SemiBold),
+    Font(R.font.noto_kufi_bold, FontWeight.Bold)
+)
+
+val NotoSansArabicFamily = FontFamily(
+    Font(R.font.noto_sans_arabic_regular, FontWeight.Normal),
+    Font(R.font.noto_sans_arabic_regular, FontWeight.Medium),
+    Font(R.font.noto_sans_arabic_bold, FontWeight.SemiBold),
+    Font(R.font.noto_sans_arabic_bold, FontWeight.Bold)
+)
+
+val NotoNastaliqFamily = FontFamily(
+    Font(R.font.noto_nastaliq_regular, FontWeight.Normal),
+    Font(R.font.noto_nastaliq_regular, FontWeight.Medium),
+    Font(R.font.noto_nastaliq_bold, FontWeight.SemiBold),
+    Font(R.font.noto_nastaliq_bold, FontWeight.Bold)
+)
+
+fun fontFamilyForStyle(fontStyle: AppFontStyle): FontFamily = when (fontStyle) {
+    AppFontStyle.VAZIRMATN -> VazirmatnFamily
+    AppFontStyle.NOTO_SANS -> NotoSansArabicFamily
+    AppFontStyle.KUFI -> NotoKufiFamily
+    AppFontStyle.NASKH -> NotoNaskhFamily
+    AppFontStyle.NASTALIQ -> NotoNastaliqFamily
+    AppFontStyle.LITERARY_SERIF -> NotoNaskhFamily
+    AppFontStyle.AIRY_WIDE -> VazirmatnFamily
+    AppFontStyle.CLEAN_SANS -> FontFamily.SansSerif
+}
+
+@Composable
+fun cardContainerColor(defaultColor: Color = MaterialTheme.colorScheme.surface): Color {
+    return when (LocalCardStyle.current) {
+        CardVisualStyle.TINTED -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.44f)
+        CardVisualStyle.BORDERED -> defaultColor
+        CardVisualStyle.ELEVATED -> defaultColor
+    }
+}
+
+@Composable
+fun cardBorderStroke(): BorderStroke? {
+    return when (LocalCardStyle.current) {
+        CardVisualStyle.BORDERED -> BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline)
+        CardVisualStyle.TINTED -> BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.30f))
+        CardVisualStyle.ELEVATED -> null
+    }
+}
+
+@Composable
+fun cardShadowElevation(): Dp {
+    return if (LocalCardStyle.current == CardVisualStyle.ELEVATED) 5.dp else 0.dp
+}
+
 val LocalCardCornerDp = compositionLocalOf { 20 }
 val LocalCardStyle = compositionLocalOf { CardVisualStyle.ELEVATED }
 val LocalCompactMode = compositionLocalOf { false }
@@ -36,14 +100,13 @@ val LocalCardPadDp = compositionLocalOf { 14.dp }
 val LocalIsDarkTheme = compositionLocalOf { false }
 
 private fun scaledTypography(scale: Float, fontStyle: AppFontStyle): Typography {
-    val family = when (fontStyle) {
-        AppFontStyle.VAZIRMATN -> VazirmatnFamily
-        AppFontStyle.CLEAN_SANS -> FontFamily.SansSerif
-        AppFontStyle.LITERARY_SERIF -> FontFamily.Serif
-        AppFontStyle.AIRY_WIDE -> VazirmatnFamily
+    val family = fontFamilyForStyle(fontStyle)
+    val ls = if (fontStyle == AppFontStyle.AIRY_WIDE) 0.45.sp else 0.sp
+    val lhMul = when (fontStyle) {
+        AppFontStyle.NASTALIQ -> 1.42f
+        AppFontStyle.AIRY_WIDE, AppFontStyle.LITERARY_SERIF, AppFontStyle.NASKH -> 1.14f
+        else -> 1.0f
     }
-    val ls = if (fontStyle == AppFontStyle.AIRY_WIDE) 0.4.sp else 0.sp
-    val lhMul = if (fontStyle == AppFontStyle.AIRY_WIDE || fontStyle == AppFontStyle.LITERARY_SERIF) 1.12f else 1.0f
 
     return Typography(
         headlineMedium = TextStyle(fontFamily = family, fontWeight = FontWeight.Bold, fontSize = (22f * scale).sp, lineHeight = (30f * scale * lhMul).sp, letterSpacing = ls),
