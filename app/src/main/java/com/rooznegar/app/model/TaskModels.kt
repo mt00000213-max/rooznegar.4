@@ -530,7 +530,6 @@ data class OverdueOccurrence(
     val uid: String get() = "${task.id}__${date.toKey()}"
 }
 
-
 data class DeepWorkSession(
     val id: String = UUID.randomUUID().toString(),
     val dateKey: String,
