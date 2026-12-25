@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- Minimalist cared-for heart: gentle cradling outer arc embracing a clean heart -->
+    <path
+        android:fillColor="@android:color/transparent"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="1.75"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M12,17.2C12,17.2 6.8,13.95 6.8,10.2C6.8,8.55 8.05,7.3 9.55,7.3C10.55,7.3 11.45,7.85 12,8.7C12.55,7.85 13.45,7.3 14.45,7.3C15.95,7.3 17.2,8.55 17.2,10.2C17.2,13.95 12,17.2 12,17.2Z" />
+    <!-- Protective cradling arcs left & right below the heart -->
+    <path
+        android:fillColor="@android:color/transparent"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="1.75"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M3.2,12.2C3.2,17.2 7.1,21 12,21C16.9,21 20.8,17.2 20.8,12.2" />
+    <!-- Subtle top protective halo glint -->
+    <path
+        android:fillColor="@android:color/transparent"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="1.6"
+        android:strokeLineCap="round"
+        android:pathData="M8.6,4.0C9.6,3.4 10.75,3.1 12,3.1C13.25,3.1 14.4,3.4 15.4,4.0" />
+</vector>

@@ -1,3 +1,5 @@
 <resources>
     <string name="app_name">روزنگار</string>
+    <string name="widget_compact_desc">خلاصه پیشرفت کارهای امروز</string>
+    <string name="widget_prayer_desc">نمایش اوقات شرعی شهر انتخابی</string>
 </resources>

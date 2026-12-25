@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@drawable/widget_bg"
@@ -13,6 +14,15 @@
         android:gravity="center_vertical"
         android:orientation="horizontal">
 
+        <ImageView
+            android:id="@+id/widget_settings_btn"
+            android:layout_width="24dp"
+            android:layout_height="24dp"
+            android:layout_marginEnd="6dp"
+            android:contentDescription="تنظیمات ویجت"
+            android:padding="2dp"
+            android:src="@drawable/ic_widget_settings" />
+
         <TextView
             android:id="@+id/widget_add_btn"
             android:layout_width="30dp"
@@ -25,15 +35,28 @@
             android:textStyle="bold" />
 
         <TextView
+            android:id="@+id/widget_go_today_btn"
+            android:layout_width="wrap_content"
+            android:layout_height="28dp"
+            android:layout_marginStart="6dp"
+            android:background="@drawable/widget_chip_bg"
+            android:gravity="center"
+            android:paddingHorizontal="9dp"
+            android:text="امروز"
+            android:textColor="#0F766E"
+            android:textSize="11sp"
+            android:textStyle="bold" />
+
+        <TextView
             android:id="@+id/widget_date_title"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:gravity="end"
-            android:paddingHorizontal="8dp"
+            android:paddingHorizontal="6dp"
             android:text="امروز"
             android:textColor="#0F172A"
-            android:textSize="14sp"
+            android:textSize="13sp"
             android:textStyle="bold" />
     </LinearLayout>
 
@@ -135,8 +158,8 @@
         android:layout_height="0dp"
         android:layout_marginTop="8dp"
         android:layout_weight="1"
-        android:divider="#E2E8F0"
-        android:dividerHeight="1dp" />
+        android:divider="@android:color/transparent"
+        android:dividerHeight="4dp" />
 
     <TextView
         android:id="@+id/widget_empty_view"
@@ -144,7 +167,7 @@
         android:layout_height="0dp"
         android:layout_weight="1"
         android:gravity="center"
-        android:text="وظیفه‌ای برای این روز ثبت نشده"
+        android:text="وظیفه‌ای برای این روز ثبت نشده است"
         android:textColor="#64748B"
         android:textSize="12sp"
         android:visibility="gone" />
