@@ -1,0 +1,62 @@
+name: Build Android APK
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Normalize folder structure if needed
+        run: |
+          if [ -d "ROZNEGAR_V4" ]; then
+            cp -rf ROZNEGAR_V4/. .
+          elif [ -d "RoozNegarAndroid" ] && [ ! -f "build.gradle.kts" ]; then
+            cp -rf RoozNegarAndroid/. .
+          fi
+
+      - name: Download Vazirmatn Persian Font
+        run: |
+          mkdir -p app/src/main/res/font
+          curl -fsSL https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/fonts/ttf/Vazirmatn-Regular.ttf -o app/src/main/res/font/vazirmatn_regular.ttf
+          curl -fsSL https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/fonts/ttf/Vazirmatn-Medium.ttf -o app/src/main/res/font/vazirmatn_medium.ttf
+          curl -fsSL https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/fonts/ttf/Vazirmatn-Bold.ttf -o app/src/main/res/font/vazirmatn_bold.ttf
+          # Download additional free SIL OFL Persian fonts (safe fallback to vazirmatn if a mirror is temporarily down)
+          dl() { curl -fsSL --retry 2 "$1" -o "app/src/main/res/font/$2" || cp "app/src/main/res/font/$3" "app/src/main/res/font/$2"; }
+          dl "https://cdn.jsdelivr.net/gh/aminabedi68/Estedad/fonts/ttf/Estedad-Regular.ttf" "estedad_regular.ttf" "vazirmatn_regular.ttf"
+          dl "https://cdn.jsdelivr.net/gh/aminabedi68/Estedad/fonts/ttf/Estedad-Bold.ttf" "estedad_bold.ttf" "vazirmatn_bold.ttf"
+          dl "https://cdn.jsdelivr.net/gh/rastikerdar/sahel-font/dist/Sahel-Regular.ttf" "sahel_regular.ttf" "vazirmatn_regular.ttf"
+          dl "https://cdn.jsdelivr.net/gh/rastikerdar/sahel-font/dist/Sahel-Bold.ttf" "sahel_bold.ttf" "vazirmatn_bold.ttf"
+          dl "https://cdn.jsdelivr.net/gh/rastikerdar/samim-font/dist/Samim-Regular.ttf" "samim_regular.ttf" "vazirmatn_regular.ttf"
+          dl "https://cdn.jsdelivr.net/gh/rastikerdar/samim-font/dist/Samim-Bold.ttf" "samim_bold.ttf" "vazirmatn_bold.ttf"
+          dl "https://cdn.jsdelivr.net/gh/rastikerdar/shabnam-font/dist/Shabnam-Regular.ttf" "shabnam_regular.ttf" "vazirmatn_regular.ttf"
+          dl "https://cdn.jsdelivr.net/gh/rastikerdar/shabnam-font/dist/Shabnam-Bold.ttf" "shabnam_bold.ttf" "vazirmatn_bold.ttf"
+          dl "https://github.com/google/fonts/raw/main/ofl/lalezar/Lalezar-Regular.ttf" "lalezar_regular.ttf" "vazirmatn_bold.ttf"
+          dl "https://github.com/google/fonts/raw/main/ofl/amiri/Amiri-Regular.ttf" "amiri_regular.ttf" "noto_naskh_regular.ttf"
+          dl "https://github.com/google/fonts/raw/main/ofl/amiri/Amiri-Bold.ttf" "amiri_bold.ttf" "noto_naskh_bold.ttf" 
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: Build Debug APK
+        run: gradle assembleDebug --no-daemon
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: RoozNegar-APK
+          path: app/build/outputs/apk/debug/app-debug.apk
