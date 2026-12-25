@@ -418,13 +418,13 @@ fun SettingsDialog(
                                     val def = com.rooznegar.app.model.DEFAULT_TODAY_SECTION_ORDER
                                     val match = settings.savedTodayLayouts.firstOrNull {
                                         it.order == settings.todaySectionOrder &&
-                                        it.showSevenDay == settings.showSevenDayStrip &&
-                                        it.showPrayers == settings.showDailyPrayersRow &&
-                                        it.showPrayerTimes == settings.showPrayerTimesBar &&
-                                        it.showDeepWork == settings.showDeepWorkCard &&
-                                        it.showSleep == settings.showSleepCard &&
-                                        it.showProjects == settings.showProjectsCard &&
-                                        it.showMood == settings.showMoodRow
+                                        it.showSevenDayStrip == settings.showSevenDayStrip &&
+                                        it.showDailyPrayersRow == settings.showDailyPrayersRow &&
+                                        it.showPrayerTimesBar == settings.showPrayerTimesBar &&
+                                        it.showDeepWorkCard == settings.showDeepWorkCard &&
+                                        it.showSleepCard == settings.showSleepCard &&
+                                        it.showProjectsCard == settings.showProjectsCard &&
+                                        it.showMoodRow == settings.showMoodRow
                                     }
                                     match?.name ?: if (settings.todaySectionOrder == def) "پیش‌فرض" else "چینش سفارشی"
                                 }
@@ -482,26 +482,26 @@ fun SettingsDialog(
                                         )
                                         settings.savedTodayLayouts.forEach { layout ->
                                             val isCur = layout.order == settings.todaySectionOrder &&
-                                                layout.showSevenDay == settings.showSevenDayStrip &&
-                                                layout.showPrayers == settings.showDailyPrayersRow &&
-                                                layout.showPrayerTimes == settings.showPrayerTimesBar &&
-                                                layout.showDeepWork == settings.showDeepWorkCard &&
-                                                layout.showSleep == settings.showSleepCard &&
-                                                layout.showProjects == settings.showProjectsCard &&
-                                                layout.showMood == settings.showMoodRow
+                                                layout.showSevenDayStrip == settings.showSevenDayStrip &&
+                                                layout.showDailyPrayersRow == settings.showDailyPrayersRow &&
+                                                layout.showPrayerTimesBar == settings.showPrayerTimesBar &&
+                                                layout.showDeepWorkCard == settings.showDeepWorkCard &&
+                                                layout.showSleepCard == settings.showSleepCard &&
+                                                layout.showProjectsCard == settings.showProjectsCard &&
+                                                layout.showMoodRow == settings.showMoodRow
                                             InputChip(
                                                 selected = isCur,
                                                 onClick = {
                                                     onUpdateSettings(
                                                         settings.copy(
                                                             todaySectionOrder = layout.order,
-                                                            showSevenDayStrip = layout.showSevenDay,
-                                                            showDailyPrayersRow = layout.showPrayers,
-                                                            showPrayerTimesBar = layout.showPrayerTimes,
-                                                            showDeepWorkCard = layout.showDeepWork,
-                                                            showSleepCard = layout.showSleep,
-                                                            showProjectsCard = layout.showProjects,
-                                                            showMoodRow = layout.showMood
+                                                            showSevenDayStrip = layout.showSevenDayStrip,
+                                                            showDailyPrayersRow = layout.showDailyPrayersRow,
+                                                            showPrayerTimesBar = layout.showPrayerTimesBar,
+                                                            showDeepWorkCard = layout.showDeepWorkCard,
+                                                            showSleepCard = layout.showSleepCard,
+                                                            showProjectsCard = layout.showProjectsCard,
+                                                            showMoodRow = layout.showMoodRow
                                                         )
                                                     )
                                                 },
@@ -545,13 +545,13 @@ fun SettingsDialog(
                                                             id = java.util.UUID.randomUUID().toString(),
                                                             name = newLayoutName.trim(),
                                                             order = settings.todaySectionOrder,
-                                                            showSevenDay = settings.showSevenDayStrip,
-                                                            showPrayers = settings.showDailyPrayersRow,
-                                                            showPrayerTimes = settings.showPrayerTimesBar,
-                                                            showDeepWork = settings.showDeepWorkCard,
-                                                            showSleep = settings.showSleepCard,
-                                                            showProjects = settings.showProjectsCard,
-                                                            showMood = settings.showMoodRow
+                                                            showSevenDayStrip = settings.showSevenDayStrip,
+                                                            showDailyPrayersRow = settings.showDailyPrayersRow,
+                                                            showPrayerTimesBar = settings.showPrayerTimesBar,
+                                                            showDeepWorkCard = settings.showDeepWorkCard,
+                                                            showSleepCard = settings.showSleepCard,
+                                                            showProjectsCard = settings.showProjectsCard,
+                                                            showMoodRow = settings.showMoodRow
                                                         )
                                                         onUpdateSettings(settings.copy(savedTodayLayouts = settings.savedTodayLayouts + entry))
                                                         showSaveLayoutDialog = false
