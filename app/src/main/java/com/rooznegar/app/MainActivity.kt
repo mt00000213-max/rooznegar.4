@@ -5,18 +5,21 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
+import android.view.View
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.Flag
+import androidx.compose.material.icons.filled.TaskAlt
+import androidx.compose.material.icons.filled.SelfImprovement
 import androidx.compose.material.icons.filled.Today
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -25,6 +28,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import com.rooznegar.app.calendar.CalendarDate
 import com.rooznegar.app.calendar.TripleCalendar
@@ -32,39 +36,70 @@ import com.rooznegar.app.data.TaskRepository
 import com.rooznegar.app.model.TaskItem
 import com.rooznegar.app.model.TaskStatus
 import com.rooznegar.app.notifications.NotificationScheduler
+import com.rooznegar.app.ui.components.AddEditProjectDialog
+import com.rooznegar.app.ui.components.AppLockOverlay
+import com.rooznegar.app.ui.components.NotebooksDialog
 import com.rooznegar.app.ui.components.AddEditTaskDialog
+import com.rooznegar.app.ui.components.DeepWorkDialog
+import com.rooznegar.app.ui.components.GlobalSearchDialog
+import com.rooznegar.app.ui.components.OnboardingTourDialog
+import com.rooznegar.app.ui.components.PrayerSettingsDialog
 import com.rooznegar.app.ui.components.SettingsDialog
 import com.rooznegar.app.ui.screens.CalendarScreen
 import com.rooznegar.app.ui.screens.StatsScreen
+import com.rooznegar.app.ui.screens.FocusMuhasabahDialog
+import com.rooznegar.app.ui.screens.MoralScreen
 import com.rooznegar.app.ui.screens.TodayScreen
+import androidx.compose.foundation.isSystemInDarkTheme
+import kotlinx.coroutines.launch
+import com.rooznegar.app.model.ThemeMode
 import com.rooznegar.app.ui.theme.RoozNegarTheme
 import com.rooznegar.app.widget.RoozNegarWidgetProvider
+import com.rooznegar.app.ui.components.SleepRoutineDialog
+import com.rooznegar.app.ui.components.FirstLaunchOnboardingDialog
+import com.rooznegar.app.model.CovenantType
+import com.rooznegar.app.model.CovenantPeriodType
+import com.rooznegar.app.model.CovenantItem
+import com.rooznegar.app.calendar.PrayerTimesCalculator
+import androidx.compose.ui.res.painterResource
 
 class MainActivity : ComponentActivity() {
     private var widgetAddDateState by mutableStateOf<String?>(null)
+    private var openSleepState by mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        window.decorView.layoutDirection = View.LAYOUT_DIRECTION_RTL
         widgetAddDateState = intent?.getStringExtra(RoozNegarWidgetProvider.EXTRA_OPEN_ADD_DATE)
+        openSleepState = intent?.getBooleanExtra(NotificationScheduler.EXTRA_OPEN_SLEEP, false) == true
 
         val repository = TaskRepository(applicationContext)
-        NotificationScheduler.rescheduleAll(applicationContext, repository.tasks.value, repository.settings.value)
+        NotificationScheduler.rescheduleAll(applicationContext, repository.tasks.value, repository.settings.value, repository.moralSettings.value)
 
         setContent {
             val settings by repository.settings.collectAsState()
             RoozNegarTheme(
                 palette = settings.themePalette,
-                darkMode = settings.darkMode,
+                darkMode = when (settings.themeMode) {
+                    ThemeMode.LIGHT -> false
+                    ThemeMode.DARK -> true
+                    ThemeMode.SYSTEM -> isSystemInDarkTheme()
+                },
                 fontScale = settings.fontScale,
+                fontStyle = settings.fontStyle,
                 cardCornerDp = settings.cardCornerDp,
                 cardStyle = settings.cardStyle,
-                compactMode = settings.compactMode
+                compactMode = settings.compactMode,
+                layoutDensity = settings.layoutDensity,
+                surfaceWarmth = settings.surfaceWarmth
             ) {
                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
                     RoozNegarApp(
                         repository = repository,
                         widgetAddDateKey = widgetAddDateState,
-                        onConsumeWidgetAdd = { widgetAddDateState = null }
+                        onConsumeWidgetAdd = { widgetAddDateState = null },
+                        openSleepFromAlarm = openSleepState,
+                        onConsumeOpenSleep = { openSleepState = false }
                     )
                 }
             }
@@ -74,6 +109,7 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         widgetAddDateState = intent.getStringExtra(RoozNegarWidgetProvider.EXTRA_OPEN_ADD_DATE)
+        openSleepState = intent.getBooleanExtra(NotificationScheduler.EXTRA_OPEN_SLEEP, false)
     }
 }
 
@@ -81,7 +117,9 @@ class MainActivity : ComponentActivity() {
 fun RoozNegarApp(
     repository: TaskRepository,
     widgetAddDateKey: String?,
-    onConsumeWidgetAdd: () -> Unit
+    onConsumeWidgetAdd: () -> Unit,
+    openSleepFromAlarm: Boolean = false,
+    onConsumeOpenSleep: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val tasks by repository.tasks.collectAsState()
@@ -92,16 +130,57 @@ fun RoozNegarApp(
     val moods by repository.moods.collectAsState()
     val notebooks by repository.notebooks.collectAsState()
     val projects by repository.projects.collectAsState()
+    val covenants by repository.covenants.collectAsState()
+    val covenantLogs by repository.covenantLogs.collectAsState()
+    val muraqabahNotes by repository.muraqabahNotes.collectAsState()
+    val moralSettings by repository.moralSettings.collectAsState()
+    val deepWorkSessions by repository.deepWorkSessions.collectAsState()
 
-    val today = remember { TripleCalendar.todayJalali() }
+    var today by remember { mutableStateOf(TripleCalendar.todayJalali()) }
+    val snackbarHostState = remember { SnackbarHostState() }
+    val snackbarScope = rememberCoroutineScope()
+    val lifecycleOwner = androidx.compose.ui.platform.LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+                val nowDate = TripleCalendar.todayJalali()
+                if (nowDate != today) today = nowDate
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
     val todayJdn = TripleCalendar.jalaliToJdn(today.year, today.month, today.day)
-    var currentTab by remember { mutableIntStateOf(0) }
+    var currentTab by remember { mutableIntStateOf(repository.settings.value.startTab.coerceIn(0, 3)) }
     var selectedCalendarDate by remember { mutableStateOf(today) }
+    var activeTodayDate by remember { mutableStateOf(today) }
+    var showPrayerSettings by remember { mutableStateOf(false) }
 
     var showTaskDialog by remember { mutableStateOf(false) }
+    var showCalendarProjectDialog by remember { mutableStateOf(false) }
+    var showFabMenu by remember { mutableStateOf(false) }
     var editingTask by remember { mutableStateOf<TaskItem?>(null) }
     var dialogTargetDate by remember { mutableStateOf(today) }
     var showSettings by remember { mutableStateOf(false) }
+    var settingsInitialTab by remember { mutableIntStateOf(0) }
+    var showDeepWorkDialog by remember { mutableStateOf(false) }
+    var showGlobalSearch by remember { mutableStateOf(false) }
+    var showOnboardingTour by remember { mutableStateOf(false) }
+    var showFirstLaunch by remember { mutableStateOf(!settings.hasSeenOnboarding) }
+    var showSleepDialog by remember { mutableStateOf(false) }
+    var sleepInitialTab by remember { mutableIntStateOf(0) }
+    LaunchedEffect(openSleepFromAlarm) { if (openSleepFromAlarm) { sleepInitialTab = 1; showSleepDialog = true; onConsumeOpenSleep() } }
+    var showGlobalNotebooks by remember { mutableStateOf(false) }
+    var isAppUnlocked by remember(settings.appLockEnabled) { mutableStateOf(!settings.appLockEnabled) }
+    val lockWholeApp = settings.appLockEnabled && settings.appLockScope == "ALL" && !isAppUnlocked
+    val lockPrivateSections = settings.appLockEnabled && settings.appLockScope == "PRIVATE" && !isAppUnlocked
+    var missedMuhasabahDate by remember { mutableStateOf<CalendarDate?>(null) }
+    val missedMuhasabahDates = remember(covenants, moralSettings, today) {
+        repository.missedMuhasabahDates(today)
+    }
+    val overdueOccurrences = remember(tasks, settings.closedDates, today) {
+        repository.overdueOccurrences(today)
+    }
 
     LaunchedEffect(widgetAddDateKey) {
         if (widgetAddDateKey != null) {
@@ -118,6 +197,39 @@ fun RoozNegarApp(
         }
     }
 
+    val exportBackupLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        if (uri != null) {
+            try {
+                val data = repository.exportBackupJson()
+                context.contentResolver.openOutputStream(uri)?.use { out ->
+                    out.write(data.toByteArray(Charsets.UTF_8))
+                }
+                repository.recordBackupTimestamp()
+                Toast.makeText(context, "پشتیبان با موفقیت ذخیره شد", Toast.LENGTH_SHORT).show()
+            } catch (_: Exception) {
+                Toast.makeText(context, "خطا در ذخیره فایل پشتیبان", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    val importBackupLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            try {
+                val jsonText = context.contentResolver.openInputStream(uri)?.use { inp ->
+                    inp.bufferedReader(Charsets.UTF_8).readText()
+                } ?: ""
+                val ok = repository.importBackupJson(jsonText)
+                Toast.makeText(
+                    context,
+                    if (ok) "اطلاعات با موفقیت بازیابی شد" else "فایل پشتیبان معتبر نیست",
+                    Toast.LENGTH_SHORT
+                ).show()
+            } catch (_: Exception) {
+                Toast.makeText(context, "خطا در خواندن فایل پشتیبان", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
     LaunchedEffect(Unit) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             if (ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
@@ -126,25 +238,70 @@ fun RoozNegarApp(
         }
     }
 
+    if (lockWholeApp) {
+        AppLockOverlay(
+            pin = settings.appLockPin,
+            useDeviceCredential = true,
+            title = "روزنگار قفل است",
+            onUnlocked = { isAppUnlocked = true }
+        )
+        return
+    }
+
     Scaffold(
         floatingActionButton = {
             if (currentTab == 0 || currentTab == 1) {
-                FloatingActionButton(
-                    onClick = {
-                        editingTask = null
-                        dialogTargetDate = if (currentTab == 0) today else selectedCalendarDate
-                        showTaskDialog = true
-                    },
-                    shape = RoundedCornerShape(16.dp),
-                    containerColor = MaterialTheme.colorScheme.primary
-                ) { Icon(Icons.Default.Add, contentDescription = "افزودن کار") }
+                Box {
+                    FloatingActionButton(
+                        onClick = {
+                            if (currentTab == 1) {
+                                showFabMenu = true
+                            } else {
+                                editingTask = null
+                                dialogTargetDate = today
+                                showTaskDialog = true
+                            }
+                        },
+                        shape = RoundedCornerShape(16.dp),
+                        containerColor = MaterialTheme.colorScheme.primary
+                    ) { Icon(Icons.Default.Add, contentDescription = "افزودن") }
+
+                    DropdownMenu(
+                        expanded = showFabMenu,
+                        onDismissRequest = { showFabMenu = false }
+                    ) {
+                        DropdownMenuItem(
+                            text = { Text("کار جدید") },
+                            leadingIcon = { Icon(Icons.Default.TaskAlt, contentDescription = null) },
+                            onClick = {
+                                showFabMenu = false
+                                editingTask = null
+                                dialogTargetDate = selectedCalendarDate
+                                showTaskDialog = true
+                            }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("پروژه و فرآیند جدید") },
+                            leadingIcon = { Icon(Icons.Default.Flag, contentDescription = null) },
+                            onClick = {
+                                showFabMenu = false
+                                showCalendarProjectDialog = true
+                            }
+                        )
+                    }
+                }
             }
         },
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         bottomBar = {
-            NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
-                NavigationBarItem(selected = currentTab == 0, onClick = { currentTab = 0 }, icon = { Icon(Icons.Default.Today, null) }, label = { Text("امروز") })
-                NavigationBarItem(selected = currentTab == 1, onClick = { currentTab = 1 }, icon = { Icon(Icons.Default.CalendarMonth, null) }, label = { Text("تقویم") })
-                NavigationBarItem(selected = currentTab == 2, onClick = { currentTab = 2 }, icon = { Icon(Icons.Default.BarChart, null) }, label = { Text("آمار") })
+            Column {
+                HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outline.copy(alpha = 0.55f))
+                NavigationBar(containerColor = MaterialTheme.colorScheme.surface, tonalElevation = 0.dp) {
+                    NavigationBarItem(selected = currentTab == 0, onClick = { currentTab = 0 }, icon = { Icon(Icons.Default.Today, null) }, label = { Text("امروز", fontSize = 11.sp) })
+                    NavigationBarItem(selected = currentTab == 2, onClick = { currentTab = 2 }, icon = { Icon(painter = painterResource(id = R.drawable.ic_heart_care), contentDescription = null, modifier = Modifier.size(23.dp)) }, label = { Text("خودنگار", fontSize = 11.sp) })
+                    NavigationBarItem(selected = currentTab == 1, onClick = { currentTab = 1 }, icon = { Icon(Icons.Default.CalendarMonth, null) }, label = { Text("تقویم", fontSize = 11.sp) })
+                    NavigationBarItem(selected = currentTab == 3, onClick = { currentTab = 3 }, icon = { Icon(Icons.Default.BarChart, null) }, label = { Text("آمار", fontSize = 11.sp) })
+                }
             }
         }
     ) { innerPadding ->
@@ -152,26 +309,116 @@ fun RoozNegarApp(
             when (currentTab) {
                 0 -> TodayScreen(
                     today = today,
+                    activeDate = activeTodayDate,
+                    onSelectActiveDate = { activeTodayDate = it },
                     hijriOffsetDays = settings.hijriOffsetDays,
+                    prayerCityId = settings.prayerCityId,
+                    showGlobalOccasions = settings.showGlobalOccasions,
+                    showRevolutionOccasions = settings.showRevolutionOccasions,
+                    onOpenPrayerSettings = { showPrayerSettings = true },
                     headerGradient = settings.headerGradient,
-                    tasks = tasks,
-                    labels = labels,
-                    todayPrayers = prayers[today.toKey()] ?: emptyMap(),
-                    todayMood = moods[today.toKey()],
-                    projects = projects,
-                    onSelectMood = { m -> repository.setMood(today.toKey(), m) },
-                    onUpdatePrayer = { pt, entry -> repository.updatePrayer(today.toKey(), pt, entry) },
-                    onToggleDone = { id, key -> repository.toggleTaskDone(id, key) },
-                    onTogglePartial = { id, key -> repository.toggleTaskPartial(id, key) },
-                    onResolveOverdue = { task, action ->
-                        when (action) {
-                            "DONE" -> repository.setTaskStatus(task.id, task.startDateKey, TaskStatus.DONE)
-                            "DISMISS" -> repository.setTaskStatus(task.id, task.startDateKey, TaskStatus.DISMISSED)
-                            "TODAY" -> repository.moveTaskToDate(task.id, today)
-                            "TOMORROW" -> repository.moveTaskToDate(task.id, TripleCalendar.jdnToJalali(todayJdn + 1))
+                    userName = settings.userName,
+                    dailyMotto = settings.dailyMotto,
+                    showSevenDayStrip = settings.showSevenDayStrip,
+                    weekStripStyle = settings.weekStripStyle,
+                    showSleepCard = settings.showSleepCard,
+                    sleepSummaryText = settings.sleepSettings.let { sl ->
+                        when {
+                            sl.lastSleepBedTime.isNotBlank() -> "خواب ${TripleCalendar.toPersianDigits(sl.lastSleepBedTime)} • اذکار شبانه"
+                            sl.calcMode == "BY_BED" -> "خواب ${TripleCalendar.toPersianDigits("%02d:%02d".format(sl.manualBedHour, sl.manualBedMinute))} • اذکار شبانه"
+                            sl.wakeAnchor == "FAJR" -> "بیداری با اذان صبح • اذکار"
+                            sl.wakeAnchor == "SUNRISE" -> "بیداری با طلوع • اذکار"
+                            else -> "بیداری ${TripleCalendar.toPersianDigits("%02d:%02d".format(sl.manualWakeHour, sl.manualWakeMinute))} • اذکار"
                         }
                     },
-                    onMoveOverdueCustomDate = { task, picked -> repository.moveTaskToDate(task.id, picked) },
+                    onOpenSleep = { sleepInitialTab = 0; showSleepDialog = true },
+                    onEditTaskOnlyThisDay = { t, d ->
+                        val singleCopy = t.copy(
+                            id = java.util.UUID.randomUUID().toString(),
+                            startDateKey = d.toKey(),
+                            endDateKey = null,
+                            repeatType = RepeatType.NONE,
+                            repeatDaysOfWeek = emptySet(),
+                            statusByDate = emptyMap()
+                        )
+                        repository.setTaskStatus(t.id, d.toKey(), TaskStatus.DISMISSED)
+                        editingTask = singleCopy
+                        dialogTargetDate = d
+                        showTaskDialog = true
+                    },
+                    onMarkTaskMissed = { taskId, dk -> repository.setTaskStatus(taskId, dk, TaskStatus.DISMISSED) },
+                    onMoveTaskToDate = { t, d, target ->
+                        if (t.repeatType == RepeatType.NONE) {
+                            repository.moveTaskToDate(t.id, target)
+                        } else {
+                            repository.setTaskStatus(t.id, d.toKey(), TaskStatus.DISMISSED)
+                            repository.addOrUpdateTask(
+                                t.copy(
+                                    id = java.util.UUID.randomUUID().toString(),
+                                    startDateKey = target.toKey(),
+                                    endDateKey = null,
+                                    repeatType = RepeatType.NONE,
+                                    repeatDaysOfWeek = emptySet(),
+                                    statusByDate = emptyMap()
+                                )
+                            )
+                        }
+                    },
+                    onSkipTaskOccurrence = { taskId, dk -> repository.setTaskStatus(taskId, dk, TaskStatus.DISMISSED) },
+                    showPrayerTimesBar = settings.showPrayerTimesBar,
+                    showDailyPrayersRow = settings.showDailyPrayersRow,
+                    showDeepWorkCard = settings.showDeepWorkCard,
+                    showProjectsCard = settings.showProjectsCard,
+                    showMoodRow = settings.showMoodRow,
+                    todaySectionOrder = settings.todaySectionOrder,
+                    headerBgPreset = settings.headerBgPreset,
+                    headerBgScrimAlpha = settings.headerBgScrimAlpha,
+                    headerBgAnimation = settings.headerBgAnimation,
+                    onOpenNotebooks = { showGlobalNotebooks = true },
+                    onOpenAddTask = {
+                        editingTask = null
+                        dialogTargetDate = activeTodayDate
+                        showTaskDialog = true
+                    },
+                    tasks = tasks,
+                    labels = labels,
+                    todayPrayers = prayers[activeTodayDate.toKey()] ?: emptyMap(),
+                    todayMood = moods[activeTodayDate.toKey()],
+                    projects = projects,
+                    deepWorkMinutesToday = deepWorkSessions.filter { it.dateKey == today.toKey() }.sumOf { it.minutes },
+                    onOpenDeepWork = { showDeepWorkDialog = true },
+                    onToggleProjectActive = { pid -> repository.toggleProjectActive(pid, today) },
+                    missedMuhasabahDates = missedMuhasabahDates,
+                    onOpenMissedMuhasabah = { d -> missedMuhasabahDate = d },
+                    onSelectMood = { m -> repository.setMood(activeTodayDate.toKey(), m) },
+                    onUpdatePrayer = { pt, entry -> repository.updatePrayer(activeTodayDate.toKey(), pt, entry) },
+                    isTodayClosed = activeTodayDate.toKey() in settings.closedDates,
+                    onToggleCloseToday = { repository.toggleCloseDay(activeTodayDate.toKey()) },
+                    overdueOccurrences = overdueOccurrences,
+                    onOpenSearch = { showGlobalSearch = true },
+                    onToggleDone = { id, key -> repository.toggleTaskDone(id, key) },
+                    onTogglePartial = { id, key -> repository.toggleTaskPartial(id, key) },
+                    onToggleExcused = { id, key -> repository.toggleTaskExcused(id, key) },
+                    onResolveOverdueOccurrence = { occ, action ->
+                        when (action) {
+                            "DONE" -> repository.resolveOverdueOccurrence(occ, "DONE")
+                            "DISMISS" -> repository.resolveOverdueOccurrence(occ, "DISMISS")
+                            "TODAY" -> repository.resolveOverdueOccurrence(occ, "MOVE", today)
+                            "TOMORROW" -> repository.resolveOverdueOccurrence(occ, "MOVE", TripleCalendar.jdnToJalali(todayJdn + 1))
+                        }
+                    },
+                    onBatchResolveOverdue = { list, action ->
+                        val target = when (action) {
+                            "TODAY" -> today
+                            "TOMORROW" -> TripleCalendar.jdnToJalali(todayJdn + 1)
+                            else -> null
+                        }
+                        val mapped = if (target != null) "MOVE" else action
+                        list.forEach { occ -> repository.resolveOverdueOccurrence(occ, mapped, target) }
+                    },
+                    onMoveOverdueOccurrencesCustomDate = { list, picked ->
+                        list.forEach { occ -> repository.resolveOverdueOccurrence(occ, "MOVE", picked) }
+                    },
                     onSaveProject = { p -> repository.addOrUpdateProject(p, today) },
                     onUpdateProjectProgress = { pid, v -> repository.updateProjectProgress(pid, v) },
                     onDeleteProject = { pid -> repository.deleteProject(pid) },
@@ -180,8 +427,23 @@ fun RoozNegarApp(
                         dialogTargetDate = CalendarDate.fromKey(task.startDateKey) ?: today
                         showTaskDialog = true
                     },
-                    onDeleteTask = { id -> repository.deleteTask(id) },
-                    onOpenSettings = { showSettings = true }
+                    onDeleteTask = { id ->
+                        val removed = tasks.find { it.id == id }
+                        repository.deleteTask(id)
+                        if (removed != null) {
+                            snackbarScope.launch {
+                                val res = snackbarHostState.showSnackbar(
+                                    message = "«${removed.title}» حذف شد",
+                                    actionLabel = "واگرد",
+                                    duration = SnackbarDuration.Short
+                                )
+                                if (res == SnackbarResult.ActionPerformed) {
+                                    repository.addOrUpdateTask(removed)
+                                }
+                            }
+                        }
+                    },
+                    onOpenSettings = { settingsInitialTab = 0; showSettings = true }
                 )
                 1 -> CalendarScreen(
                     today = today,
@@ -195,21 +457,97 @@ fun RoozNegarApp(
                     onSaveNotebook = { repository.addOrUpdateNotebook(it) },
                     onDeleteNotebook = { repository.deleteNotebook(it) },
                     onSaveProjectOnDate = { p, date -> repository.addOrUpdateProject(p, date) },
+                    onOpenSearch = { showGlobalSearch = true },
                     onToggleDone = { id, key -> repository.toggleTaskDone(id, key) },
                     onTogglePartial = { id, key -> repository.toggleTaskPartial(id, key) },
+                    onToggleExcused = { id, key -> repository.toggleTaskExcused(id, key) },
                     onEditTask = { task ->
                         editingTask = task
                         dialogTargetDate = CalendarDate.fromKey(task.startDateKey) ?: selectedCalendarDate
                         showTaskDialog = true
                     },
-                    onDeleteTask = { id -> repository.deleteTask(id) }
+                    onDeleteTask = { id -> repository.deleteTask(id) },
+                    onEditTaskOnlyThisDay = { t, d ->
+                        val singleCopy = t.copy(
+                            id = java.util.UUID.randomUUID().toString(),
+                            startDateKey = d.toKey(),
+                            endDateKey = null,
+                            repeatType = RepeatType.NONE,
+                            repeatDaysOfWeek = emptySet(),
+                            statusByDate = emptyMap()
+                        )
+                        repository.setTaskStatus(t.id, d.toKey(), TaskStatus.DISMISSED)
+                        editingTask = singleCopy
+                        dialogTargetDate = d
+                        showTaskDialog = true
+                    },
+                    onMarkTaskMissed = { taskId, dk -> repository.setTaskStatus(taskId, dk, TaskStatus.DISMISSED) },
+                    onMoveTaskToDate = { t, d, target ->
+                        if (t.repeatType == RepeatType.NONE) {
+                            repository.moveTaskToDate(t.id, target)
+                        } else {
+                            repository.setTaskStatus(t.id, d.toKey(), TaskStatus.DISMISSED)
+                            repository.addOrUpdateTask(
+                                t.copy(
+                                    id = java.util.UUID.randomUUID().toString(),
+                                    startDateKey = target.toKey(),
+                                    endDateKey = null,
+                                    repeatType = RepeatType.NONE,
+                                    repeatDaysOfWeek = emptySet(),
+                                    statusByDate = emptyMap()
+                                )
+                            )
+                        }
+                    },
+                    onSkipTaskOccurrence = { taskId, dk -> repository.setTaskStatus(taskId, dk, TaskStatus.DISMISSED) }
                 )
-                2 -> StatsScreen(
+                2 -> if (lockPrivateSections) {
+                    AppLockOverlay(
+                        pin = settings.appLockPin,
+                        useDeviceCredential = true,
+                        title = "بخش خودنگار قفل است",
+                        onUnlocked = { isAppUnlocked = true }
+                    )
+                } else {
+                    MoralScreen(
+                        today = today,
+                        covenants = covenants,
+                        covenantLogs = covenantLogs,
+                        muraqabahNotes = muraqabahNotes,
+                        moralSettings = moralSettings,
+                        tasks = tasks,
+                        labels = labels,
+                        onCreateLabel = { name, color -> repository.addLabel(name, color) },
+                        onSaveCovenant = { cov, task -> repository.addOrUpdateCovenant(cov, task) },
+                        onToggleArchive = { cid -> repository.toggleCovenantArchive(cid) },
+                        onDeleteCovenant = { cid -> repository.deleteCovenant(cid) },
+                        onUpdateLog = { log -> repository.updateCovenantLog(log) },
+                        onAddMuraqabahNote = { text, cid, nt, showMuh -> repository.addMuraqabahNote(today.toKey(), text, cid, nt, showMuh) },
+                        onToggleMuraqabahShowInMuhasabah = { nid -> repository.toggleMuraqabahShowInMuhasabah(nid) },
+                        onToggleMuraqabahPin = { nid -> repository.toggleMuraqabahPin(nid) },
+                        onDeleteMuraqabahNote = { nid -> repository.deleteMuraqabahNote(nid) },
+                        onSaveCovenantReminder = { rem -> repository.addOrUpdateCovenantReminder(rem) },
+                        onToggleCovenantReminder = { rid -> repository.toggleCovenantReminder(rid) },
+                        onDeleteCovenantReminder = { rid -> repository.deleteCovenantReminder(rid) },
+                        onPledgeToday = { repository.pledgeToday(today.toKey()) },
+                        onCompleteMuhasabah = { repository.completeMuhasabah(today.toKey()) },
+                        onApplyMuaqabah = { cov, logDk, targetDate, target -> repository.applyMuaqabah(cov, logDk, targetDate, target) },
+                        onUpdateMoralSettings = { ms, task, forMush -> repository.updateMoralSettings(ms, task, forMush) },
+                        appSettings = settings,
+                        onUpdateAppSettings = { repository.updateSettings(it) }
+                    )
+                }
+                3 -> StatsScreen(
                     today = today,
                     tasks = tasks,
                     labels = labels,
                     prayers = prayers,
                     manualQaza = manualQaza,
+                    moods = moods,
+                    deepWorkSessions = deepWorkSessions,
+                    covenants = covenants,
+                    covenantLogs = covenantLogs,
+                    moralSettings = moralSettings,
                     onAdjustManualQaza = { pt, delta -> repository.adjustManualQaza(pt, delta) },
                     computeStreak = { task -> repository.computeRoutineStreak(task, today) }
                 )
@@ -228,12 +566,68 @@ fun RoozNegarApp(
         )
     }
 
+    if (showCalendarProjectDialog) {
+        AddEditProjectDialog(
+            existing = null,
+            defaultAddToDaily = true,
+            onDismiss = { showCalendarProjectDialog = false },
+            onSave = { proj ->
+                repository.addOrUpdateProject(proj, selectedCalendarDate)
+                showCalendarProjectDialog = false
+            }
+        )
+    }
+
+    missedMuhasabahDate?.let { mDate ->
+        val mCovs = covenants.filter { it.isActiveOn(mDate) }
+        val nextJdn = TripleCalendar.jalaliToJdn(mDate.year, mDate.month, mDate.day) + 1
+        val nextDay = TripleCalendar.jdnToJalali(nextJdn)
+        if (mCovs.isNotEmpty()) {
+            FocusMuhasabahDialog(
+                targetDate = mDate,
+                nextDay = nextDay,
+                covenants = mCovs,
+                covenantLogs = covenantLogs,
+                onUpdateLog = { log -> repository.updateCovenantLog(log) },
+                onApplyMuaqabah = { cov, target -> repository.applyMuaqabah(cov, mDate.toKey(), TripleCalendar.jdnToJalali(todayJdn + 1), target) },
+                onCompleteDay = {
+                    repository.completeMuhasabah(mDate.toKey())
+                    missedMuhasabahDate = null
+                },
+                onDismiss = { missedMuhasabahDate = null }
+            )
+        } else {
+            missedMuhasabahDate = null
+        }
+    }
+
+    if (showDeepWorkDialog) {
+        val todayTasks = tasks.filter { it.isDueOn(today) }
+        DeepWorkDialog(
+            todayTasks = todayTasks,
+            onFinishSession = { mins, tTitle ->
+                repository.addDeepWorkSession(today.toKey(), mins, tTitle)
+                showDeepWorkDialog = false
+                Toast.makeText(context, "${TripleCalendar.toPersianDigits(mins)} دقیقه کار عمیق ثبت شد", Toast.LENGTH_SHORT).show()
+            },
+            onDismiss = { showDeepWorkDialog = false }
+        )
+    }
+
     if (showSettings) {
         SettingsDialog(
             settings = settings,
             onUpdateSettings = { repository.updateSettings(it) },
             onAddQuote = { repository.addCustomQuote(it) },
             onRemoveQuote = { repository.removeCustomQuote(it) },
+            onExportBackup = {
+                exportBackupLauncher.launch("rooznegar_backup_${today.toKey()}.json")
+            },
+            onImportBackup = {
+                importBackupLauncher.launch(arrayOf("application/json", "*/*"))
+            },
+            onStartTour = { showOnboardingTour = true },
+            onOpenPrayerSettings = { showPrayerSettings = true },
             onTestNotification = {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
                     ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
@@ -245,7 +639,120 @@ fun RoozNegarApp(
                     Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
                 }
             },
+            initialTab = settingsInitialTab,
             onDismiss = { showSettings = false }
         )
     }
+
+    if (showGlobalSearch) {
+        GlobalSearchDialog(
+            today = today,
+            hijriOffsetDays = settings.hijriOffsetDays,
+            tasks = tasks,
+            labels = labels,
+            notebooks = notebooks,
+            projects = projects,
+            covenants = covenants,
+            muraqabahNotes = muraqabahNotes,
+            onSelectTask = { task ->
+                editingTask = task
+                dialogTargetDate = CalendarDate.fromKey(task.startDateKey) ?: today
+                showTaskDialog = true
+            },
+            onJumpToDate = { d ->
+                selectedCalendarDate = d
+                currentTab = 1
+            },
+            onOpenKhodNegar = { currentTab = 2 },
+            onOpenSettingsTab = { tab -> settingsInitialTab = tab; showSettings = true },
+            onDismiss = { showGlobalSearch = false }
+        )
+    }
+
+    if (showOnboardingTour) {
+        OnboardingTourDialog(
+            onSwitchTab = { tab -> currentTab = tab },
+            onFinish = {
+                repository.markOnboardingSeen()
+                showOnboardingTour = false
+            }
+        )
+    }
+
+    if (showGlobalNotebooks) {
+        if (lockPrivateSections) {
+            AppLockOverlay(
+                pin = settings.appLockPin,
+                useDeviceCredential = true,
+                title = "یادداشت‌ها قفل هستند",
+                onUnlocked = { isAppUnlocked = true }
+            )
+        } else {
+            NotebooksDialog(
+                notebooks = notebooks,
+                onSaveNotebook = { repository.addOrUpdateNotebook(it) },
+                onDeleteNotebook = { repository.deleteNotebook(it) },
+                onDismiss = { showGlobalNotebooks = false }
+            )
+        }
+    }
+
+    if (showPrayerSettings) {
+        PrayerSettingsDialog(
+            settings = settings,
+            onUpdateSettings = {
+                repository.updateSettings(it)
+                RoozNegarWidgetProvider.refreshAll(context)
+            },
+            onDismiss = { showPrayerSettings = false }
+        )
+    }
+
+    if (showFirstLaunch) {
+        FirstLaunchOnboardingDialog(
+            settings = settings,
+            onComplete = { updated ->
+                repository.updateSettings(updated.copy(hasSeenOnboarding = true))
+                showFirstLaunch = false
+            }
+        )
+    }
+
+    if (showSleepDialog) {
+        val city = PrayerTimesCalculator.cityById(settings.prayerCityId)
+        val pt = PrayerTimesCalculator.calculate(today, city)
+        SleepRoutineDialog(
+            sleepSettings = settings.sleepSettings,
+            prayerTimes = pt,
+            todayKey = today.toKey(),
+            initialTab = sleepInitialTab,
+            onUpdateSleep = { updatedSleep ->
+                repository.updateSettings(settings.copy(sleepSettings = updatedSleep))
+            },
+            onAddDeedToToday = { title ->
+                repository.addOrUpdateTask(
+                    TaskItem(
+                        title = title,
+                        startDateKey = today.toKey(),
+                        repeatType = RepeatType.NONE
+                    )
+                )
+            },
+            onAddDeedAsCovenant = { title ->
+                repository.addOrUpdateCovenant(
+                    CovenantItem(
+                        title = title,
+                        type = CovenantType.YES_NO,
+                        periodType = CovenantPeriodType.ONGOING
+                    )
+                )
+            },
+            onOpenMuhasabah = {
+                showSleepDialog = false
+                currentTab = 2
+            },
+            onDismiss = { showSleepDialog = false }
+        )
+    }
+
 }

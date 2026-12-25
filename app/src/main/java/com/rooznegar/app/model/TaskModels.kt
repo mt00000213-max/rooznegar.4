@@ -13,9 +13,10 @@ enum class RepeatType(val labelFa: String) {
 
 enum class TaskStatus(val labelFa: String) {
     NONE("انجام نشده"),
-    PARTIAL("انجام ناقص"),
+    PARTIAL("نیمه‌تمام"),
     DONE("انجام کامل"),
-    DISMISSED("رد شده")
+    DISMISSED("رد شده"),
+    EXCUSED("استراحت / معذور")
 }
 
 enum class TaskPriority(val labelFa: String, val sortOrder: Int, val colorHex: Long) {
@@ -50,7 +51,8 @@ data class ProjectItem(
     val totalTarget: Int = 100,
     val addToDailyTasks: Boolean = false,
     val dailyQuota: Int = 1,
-    val dailyDaysOfWeek: Set<Int> = emptySet()
+    val dailyDaysOfWeek: Set<Int> = emptySet(),
+    val isActive: Boolean = true
 ) {
     val percent: Int
         get() = if (totalTarget <= 0) 0 else ((currentProgress * 100) / totalTarget).coerceIn(0, 100)
@@ -60,7 +62,15 @@ data class NotebookEntry(
     val id: String = UUID.randomUUID().toString(),
     val title: String,
     val content: String = "",
-    val colorHex: Long = 0xFF0F766E,
+    val colorHex: Long = 0xFF9C5A3C,
+    val paperTintHex: Long = 0L,
+    val tag: String = "",
+    val isPinned: Boolean = false,
+    val isArchived: Boolean = false,
+    val isChecklist: Boolean = false,
+    val createdAt: Long = System.currentTimeMillis(),
+    val createdDateKey: String = "",
+    val createdTimeText: String = "",
     val updatedAt: Long = System.currentTimeMillis()
 )
 
@@ -84,15 +94,72 @@ data class PrayerEntry(
     val withPresence: Boolean = false
 )
 
+enum class ThemeMode(val labelFa: String) {
+    LIGHT("روشن"),
+    DARK("تیره"),
+    SYSTEM("خودکار سیستم")
+}
+
+enum class LayoutDensity(val labelFa: String) {
+    COZY("دنج و باز"),
+    BALANCED("متعادل"),
+    COMPACT("فشرده")
+}
+
+enum class SurfaceWarmth(val labelFa: String) {
+    COOL("خنثی سرد"),
+    NEUTRAL("متعادل"),
+    WARM("گرم و دنج")
+}
+
+enum class AppVisualPreset(val labelFa: String, val descFa: String) {
+    WARM_PAPER("کاغذ کاهی و تراکوتا", "دنج، گرم و دفترچه‌ای"),
+    SAGE_CALM("سبز مریم‌گلی", "آرام، مدرن و لطیف"),
+    NAVY_GOLD("سرمه‌ای و طلایی", "کلاسیک و مجلسی"),
+    ESPRESSO_AMBER("کهربایی و اسپرسو", "گرم، عمیق و شبانه"),
+    DUSTY_ROSE("رز داستی", "شیک، لطیف و آرام"),
+    LAVENDER_MIST("اسطوخودوس", "روشن و خلاقانه"),
+    FOREST_MOSS("جنگل و خزه", "طبیعی و متمرکز"),
+    SLATE_BLUE("آبی اسلیت", "مدرن و حرفه‌ای"),
+    MONOCHROME_SOFT("مونوکروم سافت", "مینیمال خنثی")
+}
+
 enum class AppThemePalette(val labelFa: String, val primaryHex: Long, val accentHex: Long) {
+    TERRACOTTA("تراکوتا گرم", 0xFF9C5A3C, 0xFFC88462),
+    SAGE("سبز مریم‌گلی", 0xFF567360, 0xFF7D9B84),
+    NAVY_GOLD("سرمه‌ای و طلایی", 0xFF1F324D, 0xFFC59B5F),
+    AMBER("کهربایی", 0xFF9A5B13, 0xFFD99A4E),
+    DUSTY_ROSE("رز داستی", 0xFF9E5B69, 0xFFC98B96),
+    LAVENDER("اسطوخودوس", 0xFF6B5B8C, 0xFF9A8AC0),
+    FOREST("جنگل و خزه", 0xFF2E4E3D, 0xFF5C836B),
+    SLATE_BLUE("آبی اسلیت", 0xFF3D5A73, 0xFF6D8DAA),
+    CHARCOAL("ذغالی مونوکروم", 0xFF24211E, 0xFF5C544D),
     EMERALD("زمردی", 0xFF0F766E, 0xFF14B8A6),
     OCEAN("اقیانوسی", 0xFF0369A1, 0xFF0EA5E9),
     INDIGO("نیلی شب", 0xFF4338CA, 0xFF6366F1),
     VIOLET("یاسی سلطنتی", 0xFF6D28D9, 0xFFA855F7),
     ROSE("رز مرجانی", 0xFFBE123C, 0xFFF43F5E),
-    AMBER("کهربایی", 0xFFB45309, 0xFFF59E0B),
-    SAGE("زیتونی", 0xFF15803D, 0xFF22C55E),
+    MATTE_SAGE("زیتونی مات", 0xFF3F6212, 0xFF65A30D),
+    PETROL("آبی نفتی", 0xFF0F4C5C, 0xFF1A759F),
+    WARM_SAND("کرم کاغذی", 0xFF7C5A3A, 0xFFB08968),
     SLATE("ذغالی مینیمال", 0xFF1E293B, 0xFF475569)
+}
+
+enum class AppFontStyle(val labelFa: String, val descFa: String) {
+    VAZIRMATN("وزیرمتن مدرن", "خوانا و متعادل"),
+    ESTEDAD("استعداد", "مدرن و شکیل (جایگزین آزاد ابار)"),
+    SAHEL("ساحل", "تیتر و متنی (جایگزین آزاد روزنامه)"),
+    SAMIM("صمیم", "آرام و کتابی (جایگزین آزاد داستان)"),
+    AMIRI("امیری", "ادبی و سنتی (جایگزین آزاد نی‌ریزی)"),
+    SHABNAM("شبنم", "نرم و دوست‌داشتنی"),
+    LALEZAR("لاله‌زار", "تیترهای شاخص و پرانرژی"),
+    NOTO_SANS("نوتو مدرن", "شفاف و گرد امروزی"),
+    KUFI("کوفی هندسی", "رسمی و متمایز"),
+    NASKH("نسخ کلاسیک", "زیبا و کتابی"),
+    NASTALIQ("نستعلیق هنری", "سنتی و خوشنویسی"),
+    LITERARY_SERIF("ادبی و مطالعه‌ای", "شکیل با فاصله سطر باز"),
+    AIRY_WIDE("آرام و کشیده", "فاصله حروف بیشتر و مدرن"),
+    CLEAN_SANS("سانس سیستمی", "ساده و سبک دستگاه")
 }
 
 enum class CardVisualStyle(val labelFa: String) {
@@ -121,6 +188,7 @@ data class TaskItem(
     val reminderHour: Int = 9,
     val reminderMinute: Int = 0,
     val linkedProjectId: String? = null,
+    val isMuaqabah: Boolean = false,
     val statusByDate: Map<String, TaskStatus> = emptyMap()
 ) {
     fun isDueOn(date: CalendarDate): Boolean {
@@ -138,8 +206,6 @@ data class TaskItem(
             }
         }
 
-        if (linkedProjectId != null && key == startDateKey) return true
-
         return when (repeatType) {
             RepeatType.NONE -> key == startDateKey
             RepeatType.DAILY -> true
@@ -147,13 +213,241 @@ data class TaskItem(
                 val dow = TripleCalendar.getTripleInfo(date).dayOfWeekIndex
                 repeatDaysOfWeek.contains(dow)
             }
-            RepeatType.MONTHLY -> date.day == start.day
+            RepeatType.MONTHLY -> {
+                val maxDay = TripleCalendar.jalaliMonthLength(date.year, date.month)
+                val targetDay = start.day.coerceAtMost(maxDay)
+                date.day == targetDay
+            }
         }
     }
 
     fun statusOn(dateKey: String): TaskStatus = statusByDate[dateKey] ?: TaskStatus.NONE
     fun isCompletedOn(dateKey: String): Boolean = statusOn(dateKey) == TaskStatus.DONE
 }
+
+enum class CovenantType(
+    val labelFa: String,
+    val descriptionFa: String,
+    val exampleFa: String
+) {
+    YES_NO(
+        "بله / خیر",
+        "انجام دادن یا ندادن یک کار مشخص در طول روز",
+        "مثال: نماز اول وقت، صدقه روزانه، خواندن یک صفحه قرآن"
+    ),
+    COUNT_TIME(
+        "تعدادی / زمانی",
+        "کارهایی که با عدد یا دقیقه شمرده می‌شوند و هدف مشخص دارند",
+        "مثال: ۱۰۰ صلوات، ۳۰ دقیقه مطالعه، ۵۰ استغفار"
+    ),
+    ABSTINENCE(
+        "تَرکی / صیانتی",
+        "حفظ پاکی و نقض نکردن یک عهد در طول روز",
+        "مثال: ترک غیبت، حفظ اخلاص، کنترل خشم"
+    ),
+    QUALITY(
+        "کیفی (۱ تا ۵)",
+        "سنجش کیفیت و حال درونی در یک طیف ۵ درجه‌ای",
+        "مثال: حضور قلب در نماز، خوش‌خلقی با خانواده"
+    )
+}
+
+enum class CovenantUnit(val labelFa: String) {
+    COUNT("عدد"),
+    MINUTE("دقیقه")
+}
+
+enum class AbstinenceOutcome(val labelFa: String) {
+    NONE("ثبت نشده"),
+    CLEAN("کامل و پاک"),
+    MINOR_SLIP("لغزش جزئی"),
+    BROKEN("نقض شد"),
+    NO_SITUATION("شرایطش نبود")
+}
+
+enum class CovenantPeriodType(val labelFa: String, val defaultDays: Int) {
+    ONGOING("همیشگی", 0),
+    CHELLAH("چله ۴۰ روزه", 40),
+    TWO_WEEKS("دوره ۱۴ روزه", 14),
+    CUSTOM("مدت دلخواه", 7)
+}
+
+enum class MuaqabahTarget(val labelFa: String) {
+    TOMORROW_MUHASABAH("لیست محاسبه فردا"),
+    TOMORROW_DAILY("کارهای روزانه فردا"),
+    BOTH("هر دو")
+}
+
+data class CovenantItem(
+    val id: String = UUID.randomUUID().toString(),
+    val title: String,
+    val description: String = "",
+    val type: CovenantType = CovenantType.YES_NO,
+    val unit: CovenantUnit = CovenantUnit.COUNT,
+    val targetValue: Int = 100,
+    val minThreshold: Int = 1,
+    val periodType: CovenantPeriodType = CovenantPeriodType.ONGOING,
+    val durationDays: Int = 0,
+    val startDateKey: String = TripleCalendar.todayJalali().toKey(),
+    val isPinned: Boolean = false,
+    val isArchived: Boolean = false,
+    val isMuaqabahCompensation: Boolean = false,
+    val muaqabahTitle: String = "",
+    val muaqabahTarget: MuaqabahTarget = MuaqabahTarget.TOMORROW_DAILY,
+    val addToDailyTasks: Boolean = false,
+    val linkedTaskId: String? = null
+) {
+    fun isActiveOn(date: CalendarDate): Boolean {
+        if (isArchived) return false
+        val start = CalendarDate.fromKey(startDateKey) ?: return true
+        val startJdn = TripleCalendar.jalaliToJdn(start.year, start.month, start.day)
+        val targetJdn = TripleCalendar.jalaliToJdn(date.year, date.month, date.day)
+        if (targetJdn < startJdn) return false
+        val effectiveDays = when (periodType) {
+            CovenantPeriodType.ONGOING -> 0
+            CovenantPeriodType.CHELLAH -> if (durationDays > 0) durationDays else 40
+            CovenantPeriodType.TWO_WEEKS -> if (durationDays > 0) durationDays else 14
+            CovenantPeriodType.CUSTOM -> durationDays.coerceAtLeast(1)
+        }
+        if (effectiveDays <= 0) return true
+        return (targetJdn - startJdn) < effectiveDays
+    }
+
+    fun dayNumberOn(date: CalendarDate): Pair<Int, Int>? {
+        val effectiveDays = when (periodType) {
+            CovenantPeriodType.ONGOING -> 0
+            CovenantPeriodType.CHELLAH -> if (durationDays > 0) durationDays else 40
+            CovenantPeriodType.TWO_WEEKS -> if (durationDays > 0) durationDays else 14
+            CovenantPeriodType.CUSTOM -> durationDays.coerceAtLeast(1)
+        }
+        if (effectiveDays <= 0) return null
+        val start = CalendarDate.fromKey(startDateKey) ?: return null
+        val startJdn = TripleCalendar.jalaliToJdn(start.year, start.month, start.day)
+        val targetJdn = TripleCalendar.jalaliToJdn(date.year, date.month, date.day)
+        val dayNum = (targetJdn - startJdn + 1).coerceIn(1, effectiveDays)
+        return dayNum to effectiveDays
+    }
+}
+
+data class CovenantDailyLog(
+    val covenantId: String,
+    val dateKey: String,
+    val done: Boolean = false,
+    val yesNoFailed: Boolean = false,
+    val value: Int = 0,
+    val abstinenceOutcome: AbstinenceOutcome = AbstinenceOutcome.NONE,
+    val slipCount: Int = 0,
+    val qualityRating: Int = 0,
+    val triggerNote: String = "",
+    val muaqabahApplied: Boolean = false
+) {
+    fun isRecorded(covenant: CovenantItem): Boolean = when (covenant.type) {
+        CovenantType.YES_NO -> done || yesNoFailed || triggerNote.isNotBlank() || muaqabahApplied
+        CovenantType.COUNT_TIME -> value > 0 || triggerNote.isNotBlank() || muaqabahApplied
+        CovenantType.ABSTINENCE -> abstinenceOutcome != AbstinenceOutcome.NONE
+        CovenantType.QUALITY -> qualityRating > 0
+    }
+
+    fun meetsThreshold(covenant: CovenantItem): Boolean = when (covenant.type) {
+        CovenantType.YES_NO -> done
+        CovenantType.COUNT_TIME -> value >= covenant.minThreshold.coerceAtLeast(1)
+        CovenantType.ABSTINENCE -> when (abstinenceOutcome) {
+            AbstinenceOutcome.CLEAN, AbstinenceOutcome.NO_SITUATION -> true
+            AbstinenceOutcome.MINOR_SLIP -> slipCount <= covenant.minThreshold.coerceAtLeast(0)
+            AbstinenceOutcome.BROKEN, AbstinenceOutcome.NONE -> false
+        }
+        CovenantType.QUALITY -> qualityRating >= covenant.minThreshold.coerceIn(1, 5)
+    }
+}
+
+enum class MuraqabahNoteType(val labelFa: String, val colorHex: Long) {
+    NUDGE("تلنگر / هشدار", 0xFFD99A4E),
+    TRIGGER("علت لغزش", 0xFFC25B4A),
+    REFLECTION("تجربه / نکته", 0xFF567360)
+}
+
+data class MuraqabahNote(
+    val id: String = UUID.randomUUID().toString(),
+    val dateKey: String,
+    val timeText: String,
+    val text: String,
+    val covenantId: String? = null,
+    val noteType: MuraqabahNoteType = MuraqabahNoteType.REFLECTION,
+    val showInMuhasabah: Boolean = false,
+    val isPinned: Boolean = false,
+    val createdAt: Long = System.currentTimeMillis()
+)
+
+data class CovenantReminder(
+    val id: String = UUID.randomUUID().toString(),
+    val covenantId: String? = null,
+    val message: String,
+    val hour: Int = 14,
+    val minute: Int = 0,
+    val repeatDaily: Boolean = true,
+    val enabled: Boolean = true
+)
+
+data class MoralModuleSettings(
+    val musharatahNotifEnabled: Boolean = false,
+    val musharatahTitle: String = "مشارطه صبح",
+    val musharatahBody: String = "امروز با خودت عهد ببند و نیتت را تازه کن",
+    val musharatahHour: Int = 7,
+    val musharatahMinute: Int = 30,
+    val musharatahInDailyTasks: Boolean = false,
+    val musharatahTaskId: String? = null,
+    val muraqabahMiddayEnabled: Boolean = false,
+    val muraqabahMiddayTimes: List<String> = listOf("13:00"),
+    val muhasabahNotifEnabled: Boolean = false,
+    val muhasabahTitle: String = "محاسبه شب",
+    val muhasabahBody: String = "وقت مرور عهدهای امروز و ثبت محاسبه نفس است",
+    val muhasabahHour: Int = 22,
+    val muhasabahMinute: Int = 0,
+    val muhasabahInDailyTasks: Boolean = false,
+    val muhasabahTaskId: String? = null,
+    val pledgedDates: Set<String> = emptySet(),
+    val muhasabahCompletedDates: Set<String> = emptySet(),
+    val covenantReminders: List<CovenantReminder> = emptyList()
+)
+
+val DEFAULT_TODAY_SECTION_ORDER = listOf("seven_day", "prayers", "deep_work", "sleep", "projects", "mood")
+
+data class SavedTodayLayout(
+    val id: String = UUID.randomUUID().toString(),
+    val name: String,
+    val order: List<String> = DEFAULT_TODAY_SECTION_ORDER,
+    val showSevenDayStrip: Boolean = true,
+    val showPrayerTimesBar: Boolean = true,
+    val showDailyPrayersRow: Boolean = false,
+    val showDeepWorkCard: Boolean = true,
+    val showSleepCard: Boolean = true,
+    val showProjectsCard: Boolean = true,
+    val showMoodRow: Boolean = false
+)
+
+val DEFAULT_BEDTIME_DEEDS = listOf("brush", "wudu", "muhasabah", "tasbihat")
+val DEFAULT_BEDTIME_DHIKR = listOf("tawhid3", "ayatul_kursi", "sleep_dua")
+
+data class SleepSettings(
+    val calcMode: String = "BY_WAKE",          // BY_WAKE | BY_BED
+    val targetSleepMinutes: Int = 450,         // 7h 30m (5 x 90m cycles)
+    val onsetMinutes: Int = 15,                // ~15m to fall asleep
+    val wakeAnchor: String = "FAJR",           // MANUAL | FAJR | SUNRISE
+    val wakeOffsetMinutes: Int = 0,            // e.g. -10 before fajr, +15 after
+    val manualWakeHour: Int = 6,
+    val manualWakeMinute: Int = 0,
+    val manualBedHour: Int = 22,
+    val manualBedMinute: Int = 30,
+    val bedtimeNotifEnabled: Boolean = false,
+    val bedtimeNotifLeadMinutes: Int = 15,     // notify N min before calculated bedtime
+    val enabledDeeds: List<String> = DEFAULT_BEDTIME_DEEDS,
+    val enabledDhikr: List<String> = DEFAULT_BEDTIME_DHIKR,
+    val deedsDateKey: String = "",
+    val completedDeedsToday: Set<String> = emptySet(),
+    val completedDhikrToday: Set<String> = emptySet(),
+    val lastSleepBedTime: String = "",
+    val lastSleepWakeTime: String = ""
+)
 
 data class AppSettings(
     val taskNotificationsEnabled: Boolean = true,
@@ -170,14 +464,77 @@ data class AppSettings(
     val spiritualTimes: List<String> = emptyList(),
     val hijriOffsetDays: Int = 0,
     val customQuotes: List<String> = emptyList(),
-    val themePalette: AppThemePalette = AppThemePalette.EMERALD,
+    val themePalette: AppThemePalette = AppThemePalette.TERRACOTTA,
     val darkMode: Boolean = false,
-    val cardCornerDp: Int = 18,
+    val cardCornerDp: Int = 20,
     val fontScale: Float = 1.0f,
+    val fontStyle: AppFontStyle = AppFontStyle.VAZIRMATN,
     val headerGradient: Boolean = true,
-    val cardStyle: CardVisualStyle = CardVisualStyle.BORDERED,
+    val cardStyle: CardVisualStyle = CardVisualStyle.ELEVATED,
     val compactMode: Boolean = false,
     val womenCycleEnabled: Boolean = false,
     val cycleStartDateKey: String? = null,
-    val cycleLengthDays: Int = 30
+    val cycleLengthDays: Int = 30,
+    val closedDates: Set<String> = emptySet(),
+    val hasSeenOnboarding: Boolean = false,
+    val prayerCityId: String = "tehran",
+    val prayerNotifEnabled: Boolean = false,
+    val prayerNotifOffsetMinutes: Int = 0,
+    val prayerNotifSlots: Set<String> = setOf("FAJR", "DHUHR", "MAGHRIB"),
+    val dailyReviewNotifEnabled: Boolean = false,
+    val dailyReviewNotifHour: Int = 22,
+    val dailyReviewNotifMinute: Int = 30,
+    val showGlobalOccasions: Boolean = false,
+    val showRevolutionOccasions: Boolean = false,
+    val themeMode: ThemeMode = ThemeMode.LIGHT,
+    val visualPreset: AppVisualPreset = AppVisualPreset.WARM_PAPER,
+    val layoutDensity: LayoutDensity = LayoutDensity.BALANCED,
+    val surfaceWarmth: SurfaceWarmth = SurfaceWarmth.WARM,
+    val headerBgPreset: String = "MOUNTAINS",
+    val headerBgScrimAlpha: Float = 0.42f,
+    val headerBgAnimation: String = "BOTH",
+    val appLockEnabled: Boolean = false,
+    val appLockPin: String = "",
+    val appLockScope: String = "ALL",
+    val useDeviceCredential: Boolean = false,
+    val userName: String = "",
+    val dailyMotto: String = "",
+    val startTab: Int = 0,
+    val showSevenDayStrip: Boolean = true,
+    val showPrayerTimesBar: Boolean = true,
+    val showDailyPrayersRow: Boolean = false,
+    val showDeepWorkCard: Boolean = true,
+    val showProjectsCard: Boolean = true,
+    val showMoodRow: Boolean = false,
+    val todaySectionOrder: List<String> = DEFAULT_TODAY_SECTION_ORDER,
+    val lastBackupAt: Long = 0L,
+    val primaryCalendar: String = "JALALI",
+    val userGender: String = "UNSET",
+    val weekStripStyle: String = "SHORT_TOP",
+    val showSleepCard: Boolean = true,
+    val savedTodayLayouts: List<SavedTodayLayout> = emptyList(),
+    val sleepSettings: SleepSettings = SleepSettings(),
+    val musharatahMsgMode: String = "VERSE",
+    val musharatahCustomMsg: String = "با آرامش و توکل، امروز را با نیت روشن شروع می‌کنم.",
+    val musharatahCommittedDateKey: String = "",
+    val musharatahCommittedTime: String = "",
+    val musharatahDailyNiyyah: String = "",
+    val duaAhdStreakDays: Int = 0,
+    val duaAhdLastDateKey: String = ""
+)
+
+data class OverdueOccurrence(
+    val task: TaskItem,
+    val date: CalendarDate
+) {
+    val uid: String get() = "${task.id}__${date.toKey()}"
+}
+
+
+data class DeepWorkSession(
+    val id: String = UUID.randomUUID().toString(),
+    val dateKey: String,
+    val minutes: Int,
+    val taskTitle: String = "",
+    val completedAt: Long = System.currentTimeMillis()
 )

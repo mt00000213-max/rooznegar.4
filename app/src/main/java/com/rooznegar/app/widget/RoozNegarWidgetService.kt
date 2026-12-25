@@ -48,7 +48,6 @@ class RoozNegarRemoteViewsFactory(
         val task = tasks[position]
         val status = task.statusOn(dateKey)
         val isDone = status == TaskStatus.DONE
-        val isPartial = status == TaskStatus.PARTIAL
 
         rv.setTextViewText(R.id.widget_item_title, task.title)
         if (isDone) {
@@ -56,11 +55,6 @@ class RoozNegarRemoteViewsFactory(
             rv.setTextColor(R.id.widget_item_title, Color.parseColor("#94A3B8"))
             rv.setTextViewText(R.id.widget_item_check, "✓")
             rv.setTextColor(R.id.widget_item_check, Color.parseColor("#0F766E"))
-        } else if (isPartial) {
-            rv.setInt(R.id.widget_item_title, "setPaintFlags", Paint.ANTI_ALIAS_FLAG)
-            rv.setTextColor(R.id.widget_item_title, Color.parseColor("#B45309"))
-            rv.setTextViewText(R.id.widget_item_check, "◐")
-            rv.setTextColor(R.id.widget_item_check, Color.parseColor("#D97706"))
         } else {
             rv.setInt(R.id.widget_item_title, "setPaintFlags", Paint.ANTI_ALIAS_FLAG)
             rv.setTextColor(R.id.widget_item_title, Color.parseColor("#0F172A"))

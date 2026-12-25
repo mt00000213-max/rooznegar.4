@@ -47,6 +47,13 @@ class RoozNegarWidgetProvider : AppWidgetProvider() {
                 prefs.edit().putInt(KEY_WEEK_OFFSET, currentWeekOffset + 1).apply()
                 refreshAll(context)
             }
+            ACTION_GO_TODAY -> {
+                prefs.edit()
+                    .putString(KEY_SELECTED_DATE, today.toKey())
+                    .putInt(KEY_WEEK_OFFSET, 0)
+                    .apply()
+                refreshAll(context)
+            }
         }
     }
 
@@ -59,6 +66,7 @@ class RoozNegarWidgetProvider : AppWidgetProvider() {
         const val ACTION_SELECT_DAY = "com.rooznegar.app.WIDGET_SELECT_DAY"
         const val ACTION_PREV_WEEK = "com.rooznegar.app.WIDGET_PREV_WEEK"
         const val ACTION_NEXT_WEEK = "com.rooznegar.app.WIDGET_NEXT_WEEK"
+        const val ACTION_GO_TODAY = "com.rooznegar.app.WIDGET_GO_TODAY"
         const val EXTRA_TASK_ID = "extra_task_id"
         const val EXTRA_DATE_KEY = "extra_date_key"
         const val EXTRA_OPEN_ADD_DATE = "extra_open_add_date"
@@ -67,6 +75,9 @@ class RoozNegarWidgetProvider : AppWidgetProvider() {
             val mgr = AppWidgetManager.getInstance(context)
             val ids = mgr.getAppWidgetIds(ComponentName(context, RoozNegarWidgetProvider::class.java))
             for (id in ids) updateWidget(context, mgr, id)
+            RoozNegarCompactWidgetProvider.refreshAll(context)
+            RoozNegarPrayerWidgetProvider.refreshAll(context)
+            RoozNegarAllInOneWidgetProvider.refreshAll(context)
         }
 
         fun updateWidget(context: Context, manager: AppWidgetManager, widgetId: Int) {
@@ -90,6 +101,11 @@ class RoozNegarWidgetProvider : AppWidgetProvider() {
             views.setOnClickPendingIntent(
                 R.id.widget_add_btn,
                 PendingIntent.getActivity(context, 1001, addIntent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+            )
+
+            views.setOnClickPendingIntent(
+                R.id.widget_go_today_btn,
+                PendingIntent.getBroadcast(context, 2003, Intent(context, RoozNegarWidgetProvider::class.java).apply { action = ACTION_GO_TODAY }, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
             )
 
             views.setOnClickPendingIntent(
@@ -142,6 +158,21 @@ class RoozNegarWidgetProvider : AppWidgetProvider() {
                 PendingIntent.getBroadcast(context, 4000, toggleTemplate, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE)
             )
 
+            val wCfg = WidgetConfigStore.applyCommon(
+                context = context,
+                views = views,
+                widgetId = widgetId,
+                rootId = R.id.widget_root,
+                settingsBtnId = R.id.widget_settings_btn,
+                accentTextIds = listOf(R.id.widget_go_today_btn),
+                primaryTextIds = listOf(R.id.widget_date_title)
+            )
+            for (i in 0..6) {
+                val d = TripleCalendar.jdnToJalali(startOfWeekJdn + i)
+                if (d.toKey() != selectedDate.toKey()) {
+                    views.setTextColor(dayIds[i], wCfg.textColor())
+                }
+            }
             manager.updateAppWidget(widgetId, views)
             manager.notifyAppWidgetViewDataChanged(widgetId, R.id.widget_task_list)
         }

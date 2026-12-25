@@ -29,6 +29,9 @@
         <receiver android:name=".notifications.BootReceiver" android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="android.intent.action.DATE_CHANGED" />
             </intent-filter>
         </receiver>
 
@@ -39,16 +42,61 @@
                 <action android:name="com.rooznegar.app.WIDGET_SELECT_DAY" />
                 <action android:name="com.rooznegar.app.WIDGET_PREV_WEEK" />
                 <action android:name="com.rooznegar.app.WIDGET_NEXT_WEEK" />
+                <action android:name="com.rooznegar.app.WIDGET_GO_TODAY" />
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/rooznegar_widget_info" />
         </receiver>
 
+        <receiver android:name=".widget.RoozNegarCompactWidgetProvider" android:exported="true" android:label="روزنگار — خلاصه امروز">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/rooznegar_compact_widget_info" />
+        </receiver>
+
+        <receiver android:name=".widget.RoozNegarPrayerWidgetProvider" android:exported="true" android:label="روزنگار — اوقات شرعی">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/rooznegar_prayer_widget_info" />
+        </receiver>
+
+        <receiver android:name=".widget.RoozNegarAllInOneWidgetProvider" android:exported="true" android:label="روزنگار — تقویم، اوقات و کارها">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="com.rooznegar.app.AIO_WIDGET_TOGGLE_TASK" />
+                <action android:name="com.rooznegar.app.AIO_WIDGET_SELECT_DAY" />
+                <action android:name="com.rooznegar.app.AIO_WIDGET_RESET_TODAY" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/rooznegar_all_in_one_widget_info" />
+        </receiver>
+
+        <service
+            android:name=".widget.RoozNegarAllInOneWidgetService"
+            android:permission="android.permission.BIND_REMOTEVIEWS"
+            android:exported="false" />
+
         <service
             android:name=".widget.RoozNegarWidgetService"
             android:permission="android.permission.BIND_REMOTEVIEWS"
             android:exported="false" />
 
+
+        <activity
+            android:name=".widget.WidgetConfigActivity"
+            android:exported="true"
+            android:theme="@style/Theme.RoozNegar">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity>
     </application>
 </manifest>

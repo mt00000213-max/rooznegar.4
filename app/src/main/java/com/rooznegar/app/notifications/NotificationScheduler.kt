@@ -15,8 +15,10 @@ import androidx.core.content.ContextCompat
 import com.rooznegar.app.MainActivity
 import com.rooznegar.app.R
 import com.rooznegar.app.calendar.CalendarDate
+import com.rooznegar.app.calendar.PrayerTimesCalculator
 import com.rooznegar.app.calendar.TripleCalendar
 import com.rooznegar.app.model.AppSettings
+import com.rooznegar.app.model.MoralModuleSettings
 import com.rooznegar.app.model.RepeatType
 import com.rooznegar.app.model.TaskItem
 import java.util.Calendar
@@ -25,6 +27,9 @@ object NotificationScheduler {
     const val CHANNEL_TASKS = "rooznegar_tasks"
     const val CHANNEL_MOTIVATIONAL = "rooznegar_motivational"
     const val CHANNEL_SPIRITUAL = "rooznegar_spiritual"
+    const val CHANNEL_MORAL = "rooznegar_moral"
+    const val CHANNEL_PRAYER = "rooznegar_prayer"
+    const val CHANNEL_DAILY_REVIEW = "rooznegar_daily_review"
     const val CHANNEL_TEST = "rooznegar_test_high"
 
     const val EXTRA_TYPE = "extra_type"
@@ -34,9 +39,25 @@ object NotificationScheduler {
     const val TYPE_TASK = "type_task"
     const val TYPE_MOTIVATIONAL = "type_motivational"
     const val TYPE_SPIRITUAL = "type_spiritual"
+    const val TYPE_MUSHARATAH = "type_musharatah"
+    const val TYPE_MURAQABAH = "type_muraqabah"
+    const val TYPE_MUHASABAH = "type_muhasabah"
+    const val TYPE_PRAYER_TIME = "type_prayer_time"
+    const val TYPE_DAILY_REVIEW = "type_daily_review"
+    const val TYPE_MIDNIGHT_REFRESH = "type_midnight_refresh"
+    const val TYPE_COVENANT_REMINDER = "type_covenant_reminder"
+    const val TYPE_SLEEP = "type_sleep"
+    const val EXTRA_OPEN_SLEEP = "extra_open_sleep"
 
     private const val MOTIVATIONAL_BASE_REQ_CODE = 900000
     private const val SPIRITUAL_BASE_REQ_CODE = 910000
+    private const val MUSHARATAH_REQ_CODE = 920001
+    private const val MUHASABAH_REQ_CODE = 920002
+    private const val MURAQABAH_BASE_REQ_CODE = 920100
+    private const val PRAYER_BASE_REQ_CODE = 930000
+    private const val DAILY_REVIEW_REQ_CODE = 930010
+    private const val MIDNIGHT_REFRESH_REQ_CODE = 930020
+    private const val COVENANT_REMINDER_BASE_REQ_CODE = 940000
 
     fun defaultSpiritualTimes(count: Int): List<Pair<Int, Int>> = when (count.coerceIn(1, 5)) {
         1 -> listOf(10 to 0)
@@ -65,6 +86,15 @@ object NotificationScheduler {
             )
             nm.createNotificationChannel(
                 NotificationChannel(CHANNEL_SPIRITUAL, "بسته جملات معنوی", NotificationManager.IMPORTANCE_DEFAULT)
+            )
+            nm.createNotificationChannel(
+                NotificationChannel(CHANNEL_MORAL, "مشارطه، مراقبه و محاسبه", NotificationManager.IMPORTANCE_HIGH)
+            )
+            nm.createNotificationChannel(
+                NotificationChannel(CHANNEL_PRAYER, "اوقات شرعی و اذان", NotificationManager.IMPORTANCE_HIGH)
+            )
+            nm.createNotificationChannel(
+                NotificationChannel(CHANNEL_DAILY_REVIEW, "بررسی شبانه روز", NotificationManager.IMPORTANCE_DEFAULT)
             )
             nm.createNotificationChannel(
                 NotificationChannel(CHANNEL_TEST, "اعلان امتحانی", NotificationManager.IMPORTANCE_HIGH).apply {
@@ -107,7 +137,12 @@ object NotificationScheduler {
         return true
     }
 
-    fun rescheduleAll(context: Context, tasks: List<TaskItem>, settings: AppSettings) {
+    fun rescheduleAll(
+        context: Context,
+        tasks: List<TaskItem>,
+        settings: AppSettings,
+        moralSettings: MoralModuleSettings = MoralModuleSettings()
+    ) {
         ensureChannels(context)
         if (settings.taskNotificationsEnabled) {
             tasks.forEach { task ->
@@ -142,6 +177,80 @@ object NotificationScheduler {
                 scheduleDailyAlarm(context, SPIRITUAL_BASE_REQ_CODE + i, TYPE_SPIRITUAL, h, m, i)
             }
         }
+
+        cancelAlarmByCode(context, MUSHARATAH_REQ_CODE)
+        if (moralSettings.musharatahNotifEnabled) {
+            scheduleDailyAlarm(
+                context, MUSHARATAH_REQ_CODE, TYPE_MUSHARATAH,
+                moralSettings.musharatahHour, moralSettings.musharatahMinute, 0
+            )
+        }
+
+        cancelAlarmByCode(context, MUHASABAH_REQ_CODE)
+        if (moralSettings.muhasabahNotifEnabled) {
+            scheduleDailyAlarm(
+                context, MUHASABAH_REQ_CODE, TYPE_MUHASABAH,
+                moralSettings.muhasabahHour, moralSettings.muhasabahMinute, 0
+            )
+        }
+
+        for (i in 0 until 10) {
+            cancelAlarmByCode(context, MURAQABAH_BASE_REQ_CODE + i)
+        }
+        if (moralSettings.muraqabahMiddayEnabled) {
+            moralSettings.muraqabahMiddayTimes.take(10).forEachIndexed { idx, tStr ->
+                val (h, m) = parseTime(tStr) ?: (13 to 0)
+                scheduleDailyAlarm(context, MURAQABAH_BASE_REQ_CODE + idx, TYPE_MURAQABAH, h, m, idx)
+            }
+        }
+
+        // اعلان‌های اختصاصی سنجاق‌شده به عهد در مراقبه
+        for (i in 0 until 30) {
+            cancelAlarmByCode(context, COVENANT_REMINDER_BASE_REQ_CODE + i)
+        }
+        moralSettings.covenantReminders.take(30).forEachIndexed { idx, rem ->
+            if (rem.enabled) {
+                scheduleDailyAlarm(context, COVENANT_REMINDER_BASE_REQ_CODE + idx, TYPE_COVENANT_REMINDER, rem.hour, rem.minute, idx)
+            }
+        }
+
+        // اوقات شرعی انتخابی (صبح، طلوع، ظهر، غروب، مغرب، نیمه‌شب)
+        for (i in 0 until 6) {
+            cancelAlarmByCode(context, PRAYER_BASE_REQ_CODE + i)
+        }
+        if (settings.prayerNotifEnabled && settings.prayerNotifSlots.isNotEmpty()) {
+            val today = TripleCalendar.todayJalali()
+            val city = PrayerTimesCalculator.cityById(settings.prayerCityId)
+            val pt = PrayerTimesCalculator.calculate(today, city)
+            val offset = settings.prayerNotifOffsetMinutes.coerceIn(0, 60)
+            val allSlots = listOf(
+                "FAJR" to pt.fajrMinutes,
+                "SUNRISE" to pt.sunriseMinutes,
+                "DHUHR" to pt.dhuhrMinutes,
+                "SUNSET" to pt.sunsetMinutes,
+                "MAGHRIB" to pt.maghribMinutes,
+                "MIDNIGHT" to pt.midnightMinutes
+            )
+            allSlots.forEachIndexed { idx, (key, rawMin) ->
+                if (key in settings.prayerNotifSlots) {
+                    val adjusted = ((rawMin - offset) % 1440 + 1440) % 1440
+                    scheduleDailyAlarm(context, PRAYER_BASE_REQ_CODE + idx, TYPE_PRAYER_TIME, adjusted / 60, adjusted % 60, idx)
+                }
+            }
+        }
+
+        // یادآور اختیاری شبانه بررسی روز
+        cancelAlarmByCode(context, DAILY_REVIEW_REQ_CODE)
+        if (settings.dailyReviewNotifEnabled) {
+            scheduleDailyAlarm(
+                context, DAILY_REVIEW_REQ_CODE, TYPE_DAILY_REVIEW,
+                settings.dailyReviewNotifHour, settings.dailyReviewNotifMinute, 0
+            )
+        }
+
+        // به‌روزرسانی خودکار ویجت‌ها در ساعت ۱۲ شب
+        cancelAlarmByCode(context, MIDNIGHT_REFRESH_REQ_CODE)
+        scheduleDailyAlarm(context, MIDNIGHT_REFRESH_REQ_CODE, TYPE_MIDNIGHT_REFRESH, 0, 1, 0)
     }
 
     fun scheduleNextTaskAlarm(context: Context, task: TaskItem) {
