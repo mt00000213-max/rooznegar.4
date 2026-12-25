@@ -1,4 +1,3 @@
-Kotlin
 package com.rooznegar.app.model
 
 import com.rooznegar.app.calendar.CalendarDate
