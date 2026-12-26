@@ -99,6 +99,77 @@ val NotoNastaliqFamily = FontFamily(
     Font(R.font.noto_nastaliq_bold, FontWeight.Bold)
 )
 
+
+val TanhaFamily = FontFamily(
+    Font(R.font.tanha_regular, FontWeight.Normal),
+    Font(R.font.tanha_regular, FontWeight.Medium),
+    Font(R.font.tanha_regular, FontWeight.SemiBold),
+    Font(R.font.tanha_regular, FontWeight.Bold)
+)
+
+val GandomFamily = FontFamily(
+    Font(R.font.gandom_regular, FontWeight.Normal),
+    Font(R.font.gandom_regular, FontWeight.Medium),
+    Font(R.font.gandom_regular, FontWeight.SemiBold),
+    Font(R.font.gandom_regular, FontWeight.Bold)
+)
+
+val ParastooFamily = FontFamily(
+    Font(R.font.parastoo_regular, FontWeight.Normal),
+    Font(R.font.parastoo_regular, FontWeight.Medium),
+    Font(R.font.parastoo_bold, FontWeight.SemiBold),
+    Font(R.font.parastoo_bold, FontWeight.Bold)
+)
+
+val NahidFamily = FontFamily(
+    Font(R.font.nahid_regular, FontWeight.Normal),
+    Font(R.font.nahid_regular, FontWeight.Medium),
+    Font(R.font.nahid_regular, FontWeight.SemiBold),
+    Font(R.font.nahid_regular, FontWeight.Bold)
+)
+
+val LateefFamily = FontFamily(
+    Font(R.font.lateef_regular, FontWeight.Normal),
+    Font(R.font.lateef_regular, FontWeight.Medium),
+    Font(R.font.lateef_bold, FontWeight.SemiBold),
+    Font(R.font.lateef_bold, FontWeight.Bold)
+)
+
+val ScheherazadeFamily = FontFamily(
+    Font(R.font.scheherazade_regular, FontWeight.Normal),
+    Font(R.font.scheherazade_regular, FontWeight.Medium),
+    Font(R.font.scheherazade_bold, FontWeight.SemiBold),
+    Font(R.font.scheherazade_bold, FontWeight.Bold)
+)
+
+val MarkaziFamily = FontFamily(
+    Font(R.font.markazi_regular, FontWeight.Normal),
+    Font(R.font.markazi_regular, FontWeight.Medium),
+    Font(R.font.markazi_bold, FontWeight.SemiBold),
+    Font(R.font.markazi_bold, FontWeight.Bold)
+)
+
+val ReemKufiFamily = FontFamily(
+    Font(R.font.reem_kufi_regular, FontWeight.Normal),
+    Font(R.font.reem_kufi_regular, FontWeight.Medium),
+    Font(R.font.reem_kufi_bold, FontWeight.SemiBold),
+    Font(R.font.reem_kufi_bold, FontWeight.Bold)
+)
+
+val HarmattanFamily = FontFamily(
+    Font(R.font.harmattan_regular, FontWeight.Normal),
+    Font(R.font.harmattan_regular, FontWeight.Medium),
+    Font(R.font.harmattan_bold, FontWeight.SemiBold),
+    Font(R.font.harmattan_bold, FontWeight.Bold)
+)
+
+val GulzarFamily = FontFamily(
+    Font(R.font.gulzar_regular, FontWeight.Normal),
+    Font(R.font.gulzar_regular, FontWeight.Medium),
+    Font(R.font.gulzar_regular, FontWeight.SemiBold),
+    Font(R.font.gulzar_regular, FontWeight.Bold)
+)
+
 fun fontFamilyForStyle(fontStyle: AppFontStyle): FontFamily = when (fontStyle) {
     AppFontStyle.VAZIRMATN -> VazirmatnFamily
     AppFontStyle.ESTEDAD -> EstedadFamily
@@ -114,6 +185,16 @@ fun fontFamilyForStyle(fontStyle: AppFontStyle): FontFamily = when (fontStyle) {
     AppFontStyle.LITERARY_SERIF -> NotoNaskhFamily
     AppFontStyle.AIRY_WIDE -> VazirmatnFamily
     AppFontStyle.CLEAN_SANS -> FontFamily.SansSerif
+    AppFontStyle.TANHA -> TanhaFamily
+    AppFontStyle.GANDOM -> GandomFamily
+    AppFontStyle.PARASTOO -> ParastooFamily
+    AppFontStyle.NAHID -> NahidFamily
+    AppFontStyle.LATEEF -> LateefFamily
+    AppFontStyle.SCHEHERAZADE -> ScheherazadeFamily
+    AppFontStyle.MARKAZI -> MarkaziFamily
+    AppFontStyle.REEM_KUFI -> ReemKufiFamily
+    AppFontStyle.HARMATTAN -> HarmattanFamily
+    AppFontStyle.GULZAR -> GulzarFamily
 }
 
 @Composable

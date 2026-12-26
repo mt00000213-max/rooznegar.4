@@ -149,9 +149,23 @@ enum class AppThemePalette(val labelFa: String, val primaryHex: Long, val accent
     VIOLET("یاسی سلطنتی", 0xFF6D28D9, 0xFFA855F7),
     ROSE("رز مرجانی", 0xFFBE123C, 0xFFF43F5E),
     MATTE_SAGE("زیتونی مات", 0xFF3F6212, 0xFF65A30D),
-    PETROL("آبی نفتی", 0xFF0F4C5C, 0xFF1A759F),
-    WARM_SAND("کرم کاغذی", 0xFF7C5A3A, 0xFFB08968),
-    SLATE("ذغالی مینیمال", 0xFF1E293B, 0xFF475569)
+        PETROL("آبی نفتی", 0xFF0F4C5C, 0xFF1A759F),
+    SUNFLOWER("آفتابگردان شاد", 0xFFCA8A04, 0xFFFACC15),
+    TANGERINE("نارنجی پرانرژی", 0xFFEA580C, 0xFFFB923C),
+    PEACH("هلویی لطیف", 0xFFE07A5F, 0xFFF4A261),
+    CHERRY("گیلاسی", 0xFF9F1239, 0xFFE11D48),
+    BLUSH_PINK("صورتی پاستلی", 0xFFDB2777, 0xFFF472B6),
+    ORCHID("ارکیده", 0xFFA21CAF, 0xFFE879F9),
+    MINT("نعنایی خنک", 0xFF0D9488, 0xFF5EEAD4),
+    TURQUOISE("فیروزه‌ای ایرانی", 0xFF0E7490, 0xFF22D3EE),
+    SKY_SOFT("آسمانی آرام", 0xFF0284C7, 0xFF7DD3FC),
+    COBALT("کبالت درخشان", 0xFF1D4ED8, 0xFF60A5FA),
+    PLUM("آلو تیره", 0xFF581C87, 0xFF9333EA),
+    BURGUNDY("زرشکی سلطنتی", 0xFF7F1D1D, 0xFFB91C1C),
+    ESPRESSO("قهوه تلخ", 0xFF451A03, 0xFF92400E),
+    SAND_STONE("شنی و سنگی", 0xFF78716C, 0xFFA8A29E),
+    STORM_GREY("خاکستری بارانی", 0xFF334155, 0xFF64748B),
+    DEEP_CYPRESS("سرو کهن", 0xFF14532D, 0xFF16A34A)
 }
 
 enum class AppFontStyle(val labelFa: String, val descFa: String) {
@@ -168,7 +182,17 @@ enum class AppFontStyle(val labelFa: String, val descFa: String) {
     NASTALIQ("نستعلیق هنری", "سنتی و خوشنویسی"),
     LITERARY_SERIF("ادبی و مطالعه‌ای", "شکیل با فاصله سطر باز"),
     AIRY_WIDE("آرام و کشیده", "فاصله حروف بیشتر و مدرن"),
-    CLEAN_SANS("سانس سیستمی", "ساده و سبک دستگاه")
+    CLEAN_SANS("سانس سیستمی", "ساده و سبک دستگاه"),
+    TANHA("تنها", "ساده و دلنشین"),
+    GANDOM("گندم", "گرم و کتابی"),
+    PARASTOO("پرستو", "لطیف و روان"),
+    NAHID("ناهید", "متعادل و روزنامه‌ای"),
+    LATEEF("لطیف", "نرم و خوشنویسی"),
+    SCHEHERAZADE("شهرزاد", "کلاسیک و قرآنی"),
+    MARKAZI("مرکزی", "تیتر و مطبوعاتی"),
+    REEM_KUFI("ریم کوفی", "هندسی و مدرن"),
+    HARMATTAN("هارماتان", "خودکاری و ساده"),
+    GULZAR("گلزار", "نستعلیق ساده")
 }
 
 enum class CardVisualStyle(val labelFa: String) {

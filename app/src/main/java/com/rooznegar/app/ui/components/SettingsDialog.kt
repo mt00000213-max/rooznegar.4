@@ -181,54 +181,6 @@ fun SettingsDialog(
                                     }
                                 }
 
-                                CollapsibleSettingGroup(
-                                    title = "پوسته‌های آماده یک‌لمسی",
-                                    summary = "${settings.visualPreset.labelFa} (۱۸ پوسته)",
-                                    initiallyExpanded = false
-                                ) {
-                                AppVisualPreset.entries.chunked(2).forEach { rowPresets ->
-                                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        rowPresets.forEach { pr ->
-                                            val sel = settings.visualPreset == pr
-                                            Surface(
-                                                onClick = {
-                                                    val next = when (pr) {
-                                                        AppVisualPreset.WARM_PAPER -> settings.copy(visualPreset = pr, themePalette = AppThemePalette.TERRACOTTA, themeMode = ThemeMode.LIGHT, darkMode = false, surfaceWarmth = SurfaceWarmth.WARM, cardStyle = CardVisualStyle.ELEVATED, cardCornerDp = 20, headerBgPreset = "MOUNTAINS")
-                                                        AppVisualPreset.SAGE_CALM -> settings.copy(visualPreset = pr, themePalette = AppThemePalette.SAGE, themeMode = ThemeMode.LIGHT, darkMode = false, surfaceWarmth = SurfaceWarmth.WARM, cardStyle = CardVisualStyle.ELEVATED, cardCornerDp = 20, headerBgPreset = "SAGE")
-                                                        AppVisualPreset.NAVY_GOLD -> settings.copy(visualPreset = pr, themePalette = AppThemePalette.NAVY_GOLD, themeMode = ThemeMode.LIGHT, darkMode = false, surfaceWarmth = SurfaceWarmth.NEUTRAL, cardStyle = CardVisualStyle.ELEVATED, cardCornerDp = 18, headerBgPreset = "ARCH")
-                                                        AppVisualPreset.ESPRESSO_AMBER -> settings.copy(visualPreset = pr, themePalette = AppThemePalette.AMBER, themeMode = ThemeMode.DARK, darkMode = true, surfaceWarmth = SurfaceWarmth.WARM, cardStyle = CardVisualStyle.ELEVATED, cardCornerDp = 20, headerBgPreset = "AMBER")
-                                                        AppVisualPreset.DUSTY_ROSE -> settings.copy(visualPreset = pr, themePalette = AppThemePalette.DUSTY_ROSE, themeMode = ThemeMode.LIGHT, darkMode = false, surfaceWarmth = SurfaceWarmth.WARM, cardStyle = CardVisualStyle.ELEVATED, cardCornerDp = 22, headerBgPreset = "TWILIGHT")
-                                                        AppVisualPreset.LAVENDER_MIST -> settings.copy(visualPreset = pr, themePalette = AppThemePalette.LAVENDER, themeMode = ThemeMode.LIGHT, darkMode = false, surfaceWarmth = SurfaceWarmth.NEUTRAL, cardStyle = CardVisualStyle.ELEVATED, cardCornerDp = 20, headerBgPreset = "TWILIGHT")
-                                                        AppVisualPreset.FOREST_MOSS -> settings.copy(visualPreset = pr, themePalette = AppThemePalette.FOREST, themeMode = ThemeMode.DARK, darkMode = true, surfaceWarmth = SurfaceWarmth.WARM, cardStyle = CardVisualStyle.ELEVATED, cardCornerDp = 18, headerBgPreset = "SAGE")
-                                                        AppVisualPreset.SLATE_BLUE -> settings.copy(visualPreset = pr, themePalette = AppThemePalette.SLATE_BLUE, themeMode = ThemeMode.LIGHT, darkMode = false, surfaceWarmth = SurfaceWarmth.COOL, cardStyle = CardVisualStyle.ELEVATED, cardCornerDp = 18, headerBgPreset = "TWILIGHT")
-                                                        AppVisualPreset.MONOCHROME_SOFT -> settings.copy(visualPreset = pr, themePalette = AppThemePalette.CHARCOAL, themeMode = ThemeMode.LIGHT, darkMode = false, surfaceWarmth = SurfaceWarmth.COOL, cardStyle = CardVisualStyle.ELEVATED, cardCornerDp = 20, headerBgPreset = "NONE")
-                                                        AppVisualPreset.EMERALD_LIGHT -> settings.copy(visualPreset = pr, themePalette = AppThemePalette.EMERALD, themeMode = ThemeMode.LIGHT, darkMode = false, surfaceWarmth = SurfaceWarmth.COOL, cardStyle = CardVisualStyle.ELEVATED, cardCornerDp = 18, headerBgPreset = "SAGE")
-                                                        AppVisualPreset.EMERALD_NIGHT -> settings.copy(visualPreset = pr, themePalette = AppThemePalette.EMERALD, themeMode = ThemeMode.DARK, darkMode = true, surfaceWarmth = SurfaceWarmth.COOL, cardStyle = CardVisualStyle.ELEVATED, cardCornerDp = 18, headerBgPreset = "SAGE")
-                                                        AppVisualPreset.OCEAN_BREEZE -> settings.copy(visualPreset = pr, themePalette = AppThemePalette.OCEAN, themeMode = ThemeMode.LIGHT, darkMode = false, surfaceWarmth = SurfaceWarmth.COOL, cardStyle = CardVisualStyle.ELEVATED, cardCornerDp = 20, headerBgPreset = "TWILIGHT")
-                                                        AppVisualPreset.MIDNIGHT_INDIGO -> settings.copy(visualPreset = pr, themePalette = AppThemePalette.INDIGO, themeMode = ThemeMode.DARK, darkMode = true, surfaceWarmth = SurfaceWarmth.COOL, cardStyle = CardVisualStyle.ELEVATED, cardCornerDp = 18, headerBgPreset = "TWILIGHT")
-                                                        AppVisualPreset.ROYAL_VIOLET -> settings.copy(visualPreset = pr, themePalette = AppThemePalette.VIOLET, themeMode = ThemeMode.LIGHT, darkMode = false, surfaceWarmth = SurfaceWarmth.NEUTRAL, cardStyle = CardVisualStyle.ELEVATED, cardCornerDp = 20, headerBgPreset = "ARCH")
-                                                        AppVisualPreset.CORAL_ROSE -> settings.copy(visualPreset = pr, themePalette = AppThemePalette.ROSE, themeMode = ThemeMode.LIGHT, darkMode = false, surfaceWarmth = SurfaceWarmth.WARM, cardStyle = CardVisualStyle.ELEVATED, cardCornerDp = 22, headerBgPreset = "AMBER")
-                                                        AppVisualPreset.OLIVE_MATTE -> settings.copy(visualPreset = pr, themePalette = AppThemePalette.MATTE_SAGE, themeMode = ThemeMode.LIGHT, darkMode = false, surfaceWarmth = SurfaceWarmth.WARM, cardStyle = CardVisualStyle.ELEVATED, cardCornerDp = 16, headerBgPreset = "MOUNTAINS")
-                                                        AppVisualPreset.PETROL_DARK -> settings.copy(visualPreset = pr, themePalette = AppThemePalette.PETROL, themeMode = ThemeMode.DARK, darkMode = true, surfaceWarmth = SurfaceWarmth.COOL, cardStyle = CardVisualStyle.ELEVATED, cardCornerDp = 18, headerBgPreset = "TWILIGHT")
-                                                        AppVisualPreset.CHARCOAL_DARK -> settings.copy(visualPreset = pr, themePalette = AppThemePalette.CHARCOAL, themeMode = ThemeMode.DARK, darkMode = true, surfaceWarmth = SurfaceWarmth.NEUTRAL, cardStyle = CardVisualStyle.ELEVATED, cardCornerDp = 18, headerBgPreset = "NONE")
-                                                    }
-                                                    onUpdateSettings(next)
-                                                },
-                                                shape = RoundedCornerShape(14.dp),
-                                                color = if (sel) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
-                                                border = if (sel) BorderStroke(1.2.dp, MaterialTheme.colorScheme.primary) else null,
-                                                modifier = Modifier.weight(1f)
-                                            ) {
-                                                Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp)) {
-                                                    Text(pr.labelFa, fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = if (sel) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                                    Text(pr.descFa, fontSize = 9.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                                }
-                                            }
-                                        }
-                                        if (rowPresets.size == 1) Spacer(modifier = Modifier.weight(1f))
-                                    }
-                                }
-                                }
 
                                 // Surface warmth & layout density
                                 Text("دمای پس‌زمینه", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
@@ -681,7 +633,7 @@ fun SettingsDialog(
                                 } // end today order accordion
 
                                 CollapsibleSettingGroup(
-                                    title = "پالت رنگی",
+                                    title = "پالت‌های رنگی (۳۲ رنگ)",
                                     summary = settings.themePalette.labelFa,
                                     swatchColor = Color(settings.themePalette.primaryHex)
                                 ) {
