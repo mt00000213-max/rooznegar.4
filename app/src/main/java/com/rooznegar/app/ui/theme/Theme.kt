@@ -192,6 +192,92 @@ val IbmPlexFamily = FontFamily(
     Font(R.font.ibm_plex_regular, FontWeight.Bold)
 )
 
+
+val IrNazliFamily = FontFamily(
+    Font(R.font.irnazli_regular, FontWeight.Normal),
+    Font(R.font.irnazli_regular, FontWeight.Medium),
+    Font(R.font.irnazli_regular, FontWeight.SemiBold),
+    Font(R.font.irnazli_regular, FontWeight.Bold)
+)
+
+val BNazliFamily = FontFamily(
+    Font(R.font.bnazli_regular, FontWeight.Normal),
+    Font(R.font.bnazli_regular, FontWeight.Medium),
+    Font(R.font.bnazli_regular, FontWeight.SemiBold),
+    Font(R.font.bnazli_regular, FontWeight.Bold)
+)
+
+val ManshoorFamily = FontFamily(
+    Font(R.font.manshoor_regular, FontWeight.Normal),
+    Font(R.font.manshoor_regular, FontWeight.Medium),
+    Font(R.font.manshoor_regular, FontWeight.SemiBold),
+    Font(R.font.manshoor_regular, FontWeight.Bold)
+)
+
+val MiremadFamily = FontFamily(
+    Font(R.font.miremad_regular, FontWeight.Normal),
+    Font(R.font.miremad_regular, FontWeight.Medium),
+    Font(R.font.miremad_regular, FontWeight.SemiBold),
+    Font(R.font.miremad_regular, FontWeight.Bold)
+)
+
+
+val NianFamily = FontFamily(
+    Font(R.font.nian_regular, FontWeight.Normal),
+    Font(R.font.nian_regular, FontWeight.Medium),
+    Font(R.font.nian_regular, FontWeight.SemiBold),
+    Font(R.font.nian_regular, FontWeight.Bold)
+)
+
+val NoorNazliFamily = FontFamily(
+    Font(R.font.noor_nazli_regular, FontWeight.Normal),
+    Font(R.font.noor_nazli_regular, FontWeight.Medium),
+    Font(R.font.noor_nazli_regular, FontWeight.SemiBold),
+    Font(R.font.noor_nazli_regular, FontWeight.Bold)
+)
+
+val OnFamily = FontFamily(
+    Font(R.font.on_regular, FontWeight.Normal),
+    Font(R.font.on_regular, FontWeight.Medium),
+    Font(R.font.on_regular, FontWeight.SemiBold),
+    Font(R.font.on_regular, FontWeight.Bold)
+)
+
+val ParsaFamily = FontFamily(
+    Font(R.font.parsa_regular, FontWeight.Normal),
+    Font(R.font.parsa_regular, FontWeight.Medium),
+    Font(R.font.parsa_regular, FontWeight.SemiBold),
+    Font(R.font.parsa_regular, FontWeight.Bold)
+)
+
+val RayFamily = FontFamily(
+    Font(R.font.ray_regular, FontWeight.Normal),
+    Font(R.font.ray_regular, FontWeight.Medium),
+    Font(R.font.ray_regular, FontWeight.SemiBold),
+    Font(R.font.ray_regular, FontWeight.Bold)
+)
+
+val KaraFamily = FontFamily(
+    Font(R.font.kara_regular, FontWeight.Normal),
+    Font(R.font.kara_regular, FontWeight.Medium),
+    Font(R.font.kara_regular, FontWeight.SemiBold),
+    Font(R.font.kara_regular, FontWeight.Bold)
+)
+
+val ToodehFamily = FontFamily(
+    Font(R.font.toodeh_regular, FontWeight.Normal),
+    Font(R.font.toodeh_regular, FontWeight.Medium),
+    Font(R.font.toodeh_regular, FontWeight.SemiBold),
+    Font(R.font.toodeh_regular, FontWeight.Bold)
+)
+
+val AbarFamily = FontFamily(
+    Font(R.font.abar_regular, FontWeight.Normal),
+    Font(R.font.abar_regular, FontWeight.Medium),
+    Font(R.font.abar_regular, FontWeight.SemiBold),
+    Font(R.font.abar_regular, FontWeight.Bold)
+)
+
 fun fontFamilyForStyle(fontStyle: AppFontStyle): FontFamily = when (fontStyle) {
     AppFontStyle.VAZIRMATN -> VazirmatnFamily
     AppFontStyle.ESTEDAD -> EstedadFamily
@@ -220,6 +306,18 @@ fun fontFamilyForStyle(fontStyle: AppFontStyle): FontFamily = when (fontStyle) {
     AppFontStyle.DORAN -> DoranFamily
     AppFontStyle.HASTI -> HastiFamily
     AppFontStyle.IBM_PLEX -> IbmPlexFamily
+    AppFontStyle.IRNAZLI -> IrNazliFamily
+    AppFontStyle.B_NAZLI -> BNazliFamily
+    AppFontStyle.MANSHOOR -> ManshoorFamily
+    AppFontStyle.MIREMAD -> MiremadFamily
+    AppFontStyle.NIAN -> NianFamily
+    AppFontStyle.NOOR_NAZLI -> NoorNazliFamily
+    AppFontStyle.ON -> OnFamily
+    AppFontStyle.PARSA -> ParsaFamily
+    AppFontStyle.RAY -> RayFamily
+    AppFontStyle.KARA -> KaraFamily
+    AppFontStyle.TOODEH -> ToodehFamily
+    AppFontStyle.ABAR -> AbarFamily
 }
 
 @Composable

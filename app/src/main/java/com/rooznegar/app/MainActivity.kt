@@ -759,7 +759,7 @@ fun RoozNegarApp(
             context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "12.0"
         } catch (_: Exception) { "12.0" }
     }
-    if (settings.onboardingCompleted && settings.lastSeenVersionCode < currentAppVersionCode) {
+    if (settings.hasSeenOnboarding && settings.lastSeenVersionCode < currentAppVersionCode) {
         WhatsNewDialog(
             versionName = currentAppVersionName,
             onDismiss = {

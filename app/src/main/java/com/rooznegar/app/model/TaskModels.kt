@@ -211,7 +211,19 @@ enum class AppFontStyle(val labelFa: String, val descFa: String) {
     GULZAR("گلزار", "نستعلیق ساده"),
     DORAN("دوران", "مدرن و حرفه‌ای"),
     HASTI("هستی", "ضخیم و شاخص"),
-    IBM_PLEX("آی‌بی‌ام پلکس", "فنی، دقیق و مدرن")
+    IBM_PLEX("آی‌بی‌ام پلکس", "فنی، دقیق و مدرن"),
+    IRNAZLI("ایران‌نازلی", "کتابی و خوانا"),
+    B_NAZLI("بی نازلی", "کلاسیک و رسمی"),
+    MANSHOOR("منشور", "مدرن و متوازن"),
+    MIREMAD("میرعماد", "خوشنویسی اصیل"),
+    NIAN("نیان", "مدرن و ساده"),
+    NOOR_NAZLI("نور نازلی", "خوانا و کتابی"),
+    ON("آن", "مدرن و مینیمال"),
+    PARSA("پارسا", "نرم و خوش‌فرم"),
+    RAY("ری", "امروزی و هندسی"),
+    KARA("کارا", "تمیز و حرفه‌ای"),
+    TOODEH("توده", "شاخص و مجله‌ای"),
+    ABAR("ابار", "مدرن و متوازن")
 }
 
 enum class CardVisualStyle(val labelFa: String) {
@@ -529,6 +541,7 @@ data class AppSettings(
     val cycleLengthDays: Int = 30,
     val closedDates: Set<String> = emptySet(),
     val hasSeenOnboarding: Boolean = false,
+    val lastSeenVersionCode: Int = 0,
     val prayerCityId: String = "tehran",
     val prayerNotifEnabled: Boolean = false,
     val prayerNotifOffsetMinutes: Int = 0,

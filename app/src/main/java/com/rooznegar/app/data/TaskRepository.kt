@@ -891,6 +891,7 @@ class TaskRepository(private val context: Context) {
                 put("cycleLengthDays", s.cycleLengthDays)
                 put("closedDates", JSONArray(s.closedDates.toList()))
                 put("hasSeenOnboarding", s.hasSeenOnboarding)
+                put("lastSeenVersionCode", s.lastSeenVersionCode)
                 put("prayerCityId", s.prayerCityId)
                 put("prayerNotifEnabled", s.prayerNotifEnabled)
                 put("prayerNotifOffsetMinutes", s.prayerNotifOffsetMinutes)
@@ -1232,6 +1233,7 @@ class TaskRepository(private val context: Context) {
                         s.optJSONArray("closedDates")?.let { arr -> for (i in 0 until arr.length()) add(arr.getString(i)) }
                     },
                     hasSeenOnboarding = s.optBoolean("hasSeenOnboarding", false),
+                    lastSeenVersionCode = s.optInt("lastSeenVersionCode", 0),
                     prayerCityId = s.optString("prayerCityId", "tehran"),
                     prayerNotifEnabled = s.optBoolean("prayerNotifEnabled", false),
                     prayerNotifOffsetMinutes = s.optInt("prayerNotifOffsetMinutes", 0),
