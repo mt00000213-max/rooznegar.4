@@ -374,6 +374,7 @@ fun RoozNegarApp(
                     todaySectionOrder = settings.todaySectionOrder,
                     headerBgPreset = settings.headerBgPreset,
                     headerBgScrimAlpha = settings.headerBgScrimAlpha,
+                    headerTextContrastMode = settings.headerTextContrastMode,
                     headerBgAnimation = settings.headerBgAnimation,
                     onOpenNotebooks = { showGlobalNotebooks = true },
                     onOpenAddTask = {
@@ -722,31 +723,62 @@ fun RoozNegarApp(
     if (showSleepDialog) {
         val city = PrayerTimesCalculator.cityById(settings.prayerCityId)
         val pt = PrayerTimesCalculator.calculate(today, city)
+        val todayKeyStr = today.toKey()
+        val linkedTodayTitles = tasks.map { it.title.trim() }.toSet()
+        val linkedCovTitles = covenants.map { it.title.trim() }.toSet()
         SleepRoutineDialog(
             sleepSettings = settings.sleepSettings,
             prayerTimes = pt,
-            todayKey = today.toKey(),
+            todayKey = todayKeyStr,
             initialTab = sleepInitialTab,
+            linkedTodayTitles = linkedTodayTitles,
+            linkedCovenantTitles = linkedCovTitles,
             onUpdateSleep = { updatedSleep ->
                 repository.updateSettings(settings.copy(sleepSettings = updatedSleep))
             },
             onAddDeedToToday = { title ->
-                repository.addOrUpdateTask(
-                    TaskItem(
-                        title = title,
-                        startDateKey = today.toKey(),
-                        repeatType = RepeatType.NONE
+                val clean = title.trim()
+                if (tasks.none { it.title.trim() == clean }) {
+                    editingTask = TaskItem(
+                        title = clean,
+                        startDateKey = todayKeyStr,
+                        repeatType = RepeatType.DAILY
                     )
-                )
+                    dialogTargetDate = today
+                    showTaskDialog = true
+                }
+            },
+            onRemoveDeedFromToday = { title ->
+                val clean = title.trim()
+                tasks.filter { it.title.trim() == clean }.forEach { repository.deleteTask(it.id) }
             },
             onAddDeedAsCovenant = { title ->
-                repository.addOrUpdateCovenant(
-                    CovenantItem(
-                        title = title,
-                        type = CovenantType.YES_NO,
-                        periodType = CovenantPeriodType.ONGOING
+                val clean = title.trim()
+                if (covenants.none { it.title.trim() == clean }) {
+                    repository.addOrUpdateCovenant(
+                        CovenantItem(
+                            title = clean,
+                            type = CovenantType.YES_NO,
+                            periodType = CovenantPeriodType.ONGOING
+                        )
                     )
-                )
+                }
+            },
+            onRemoveDeedFromCovenant = { title ->
+                val clean = title.trim()
+                covenants.filter { it.title.trim() == clean }.forEach { repository.deleteCovenant(it.id) }
+            },
+            onToggleDeedSynced = { title, isDone ->
+                val clean = title.trim()
+                val status = if (isDone) TaskStatus.DONE else TaskStatus.PENDING
+                tasks.filter { it.title.trim() == clean }.forEach { t ->
+                    repository.setTaskStatus(t.id, todayKeyStr, status)
+                }
+                covenants.filter { it.title.trim() == clean }.forEach { c ->
+                    val curLog = covenantLogs["${c.id}__${todayKeyStr}"]
+                        ?: com.rooznegar.app.model.CovenantDailyLog(covenantId = c.id, dateKey = todayKeyStr)
+                    repository.updateCovenantLog(curLog.copy(done = isDone))
+                }
             },
             onOpenMuhasabah = {
                 showSleepDialog = false

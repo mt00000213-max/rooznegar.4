@@ -361,6 +361,16 @@ fun SettingsDialog(
                                         onValueChange = { onUpdateSettings(settings.copy(headerBgScrimAlpha = it.coerceIn(0.15f, 0.78f))) },
                                         valueRange = 0.15f..0.78f
                                     )
+                                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+                                        listOf("AUTO" to "خودکار", "LIGHT_TEXT" to "متن روشن", "DARK_TEXT" to "متن تیره").forEach { (mode, lbl) ->
+                                            FilterChip(
+                                                selected = settings.headerTextContrastMode == mode,
+                                                onClick = { onUpdateSettings(settings.copy(headerTextContrastMode = mode)) },
+                                                label = { Text(lbl, fontSize = 10.5.sp) },
+                                                modifier = Modifier.weight(1f)
+                                            )
+                                        }
+                                    }
                                 }
                                 if (showPresetsDialog) {
                                     PresetsGalleryDialog(

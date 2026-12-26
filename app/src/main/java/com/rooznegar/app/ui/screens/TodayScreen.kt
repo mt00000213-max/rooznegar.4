@@ -92,6 +92,7 @@ fun TodayScreen(
     todaySectionOrder: List<String> = DEFAULT_TODAY_SECTION_ORDER,
     headerBgPreset: String = "MOUNTAINS",
     headerBgScrimAlpha: Float = 0.42f,
+    headerTextContrastMode: String = "AUTO",
     headerBgAnimation: String = "BOTH",
     onOpenNotebooks: () -> Unit = {},
     onOpenAddTask: () -> Unit = {},
@@ -319,7 +320,49 @@ fun TodayScreen(
                 } else null
             }
             val hasPhoto = builtInRes != 0 || customBitmap != null
-            val fgMain = if (hasPhoto) Color.White else MaterialTheme.colorScheme.onSurface
+            val headerLuminance = remember(headerBgPreset, customBitmap, builtInRes) {
+                val bmp: android.graphics.Bitmap? = try {
+                    when {
+                        headerBgPreset == "CUSTOM" -> {
+                            val f = File(ctx.filesDir, "header_bg.jpg")
+                            if (f.exists()) BitmapFactory.decodeFile(f.absolutePath) else null
+                        }
+                        builtInRes != 0 -> BitmapFactory.decodeResource(ctx.resources, builtInRes)
+                        else -> null
+                    }
+                } catch (_: Exception) { null }
+                if (bmp == null) 0.25f else {
+                    val stepX = (bmp.width / 12).coerceAtLeast(1)
+                    val stepY = (bmp.height / 8).coerceAtLeast(1)
+                    var sum = 0.0
+                    var cnt = 0
+                    var y = 0
+                    while (y < bmp.height) {
+                        var x = 0
+                        while (x < bmp.width) {
+                            val c = bmp.getPixel(x, y)
+                            val r = android.graphics.Color.red(c) / 255.0
+                            val g = android.graphics.Color.green(c) / 255.0
+                            val b = android.graphics.Color.blue(c) / 255.0
+                            sum += 0.299 * r + 0.587 * g + 0.114 * b
+                            cnt++
+                            x += stepX
+                        }
+                        y += stepY
+                    }
+                    if (cnt > 0) (sum / cnt).toFloat() else 0.25f
+                }
+            }
+            val useDarkHeaderText = when (headerTextContrastMode) {
+                "DARK_TEXT" -> true
+                "LIGHT_TEXT" -> false
+                else -> hasPhoto && headerLuminance > 0.62f
+            }
+            val fgMain = when {
+                !hasPhoto -> MaterialTheme.colorScheme.onSurface
+                useDarkHeaderText -> Color(0xFF1A1613)
+                else -> Color.White
+            }
             val fgSub = if (hasPhoto) Color.White.copy(alpha = 0.86f) else MaterialTheme.colorScheme.onSurfaceVariant
             val ringCol = if (hasPhoto) Color.White else primaryCol
             val ringTrack = if (hasPhoto) Color.White.copy(alpha = 0.28f) else primaryCol.copy(alpha = 0.14f)
@@ -405,9 +448,9 @@ fun TodayScreen(
                                 .background(
                                     Brush.verticalGradient(
                                         colors = listOf(
-                                            Color(0xFF14100D).copy(alpha = (bottomAlpha * 0.22f).coerceIn(0.05f, 0.28f)),
-                                            Color(0xFF14100D).copy(alpha = (bottomAlpha * 0.55f).coerceIn(0.14f, 0.48f)),
-                                            Color(0xFF14100D).copy(alpha = bottomAlpha)
+                                            (if (useDarkHeaderText) Color.White else Color(0xFF14100D)).copy(alpha = (bottomAlpha * 0.16f).coerceIn(0.04f, 0.22f)),
+                                            (if (useDarkHeaderText) Color.White else Color(0xFF14100D)).copy(alpha = (bottomAlpha * 0.40f).coerceIn(0.10f, 0.36f)),
+                                            (if (useDarkHeaderText) Color.White else Color(0xFF14100D)).copy(alpha = (bottomAlpha * 0.72f).coerceIn(0.18f, 0.62f))
                                         )
                                     )
                                 )
@@ -565,12 +608,13 @@ fun TodayScreen(
             if (secKey in renderedKeys) return@forEachIndexed
             val nextKey = activeSectionOrder.getOrNull(secIdx + 1)
             val isPairedFocusSleep =
-                ((secKey == "deep_work" && nextKey == "sleep") || (secKey == "sleep" && nextKey == "deep_work")) &&
-                    showDeepWorkCard && showSleepCard
+                (secKey == "deep_work" || secKey == "sleep") &&
+                    showDeepWorkCard && showSleepCard &&
+                    "deep_work" !in renderedKeys && "sleep" !in renderedKeys
 
-            if (isPairedFocusSleep && nextKey != null) {
-                renderedKeys.add(secKey)
-                renderedKeys.add(nextKey)
+            if (isPairedFocusSleep) {
+                renderedKeys.add("deep_work")
+                renderedKeys.add("sleep")
                 item {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -657,8 +701,8 @@ fun TodayScreen(
                                     val isSelected = d == activeDate
                                     val dInfo = TripleCalendar.getTripleInfo(d, hijriOffsetDays)
                                     val dowIdx = dInfo.dayOfWeekIndex.coerceIn(0, 6)
-                                    val cellHeight = if (isCenterToday || isSelected) 58.dp else 48.dp
-                                    val cellElevation = if (isSelected) 4.dp else if (isCenterToday) 2.dp else 0.dp
+                                    val cellHeight = if (isCenterToday) 68.dp else if (isSelected) 58.dp else 46.dp
+                                    val cellElevation = if (isCenterToday) 6.dp else if (isSelected) 4.dp else 0.dp
                                     val labelText = when (weekStripStyle) {
                                         "SINGLE_LETTER" -> weekSingleLetters[dowIdx]
                                         else -> weekShortNoDigits[dowIdx]
@@ -670,7 +714,7 @@ fun TodayScreen(
                                     }
                                     Surface(
                                         onClick = { onSelectActiveDate(d) },
-                                        shape = RoundedCornerShape(if (isCenterToday || isSelected) 16.dp else 12.dp),
+                                        shape = RoundedCornerShape(if (isCenterToday) 20.dp else if (isSelected) 16.dp else 12.dp),
                                         color = when {
                                             isSelected -> MaterialTheme.colorScheme.primary
                                             isCenterToday -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.72f)
@@ -678,7 +722,7 @@ fun TodayScreen(
                                         },
                                         border = cellBorder,
                                         shadowElevation = cellElevation,
-                                        modifier = Modifier.weight(if (isCenterToday) 1.18f else 1f).height(cellHeight)
+                                        modifier = Modifier.weight(if (isCenterToday) 1.38f else 0.94f).height(cellHeight)
                                     ) {
                                         if (weekStripStyle == "VERTICAL_SIDE") {
                                             Row(
@@ -726,7 +770,7 @@ fun TodayScreen(
                                                 )
                                                 Text(
                                                     text = TripleCalendar.toPersianDigits(d.day),
-                                                    fontSize = if (isCenterToday || isSelected) 15.sp else 13.sp,
+                                                    fontSize = if (isCenterToday) 18.sp else if (isSelected) 15.sp else 12.5.sp,
                                                     fontWeight = if (isSelected || isCenterToday) FontWeight.Bold else FontWeight.Medium,
                                                     color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
                                                 )
@@ -1161,36 +1205,7 @@ fun TodayScreen(
             }
         }
 
-        item {
-            val performedCount = PrayerType.entries.count { todayPrayers[it]?.status == PrayerStatus.PERFORMED }
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(cornerDp),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-            ) {
-                Column(modifier = Modifier.padding(14.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().clickable { prayersExpanded = !prayersExpanded },
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column {
-                            Text("نمازهای پنج‌گانه امروز", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                            Text("${TripleCalendar.toPersianDigits(performedCount)} از ۵ نماز ثبت شده", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                        Icon(if (prayersExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore, contentDescription = null)
-                    }
-                    if (prayersExpanded) {
-                        Spacer(modifier = Modifier.height(10.dp))
-                        PrayerType.entries.forEach { pt ->
-                            PrayerRow(pt, todayPrayers[pt] ?: PrayerEntry()) { onUpdatePrayer(pt, it) }
-                            if (pt != PrayerType.ISHA) HorizontalDivider(modifier = Modifier.padding(vertical = 6.dp), color = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
-                        }
-                    }
-                }
-            }
-        }
+
 
         item {
             Card(

@@ -40,6 +40,7 @@ import com.rooznegar.app.calendar.CalendarDate
 import com.rooznegar.app.calendar.TripleCalendar
 import com.rooznegar.app.model.*
 import androidx.compose.material.icons.filled.MenuBook
+import com.rooznegar.app.ui.theme.AmiriFamily
 import com.rooznegar.app.ui.theme.NotoNaskhFamily
 import com.rooznegar.app.ui.components.MUSHARATAH_VERSES
 import com.rooznegar.app.ui.components.DuaAhdReaderDialog
@@ -289,10 +290,12 @@ fun MoralScreen(
                                     } else {
                                         Text(
                                             text = dailyVerse.arabic,
-                                            fontFamily = NotoNaskhFamily,
-                                            fontSize = 15.sp,
-                                            lineHeight = 25.sp,
-                                            color = MaterialTheme.colorScheme.onSurface
+                                            fontFamily = AmiriFamily,
+                                            fontSize = 18.sp,
+                                            lineHeight = 36.sp,
+                                            textAlign = TextAlign.Center,
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                            modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)
                                         )
                                         Text(
                                             text = dailyVerse.translationFa,

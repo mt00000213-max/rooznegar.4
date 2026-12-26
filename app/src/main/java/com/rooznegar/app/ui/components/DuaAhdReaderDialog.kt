@@ -23,7 +23,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.rooznegar.app.calendar.DailyPrayerTimes
 import com.rooznegar.app.calendar.TripleCalendar
-import com.rooznegar.app.ui.theme.NotoNaskhFamily
+import com.rooznegar.app.ui.theme.AmiriFamily
 
 data class QuranVerseItem(
     val id: String,
@@ -211,11 +211,12 @@ fun DuaAhdReaderDialog(
                             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                 Text(
                                     ar,
-                                    fontFamily = NotoNaskhFamily,
-                                    fontSize = arabicSize.sp,
-                                    lineHeight = (arabicSize * 1.95f).sp,
-                                    textAlign = TextAlign.Justify,
-                                    color = MaterialTheme.colorScheme.onSurface
+                                    fontFamily = AmiriFamily,
+                                    fontSize = (arabicSize + 2f).sp,
+                                    lineHeight = ((arabicSize + 2f) * 2.05f).sp,
+                                    textAlign = TextAlign.Center,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp)
                                 )
                                 if (showTranslation) {
                                     HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outline.copy(alpha = 0.4f))

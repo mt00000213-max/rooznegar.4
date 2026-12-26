@@ -25,6 +25,7 @@ import androidx.compose.ui.window.DialogProperties
 import com.rooznegar.app.calendar.DailyPrayerTimes
 import com.rooznegar.app.calendar.TripleCalendar
 import com.rooznegar.app.model.SleepSettings
+import com.rooznegar.app.ui.theme.AmiriFamily
 import com.rooznegar.app.ui.theme.NotoNaskhFamily
 
 data class BedtimeDeedDef(val id: String, val titleFa: String, val descFa: String, val hasTasbihatCounter: Boolean = false, val opensMuhasabah: Boolean = false)
@@ -127,6 +128,11 @@ fun SleepRoutineDialog(
     onUpdateSleep: (SleepSettings) -> Unit,
     onAddDeedToToday: (String) -> Unit,
     onAddDeedAsCovenant: (String) -> Unit,
+    linkedTodayTitles: Set<String> = emptySet(),
+    linkedCovenantTitles: Set<String> = emptySet(),
+    onRemoveDeedFromToday: (String) -> Unit = {},
+    onRemoveDeedFromCovenant: (String) -> Unit = {},
+    onToggleDeedSynced: (String, Boolean) -> Unit = { _, _ -> },
     onOpenMuhasabah: () -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -434,8 +440,10 @@ fun SleepRoutineDialog(
                                     Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                         Row(
                                             modifier = Modifier.fillMaxWidth().clickable {
+                                                val nowDone = !done
                                                 val nextDone = if (done) effectiveDeedsDone - d.id else effectiveDeedsDone + d.id
                                                 onUpdateSleep(sleepSettings.copy(deedsDateKey = todayKey, completedDeedsToday = nextDone))
+                                                onToggleDeedSynced(d.titleFa, nowDone)
                                             },
                                             verticalAlignment = Alignment.CenterVertically,
                                             horizontalArrangement = Arrangement.SpaceBetween
@@ -477,9 +485,39 @@ fun SleepRoutineDialog(
                                                 TextButton(onClick = { tasbihatCount = 0 }) { Text("صفر", fontSize = 11.sp) }
                                             }
                                         }
+                                        val inToday = d.titleFa.trim() in linkedTodayTitles
+                                        val inCov = d.titleFa.trim() in linkedCovenantTitles
                                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                            AssistChip(onClick = { onAddDeedToToday(d.titleFa) }, label = { Text("افزودن به امروز", fontSize = 10.sp) })
-                                            AssistChip(onClick = { onAddDeedAsCovenant(d.titleFa) }, label = { Text("افزودن به مشارطه", fontSize = 10.sp) })
+                                            FilterChip(
+                                                selected = inToday,
+                                                onClick = {
+                                                    if (inToday) onRemoveDeedFromToday(d.titleFa)
+                                                    else onAddDeedToToday(d.titleFa)
+                                                },
+                                                leadingIcon = {
+                                                    Icon(
+                                                        if (inToday) Icons.Default.CheckCircle else Icons.Default.AddCircleOutline,
+                                                        contentDescription = null,
+                                                        modifier = Modifier.size(15.dp)
+                                                    )
+                                                },
+                                                label = { Text(if (inToday) "در کارهای امروز" else "افزودن به امروز", fontSize = 10.sp) }
+                                            )
+                                            FilterChip(
+                                                selected = inCov,
+                                                onClick = {
+                                                    if (inCov) onRemoveDeedFromCovenant(d.titleFa)
+                                                    else onAddDeedAsCovenant(d.titleFa)
+                                                },
+                                                leadingIcon = {
+                                                    Icon(
+                                                        if (inCov) Icons.Default.CheckCircle else Icons.Default.AddCircleOutline,
+                                                        contentDescription = null,
+                                                        modifier = Modifier.size(15.dp)
+                                                    )
+                                                },
+                                                label = { Text(if (inCov) "در مشارطه" else "افزودن به مشارطه", fontSize = 10.sp) }
+                                            )
                                         }
                                     }
                                 }
@@ -507,8 +545,10 @@ fun SleepRoutineDialog(
                                             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
                                                 IconButton(
                                                     onClick = {
+                                                        val nowDone = !done
                                                         val nextDone = if (done) effectiveDhikrDone - z.id else effectiveDhikrDone + z.id
                                                         onUpdateSleep(sleepSettings.copy(deedsDateKey = todayKey, completedDhikrToday = nextDone))
+                                                        onToggleDeedSynced(z.titleFa, nowDone)
                                                     },
                                                     modifier = Modifier.size(30.dp)
                                                 ) {
@@ -527,13 +567,22 @@ fun SleepRoutineDialog(
                                         }
                                         if (expanded) {
                                             HorizontalDivider(thickness = 0.5.dp)
-                                            Text(
-                                                z.arabic,
-                                                fontFamily = NotoNaskhFamily,
-                                                fontSize = 19.sp,
-                                                lineHeight = 36.sp,
-                                                textAlign = TextAlign.Justify
-                                            )
+                                            Surface(
+                                                shape = RoundedCornerShape(12.dp),
+                                                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.22f),
+                                                border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)),
+                                                modifier = Modifier.fillMaxWidth()
+                                            ) {
+                                                Text(
+                                                    z.arabic,
+                                                    fontFamily = AmiriFamily,
+                                                    fontSize = 20.sp,
+                                                    lineHeight = 42.sp,
+                                                    textAlign = TextAlign.Center,
+                                                    color = MaterialTheme.colorScheme.onSurface,
+                                                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 12.dp)
+                                                )
+                                            }
                                             Text(z.translationFa, fontSize = 12.sp, lineHeight = 20.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Justify)
                                             if (z.repeatCount > 1) {
                                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -558,6 +607,16 @@ fun SleepRoutineDialog(
                                 }
                             }
                         }
+                    }
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Button(
+                        onClick = { onDismiss() },
+                        modifier = Modifier.fillMaxWidth().height(48.dp),
+                        shape = RoundedCornerShape(14.dp)
+                    ) {
+                        Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("ثبت و بستن", fontWeight = FontWeight.Bold, fontSize = 14.sp)
                     }
                     Spacer(modifier = Modifier.height(16.dp))
                 }

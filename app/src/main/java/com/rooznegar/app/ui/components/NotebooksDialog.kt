@@ -12,6 +12,9 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
@@ -202,13 +205,36 @@ fun NotebooksDialog(
                 if (editingNotebook != null) {
                     val base = editingNotebook!!
                     val wordCount = draftContent.trim().split(Regex("\\s+")).count { it.isNotBlank() }
-                    val bgColor = if (draftTint != 0L) Color(draftTint) else MaterialTheme.colorScheme.background
+                    val baseBg = if (draftTint != 0L) Color(draftTint) else MaterialTheme.colorScheme.background
+                    val bgColor = baseBg
+                    val accentTintBg = Color(draftColor).copy(alpha = 0.08f)
                     val onBgColor = if (draftTint != 0L) Color(0xFF221C17) else MaterialTheme.colorScheme.onSurface
                     val mutedOnBg = if (draftTint != 0L) Color(0xFF6B5D51) else MaterialTheme.colorScheme.onSurfaceVariant
+                    val editorScroll = rememberScrollState()
+                    LaunchedEffect(draftContent.length) {
+                        if (draftContent.length > 40) {
+                            editorScroll.animateScrollTo(editorScroll.maxValue)
+                        }
+                    }
 
                     Column(
-                        modifier = Modifier.fillMaxSize().background(bgColor).padding(horizontal = 16.dp, vertical = 12.dp)
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(bgColor)
+                            .background(accentTintBg)
+                            .statusBarsPadding()
+                            .navigationBarsPadding()
+                            .imePadding()
+                            .padding(horizontal = 20.dp, vertical = 12.dp)
                     ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(4.dp)
+                                .clip(RoundedCornerShape(2.dp))
+                                .background(Color(draftColor))
+                        )
+                        Spacer(modifier = Modifier.height(6.dp))
                         // Top bar
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -283,7 +309,7 @@ fun NotebooksDialog(
                                         .size(24.dp)
                                         .clip(CircleShape)
                                         .background(Color(hex))
-                                        .border(if (draftColor == hex) 2.dp else 0.dp, onBgColor, CircleShape)
+                                        .border(if (draftColor == hex) 2.5.dp else 0.5.dp, if (draftColor == hex) onBgColor else Color.Transparent, CircleShape)
                                         .clickable { draftColor = hex }
                                 )
                             }
@@ -304,7 +330,7 @@ fun NotebooksDialog(
 
                         Spacer(modifier = Modifier.height(6.dp))
 
-                        Column(modifier = Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+                        Column(modifier = Modifier.weight(1f).verticalScroll(editorScroll)) {
                             OutlinedTextField(
                                 value = draftTitle,
                                 onValueChange = { draftTitle = it },
@@ -338,49 +364,90 @@ fun NotebooksDialog(
                                 val lines = draftContent.split("\n").toMutableList()
                                 Column(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(top = 8.dp)) {
                                     lines.forEachIndexed { idx, line ->
-                                        val checked = line.trimStart().startsWith("☑")
-                                        val cleanLine = line.trimStart().removePrefix("☑").removePrefix("☐").trimStart()
-                                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                                            Checkbox(
-                                                checked = checked,
-                                                onCheckedChange = { isNow ->
-                                                    lines[idx] = (if (isNow) "☑ " else "☐ ") + cleanLine
-                                                    draftContent = lines.joinToString("\n")
+                                        val trimmed = line.trimStart()
+                                        val isCheckItem = trimmed.startsWith("☑") || trimmed.startsWith("☐")
+                                        if (isCheckItem) {
+                                            val checked = trimmed.startsWith("☑")
+                                            val cleanLine = trimmed.removePrefix("☑").removePrefix("☐").trimStart()
+                                            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                                                Checkbox(
+                                                    checked = checked,
+                                                    onCheckedChange = { isNow ->
+                                                        lines[idx] = (if (isNow) "☑ " else "☐ ") + cleanLine
+                                                        draftContent = lines.joinToString("\n")
+                                                    }
+                                                )
+                                                OutlinedTextField(
+                                                    value = cleanLine,
+                                                    onValueChange = { v ->
+                                                        lines[idx] = (if (checked) "☑ " else "☐ ") + v
+                                                        draftContent = lines.joinToString("\n")
+                                                    },
+                                                    textStyle = MaterialTheme.typography.bodyMedium.copy(
+                                                        color = if (checked) mutedOnBg else onBgColor,
+                                                        textDecoration = if (checked) TextDecoration.LineThrough else TextDecoration.None
+                                                    ),
+                                                    singleLine = true,
+                                                    colors = OutlinedTextFieldDefaults.colors(
+                                                        focusedBorderColor = Color.Transparent,
+                                                        unfocusedBorderColor = Color.Transparent
+                                                    ),
+                                                    modifier = Modifier.weight(1f)
+                                                )
+                                                if (lines.size > 1) {
+                                                    IconButton(onClick = {
+                                                        lines.removeAt(idx)
+                                                        draftContent = lines.joinToString("\n")
+                                                    }, modifier = Modifier.size(28.dp)) {
+                                                        Icon(Icons.Default.Close, contentDescription = "حذف سطر", tint = mutedOnBg, modifier = Modifier.size(15.dp))
+                                                    }
                                                 }
-                                            )
-                                            OutlinedTextField(
-                                                value = cleanLine,
-                                                onValueChange = { v ->
-                                                    lines[idx] = (if (checked) "☑ " else "☐ ") + v
-                                                    draftContent = lines.joinToString("\n")
-                                                },
-                                                textStyle = MaterialTheme.typography.bodyMedium.copy(
-                                                    color = if (checked) mutedOnBg else onBgColor,
-                                                    textDecoration = if (checked) TextDecoration.LineThrough else TextDecoration.None
-                                                ),
-                                                singleLine = true,
-                                                colors = OutlinedTextFieldDefaults.colors(
-                                                    focusedBorderColor = Color.Transparent,
-                                                    unfocusedBorderColor = Color.Transparent
-                                                ),
-                                                modifier = Modifier.weight(1f)
-                                            )
-                                            if (lines.size > 1) {
-                                                IconButton(onClick = {
-                                                    lines.removeAt(idx)
-                                                    draftContent = lines.joinToString("\n")
-                                                }, modifier = Modifier.size(28.dp)) {
-                                                    Icon(Icons.Default.Close, contentDescription = "حذف سطر", tint = mutedOnBg, modifier = Modifier.size(15.dp))
+                                            }
+                                        } else {
+                                            Row(verticalAlignment = Alignment.Top, modifier = Modifier.fillMaxWidth()) {
+                                                OutlinedTextField(
+                                                    value = line,
+                                                    onValueChange = { v ->
+                                                        lines[idx] = v
+                                                        draftContent = lines.joinToString("\n")
+                                                    },
+                                                    placeholder = { Text("متن یادداشت...", color = mutedOnBg) },
+                                                    textStyle = MaterialTheme.typography.bodyMedium.copy(
+                                                        color = onBgColor,
+                                                        lineHeight = 24.sp
+                                                    ),
+                                                    colors = OutlinedTextFieldDefaults.colors(
+                                                        focusedBorderColor = Color.Transparent,
+                                                        unfocusedBorderColor = Color.Transparent
+                                                    ),
+                                                    modifier = Modifier.weight(1f)
+                                                )
+                                                if (lines.size > 1) {
+                                                    IconButton(onClick = {
+                                                        lines.removeAt(idx)
+                                                        draftContent = lines.joinToString("\n")
+                                                    }, modifier = Modifier.size(28.dp)) {
+                                                        Icon(Icons.Default.Close, contentDescription = "حذف سطر", tint = mutedOnBg, modifier = Modifier.size(15.dp))
+                                                    }
                                                 }
                                             }
                                         }
                                     }
-                                    TextButton(onClick = {
-                                        draftContent = if (draftContent.isBlank()) "☐ " else "$draftContent\n☐ "
-                                    }) {
-                                        Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
-                                        Spacer(modifier = Modifier.width(4.dp))
-                                        Text("افزودن مورد جدید")
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        TextButton(onClick = {
+                                            draftContent = if (draftContent.isBlank()) "☐ " else "$draftContent\n☐ "
+                                        }) {
+                                            Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                                            Spacer(modifier = Modifier.width(4.dp))
+                                            Text("مورد چک‌لیست")
+                                        }
+                                        TextButton(onClick = {
+                                            draftContent = if (draftContent.isBlank()) "" else "$draftContent\n"
+                                        }) {
+                                            Icon(Icons.Default.Edit, contentDescription = null, modifier = Modifier.size(15.dp))
+                                            Spacer(modifier = Modifier.width(4.dp))
+                                            Text("خط متن")
+                                        }
                                     }
                                 }
                             } else {

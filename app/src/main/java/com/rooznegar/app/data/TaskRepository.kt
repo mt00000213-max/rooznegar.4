@@ -965,6 +965,7 @@ class TaskRepository(private val context: Context) {
             put("surfaceWarmth", s.surfaceWarmth.name)
             put("headerBgPreset", s.headerBgPreset)
             put("headerBgScrimAlpha", s.headerBgScrimAlpha.toDouble())
+            put("headerTextContrastMode", s.headerTextContrastMode)
                 put("headerBgAnimation", s.headerBgAnimation)
             put("appLockEnabled", s.appLockEnabled)
             put("appLockPin", s.appLockPin)
