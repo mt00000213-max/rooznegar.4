@@ -256,7 +256,7 @@ fun TodayScreen(
             }
         }
 
-        item {
+        item(key = "hero_header") {
             val ctx = LocalContext.current
             val progressTarget = if (totalCount == 0) 0f else completedCount.toFloat() / totalCount
             val animProgress by animateFloatAsState(targetValue = progressTarget, animationSpec = tween(420), label = "heroRing")

@@ -172,13 +172,10 @@ val GulzarFamily = FontFamily(
 
 
 val DoranFamily = FontFamily(
-    Font(R.font.doran_thin, FontWeight.Thin),
-    Font(R.font.doran_light, FontWeight.Light),
     Font(R.font.doran_regular, FontWeight.Normal),
-    Font(R.font.doran_medium, FontWeight.Medium),
-    Font(R.font.doran_extrabold, FontWeight.SemiBold),
-    Font(R.font.doran_extrabold, FontWeight.Bold),
-    Font(R.font.doran_extrabold, FontWeight.ExtraBold)
+    Font(R.font.doran_regular, FontWeight.Medium),
+    Font(R.font.doran_regular, FontWeight.SemiBold),
+    Font(R.font.doran_regular, FontWeight.Bold)
 )
 
 val HastiFamily = FontFamily(
@@ -189,11 +186,10 @@ val HastiFamily = FontFamily(
 )
 
 val IbmPlexFamily = FontFamily(
-    Font(R.font.ibm_plex_thin, FontWeight.Thin),
     Font(R.font.ibm_plex_regular, FontWeight.Normal),
-    Font(R.font.ibm_plex_medium, FontWeight.Medium),
-    Font(R.font.ibm_plex_semibold, FontWeight.SemiBold),
-    Font(R.font.ibm_plex_semibold, FontWeight.Bold)
+    Font(R.font.ibm_plex_regular, FontWeight.Medium),
+    Font(R.font.ibm_plex_regular, FontWeight.SemiBold),
+    Font(R.font.ibm_plex_regular, FontWeight.Bold)
 )
 
 fun fontFamilyForStyle(fontStyle: AppFontStyle): FontFamily = when (fontStyle) {
@@ -322,18 +318,37 @@ fun RoozNegarTheme(
             SurfaceWarmth.NEUTRAL -> Color(0xFF30343C)
             SurfaceWarmth.COOL -> Color(0xFF27303D)
         }
+        val darkPrimaryContainer = Color(
+            red = surf.red * 0.78f + primaryColor.red * 0.22f,
+            green = surf.green * 0.78f + primaryColor.green * 0.22f,
+            blue = surf.blue * 0.78f + primaryColor.blue * 0.22f,
+            alpha = 1f
+        )
+        val darkOnSurfVar = when (surfaceWarmth) {
+            SurfaceWarmth.WARM -> Color(0xFFBEB2A6)
+            SurfaceWarmth.NEUTRAL -> Color(0xFFB5B9C0)
+            SurfaceWarmth.COOL -> Color(0xFFABB7C6)
+        }
         darkColorScheme(
             primary = if (isCharcoal) Color(0xFFEBE4DC) else accentColor,
-            onPrimary = if (isCharcoal) Color(0xFF1A1613) else Color(0xFF161310),
-            primaryContainer = if (isCharcoal) surfVar else primaryColor.copy(alpha = 0.28f),
+            onPrimary = if (isCharcoal) Color(0xFF1A1613) else Color(0xFF12100E),
+            primaryContainer = if (isCharcoal) surfVar else darkPrimaryContainer,
             onPrimaryContainer = if (isCharcoal) onSurf else accentColor,
             secondary = if (isCharcoal) Color(0xFFB5ABA1) else accentColor,
+            onSecondary = Color(0xFF12100E),
             background = bg,
+            onBackground = onSurf,
             surface = surf,
             onSurface = onSurf,
             surfaceVariant = surfVar,
-            onSurfaceVariant = Color(0xFFACA39A),
-            outline = outlineCol
+            onSurfaceVariant = darkOnSurfVar,
+            surfaceContainerLowest = bg,
+            surfaceContainerLow = bg,
+            surfaceContainer = surf,
+            surfaceContainerHigh = surfVar,
+            surfaceContainerHighest = surfVar,
+            outline = outlineCol,
+            outlineVariant = outlineCol.copy(alpha = 0.65f)
         )
     } else {
         val bg = when (surfaceWarmth) {

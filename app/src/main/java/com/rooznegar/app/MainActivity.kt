@@ -60,6 +60,7 @@ import com.rooznegar.app.model.ThemeMode
 import com.rooznegar.app.ui.theme.RoozNegarTheme
 import com.rooznegar.app.widget.RoozNegarWidgetProvider
 import com.rooznegar.app.ui.components.SleepRoutineDialog
+import com.rooznegar.app.ui.components.WhatsNewDialog
 import com.rooznegar.app.ui.components.FirstLaunchOnboardingDialog
 import com.rooznegar.app.model.CovenantType
 import com.rooznegar.app.model.CovenantPeriodType
@@ -741,6 +742,28 @@ fun RoozNegarApp(
                 }
                 repository.addOrUpdateCovenant(finalCov)
                 sleepPendingCovenant = null
+            }
+        )
+    }
+
+
+    val currentAppVersionCode = remember(context) {
+        try {
+            val pi = context.packageManager.getPackageInfo(context.packageName, 0)
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) pi.longVersionCode.toInt()
+            else @Suppress("DEPRECATION") pi.versionCode
+        } catch (_: Exception) { 1 }
+    }
+    val currentAppVersionName = remember(context) {
+        try {
+            context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "12.0"
+        } catch (_: Exception) { "12.0" }
+    }
+    if (settings.onboardingCompleted && settings.lastSeenVersionCode < currentAppVersionCode) {
+        WhatsNewDialog(
+            versionName = currentAppVersionName,
+            onDismiss = {
+                repository.updateSettings(settings.copy(lastSeenVersionCode = currentAppVersionCode))
             }
         )
     }
