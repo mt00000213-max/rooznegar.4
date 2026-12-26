@@ -165,7 +165,23 @@ enum class AppThemePalette(val labelFa: String, val primaryHex: Long, val accent
     ESPRESSO("قهوه تلخ", 0xFF451A03, 0xFF92400E),
     SAND_STONE("شنی و سنگی", 0xFF78716C, 0xFFA8A29E),
     STORM_GREY("خاکستری بارانی", 0xFF334155, 0xFF64748B),
-    DEEP_CYPRESS("سرو کهن", 0xFF14532D, 0xFF16A34A)
+    DEEP_CYPRESS("سرو کهن", 0xFF14532D, 0xFF16A34A),
+    CORAL_SUN("مرجان آفتابی", 0xFFE11D48, 0xFFFB7185),
+    MATCHA("ماچا تازه", 0xFF65A30D, 0xFFA3E635),
+    HONEY("عسل طبیعی", 0xFFD97706, 0xFFFBBF24),
+    CLAY("سفال گرم", 0xFF9A3412, 0xFFEA580C),
+    MAGENTA("سرخابی", 0xFFC026D3, 0xFFE879F9),
+    BERRY("توت‌فرنگی", 0xFFBE185D, 0xFFF472B6),
+    AQUA("آبی آبزی", 0xFF0891B2, 0xFF67E8F9),
+    ROYAL_BLUE("آبی لاجوردی", 0xFF1E40AF, 0xFF3B82F6),
+    DENIM("جین کلاسیک", 0xFF334155, 0xFF60A5FA),
+    PINE("کاج کوهستانی", 0xFF115E59, 0xFF2DD4BF),
+    PISTACHIO("پسته ملایم", 0xFF4D7C0F, 0xFF84CC16),
+    COFFEE("کافه لاته", 0xFF78350F, 0xFFD97706),
+    WINE("عنابی", 0xFF881337, 0xFFE11D48),
+    SLATE_MIST("مه خاکستری", 0xFF475569, 0xFF94A3B8),
+    OBSIDIAN("سنگ سیاه", 0xFF18181B, 0xFF71717A),
+    PEARL_TEAL("مروارید فیروزه", 0xFF0F766E, 0xFF5EEAD4)
 }
 
 enum class AppFontStyle(val labelFa: String, val descFa: String) {
@@ -192,7 +208,10 @@ enum class AppFontStyle(val labelFa: String, val descFa: String) {
     MARKAZI("مرکزی", "تیتر و مطبوعاتی"),
     REEM_KUFI("ریم کوفی", "هندسی و مدرن"),
     HARMATTAN("هارماتان", "خودکاری و ساده"),
-    GULZAR("گلزار", "نستعلیق ساده")
+    GULZAR("گلزار", "نستعلیق ساده"),
+    DORAN("دوران", "مدرن و حرفه‌ای"),
+    HASTI("هستی", "ضخیم و شاخص"),
+    IBM_PLEX("آی‌بی‌ام پلکس", "فنی، دقیق و مدرن")
 }
 
 enum class CardVisualStyle(val labelFa: String) {

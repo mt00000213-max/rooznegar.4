@@ -633,7 +633,7 @@ fun SettingsDialog(
                                 } // end today order accordion
 
                                 CollapsibleSettingGroup(
-                                    title = "پالت‌های رنگی (۳۲ رنگ)",
+                                    title = "پالت‌های رنگی (۴۸ رنگ)",
                                     summary = settings.themePalette.labelFa,
                                     swatchColor = Color(settings.themePalette.primaryHex)
                                 ) {

@@ -316,41 +316,45 @@ fun TodayScreen(
             val customBitmap = remember(headerBgPreset) {
                 if (headerBgPreset == "CUSTOM") {
                     val f = File(ctx.filesDir, "header_bg.jpg")
-                    if (f.exists()) try { BitmapFactory.decodeFile(f.absolutePath)?.asImageBitmap() } catch (_: Exception) { null } else null
+                    if (f.exists()) try {
+                        val opts = BitmapFactory.Options().apply { inSampleSize = 2 }
+                        BitmapFactory.decodeFile(f.absolutePath, opts)?.asImageBitmap()
+                    } catch (_: Exception) { null } else null
                 } else null
             }
             val hasPhoto = builtInRes != 0 || customBitmap != null
-            val headerLuminance = remember(headerBgPreset, customBitmap, builtInRes) {
-                val bmp: android.graphics.Bitmap? = try {
-                    when {
-                        headerBgPreset == "CUSTOM" -> {
-                            val f = File(ctx.filesDir, "header_bg.jpg")
-                            if (f.exists()) BitmapFactory.decodeFile(f.absolutePath) else null
+            val headerLuminance = remember(headerBgPreset, builtInRes) {
+                if (!hasPhoto) 0.25f else {
+                    val opts = BitmapFactory.Options().apply { inSampleSize = 32 }
+                    val bmp: android.graphics.Bitmap? = try {
+                        when {
+                            headerBgPreset == "CUSTOM" -> {
+                                val f = File(ctx.filesDir, "header_bg.jpg")
+                                if (f.exists()) BitmapFactory.decodeFile(f.absolutePath, opts) else null
+                            }
+                            builtInRes != 0 -> BitmapFactory.decodeResource(ctx.resources, builtInRes, opts)
+                            else -> null
                         }
-                        builtInRes != 0 -> BitmapFactory.decodeResource(ctx.resources, builtInRes)
-                        else -> null
-                    }
-                } catch (_: Exception) { null }
-                if (bmp == null) 0.25f else {
-                    val stepX = (bmp.width / 12).coerceAtLeast(1)
-                    val stepY = (bmp.height / 8).coerceAtLeast(1)
-                    var sum = 0.0
-                    var cnt = 0
-                    var y = 0
-                    while (y < bmp.height) {
-                        var x = 0
-                        while (x < bmp.width) {
-                            val c = bmp.getPixel(x, y)
-                            val r = android.graphics.Color.red(c) / 255.0
-                            val g = android.graphics.Color.green(c) / 255.0
-                            val b = android.graphics.Color.blue(c) / 255.0
-                            sum += 0.299 * r + 0.587 * g + 0.114 * b
-                            cnt++
-                            x += stepX
+                    } catch (_: Exception) { null }
+                    if (bmp == null) 0.25f else {
+                        val stepX = (bmp.width / 8).coerceAtLeast(1)
+                        val stepY = (bmp.height / 6).coerceAtLeast(1)
+                        var sum = 0.0
+                        var cnt = 0
+                        var y = 0
+                        while (y < bmp.height) {
+                            var x = 0
+                            while (x < bmp.width) {
+                                val c = bmp.getPixel(x, y)
+                                sum += 0.299 * android.graphics.Color.red(c) + 0.587 * android.graphics.Color.green(c) + 0.114 * android.graphics.Color.blue(c)
+                                cnt++
+                                x += stepX
+                            }
+                            y += stepY
                         }
-                        y += stepY
+                        bmp.recycle()
+                        if (cnt > 0) (sum / (cnt * 255.0)).toFloat() else 0.25f
                     }
-                    if (cnt > 0) (sum / cnt).toFloat() else 0.25f
                 }
             }
             val useDarkHeaderText = when (headerTextContrastMode) {

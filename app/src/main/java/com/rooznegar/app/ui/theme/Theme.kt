@@ -170,6 +170,32 @@ val GulzarFamily = FontFamily(
     Font(R.font.gulzar_regular, FontWeight.Bold)
 )
 
+
+val DoranFamily = FontFamily(
+    Font(R.font.doran_thin, FontWeight.Thin),
+    Font(R.font.doran_light, FontWeight.Light),
+    Font(R.font.doran_regular, FontWeight.Normal),
+    Font(R.font.doran_medium, FontWeight.Medium),
+    Font(R.font.doran_extrabold, FontWeight.SemiBold),
+    Font(R.font.doran_extrabold, FontWeight.Bold),
+    Font(R.font.doran_extrabold, FontWeight.ExtraBold)
+)
+
+val HastiFamily = FontFamily(
+    Font(R.font.hasti_heavy, FontWeight.Normal),
+    Font(R.font.hasti_heavy, FontWeight.Medium),
+    Font(R.font.hasti_heavy, FontWeight.SemiBold),
+    Font(R.font.hasti_heavy, FontWeight.Bold)
+)
+
+val IbmPlexFamily = FontFamily(
+    Font(R.font.ibm_plex_thin, FontWeight.Thin),
+    Font(R.font.ibm_plex_regular, FontWeight.Normal),
+    Font(R.font.ibm_plex_medium, FontWeight.Medium),
+    Font(R.font.ibm_plex_semibold, FontWeight.SemiBold),
+    Font(R.font.ibm_plex_semibold, FontWeight.Bold)
+)
+
 fun fontFamilyForStyle(fontStyle: AppFontStyle): FontFamily = when (fontStyle) {
     AppFontStyle.VAZIRMATN -> VazirmatnFamily
     AppFontStyle.ESTEDAD -> EstedadFamily
@@ -195,6 +221,9 @@ fun fontFamilyForStyle(fontStyle: AppFontStyle): FontFamily = when (fontStyle) {
     AppFontStyle.REEM_KUFI -> ReemKufiFamily
     AppFontStyle.HARMATTAN -> HarmattanFamily
     AppFontStyle.GULZAR -> GulzarFamily
+    AppFontStyle.DORAN -> DoranFamily
+    AppFontStyle.HASTI -> HastiFamily
+    AppFontStyle.IBM_PLEX -> IbmPlexFamily
 }
 
 @Composable
