@@ -1997,6 +1997,7 @@ fun AddEditCovenantDialog(
     existingLinkedTask: TaskItem?,
     labels: List<TaskLabel>,
     onCreateLabel: (String, Long) -> TaskLabel,
+    showAddToDailyTasksOption: Boolean = true,
     onDismiss: () -> Unit,
     onSave: (CovenantItem, TaskItem?) -> Unit
 ) {
@@ -2201,12 +2202,14 @@ fun AddEditCovenantDialog(
                         Switch(checked = isPinned, onCheckedChange = { isPinned = it })
                     }
 
-                    HorizontalDivider()
-                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                        Checkbox(checked = addToDailyTasks, onCheckedChange = { addToDailyTasks = it })
-                        Text("افزودن به کارهای روزانه", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-                        if (addToDailyTasks) {
-                            TextButton(onClick = { showDailyTaskEditor = true }) { Text("جزئیات کار") }
+                    if (showAddToDailyTasksOption) {
+                        HorizontalDivider()
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                            Checkbox(checked = addToDailyTasks, onCheckedChange = { addToDailyTasks = it })
+                            Text("افزودن به کارهای روزانه", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                            if (addToDailyTasks) {
+                                TextButton(onClick = { showDailyTaskEditor = true }) { Text("جزئیات کار") }
+                            }
                         }
                     }
 

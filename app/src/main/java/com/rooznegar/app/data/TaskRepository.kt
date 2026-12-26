@@ -1245,7 +1245,7 @@ class TaskRepository(private val context: Context) {
                     closedDates = buildSet {
                         s.optJSONArray("closedDates")?.let { arr -> for (i in 0 until arr.length()) add(arr.getString(i)) }
                     },
-                    hasSeenOnboarding = s.optBoolean("hasSeenOnboarding", false),
+                    hasSeenOnboarding = s.optBoolean("hasSeenOnboarding", true),
                     lastSeenVersionCode = s.optInt("lastSeenVersionCode", 0),
                     prayerCityId = s.optString("prayerCityId", "tehran"),
                     prayerNotifEnabled = s.optBoolean("prayerNotifEnabled", false),

@@ -61,6 +61,10 @@ fun AddEditTaskDialog(
     var selectedLabelId by remember { mutableStateOf(existingTask?.labelId) }
     var selectedPriority by remember { mutableStateOf(existingTask?.priority ?: TaskPriority.NORMAL) }
     var repeatType by remember { mutableStateOf(existingTask?.repeatType ?: RepeatType.NONE) }
+    var endDate by remember { mutableStateOf(existingTask?.endDateKey?.let { CalendarDate.fromKey(it) }) }
+    var showEndDatePicker by remember { mutableStateOf(false) }
+    var countOnlyScheduledDays by remember { mutableStateOf(false) }
+    var selectedDurationCount by remember { mutableStateOf<Int?>(null) }
     var selectedDays by remember {
         mutableStateOf(
             existingTask?.repeatDaysOfWeek?.takeIf { it.isNotEmpty() }
@@ -195,6 +199,7 @@ fun AddEditTaskDialog(
                                 title = title.trim(), note = note.trim(), labelId = selectedLabelId,
                                 startDateKey = taskDate.toKey(),
                                 priority = selectedPriority, repeatType = repeatType,
+                                endDateKey = if (repeatType == RepeatType.NONE) null else endDate?.toKey(),
                                 repeatDaysOfWeek = if (repeatType == RepeatType.WEEKLY) selectedDays else emptySet(),
                                 reminderEnabled = reminderEnabled, reminderHour = reminderHour, reminderMinute = reminderMinute
                             )
@@ -314,6 +319,168 @@ fun AddEditTaskDialog(
                     }
                 }
 
+                if (repeatType != RepeatType.NONE) {
+                    val computeEndDate: (Int, Boolean) -> CalendarDate = { count, onlyScheduled ->
+                        if (!onlyScheduled || repeatType == RepeatType.DAILY) {
+                            TripleCalendar.addDays(taskDate, (count - 1).coerceAtLeast(0))
+                        } else {
+                            var found = 0
+                            var cur = taskDate
+                            var guard = 0
+                            val maxGuard = (count * 40).coerceAtLeast(1800)
+                            while (guard < maxGuard) {
+                                val isDue = when (repeatType) {
+                                    RepeatType.WEEKLY -> selectedDays.contains(TripleCalendar.getTripleInfo(cur).dayOfWeekIndex)
+                                    RepeatType.MONTHLY -> cur.day == taskDate.day.coerceAtMost(TripleCalendar.jalaliMonthLength(cur.year, cur.month))
+                                    else -> true
+                                }
+                                if (isDue) {
+                                    found++
+                                    if (found >= count) break
+                                }
+                                cur = TripleCalendar.addDays(cur, 1)
+                                guard++
+                            }
+                            cur
+                        }
+                    }
+
+                    Text("غایت و آمد (پایان تکرار):", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                    if (repeatType != RepeatType.DAILY) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            FilterChip(
+                                selected = !countOnlyScheduledDays,
+                                onClick = {
+                                    countOnlyScheduledDays = false
+                                    selectedDurationCount?.let { endDate = computeEndDate(it, false) }
+                                },
+                                label = { Text("با احتساب همه روزها", fontSize = 10.5.sp) }
+                            )
+                            FilterChip(
+                                selected = countOnlyScheduledDays,
+                                onClick = {
+                                    countOnlyScheduledDays = true
+                                    selectedDurationCount?.let { endDate = computeEndDate(it, true) }
+                                },
+                                label = { Text("بدون احتساب روزهای غیرکاری", fontSize = 10.5.sp) }
+                            )
+                        }
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        FilterChip(
+                            selected = endDate == null,
+                            onClick = { endDate = null; selectedDurationCount = null; showEndDatePicker = false },
+                            label = { Text("بدون پایان", fontSize = 11.sp) }
+                        )
+                        val unitLabel = if (countOnlyScheduledDays && repeatType != RepeatType.DAILY) "نوبت" else "روز"
+                        listOf(7, 14, 30, 40).forEach { count ->
+                            val target = computeEndDate(count, countOnlyScheduledDays)
+                            FilterChip(
+                                selected = selectedDurationCount == count || (selectedDurationCount == null && endDate == target),
+                                onClick = {
+                                    selectedDurationCount = count
+                                    endDate = target
+                                    showEndDatePicker = false
+                                },
+                                label = { Text("${TripleCalendar.toPersianDigits(count)} $unitLabel", fontSize = 11.sp) }
+                            )
+                        }
+                        FilterChip(
+                            selected = showEndDatePicker,
+                            onClick = { showEndDatePicker = !showEndDatePicker },
+                            label = { Text("انتخاب تاریخ", fontSize = 11.sp) }
+                        )
+                    }
+                    if (endDate != null) {
+                        val modeHint = when {
+                            repeatType == RepeatType.DAILY -> ""
+                            selectedDurationCount != null && countOnlyScheduledDays -> " (${TripleCalendar.toPersianDigits(selectedDurationCount!!)} نوبت تعریف‌شده)"
+                            selectedDurationCount != null -> " (با احتساب همه روزها)"
+                            else -> ""
+                        }
+                        Text(
+                            "پایان تکرار: ${TripleCalendar.formatJalaliFull(endDate!!)}$modeHint",
+                            fontSize = 11.5.sp,
+                            color = MaterialTheme.colorScheme.primary,
+                            fontWeight = FontWeight.Medium
+                        )
+                    }
+                    if (showEndDatePicker) {
+                        val initEnd = endDate ?: taskDate
+                        var eYear by remember(initEnd) { mutableIntStateOf(initEnd.year) }
+                        var eMonth by remember(initEnd) { mutableIntStateOf(initEnd.month) }
+                        val eDays = TripleCalendar.jalaliMonthLength(eYear, eMonth)
+                        val eFirstDow = TripleCalendar.getTripleInfo(CalendarDate(eYear, eMonth, 1)).dayOfWeekIndex
+                        val eRows = (eFirstDow + eDays + 6) / 7
+                        val startJdn = TripleCalendar.jalaliToJdn(taskDate.year, taskDate.month, taskDate.day)
+                        Column(
+                            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)).padding(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                IconButton(onClick = { if (eMonth == 1) { eMonth = 12; eYear -= 1 } else eMonth -= 1 }, modifier = Modifier.size(28.dp)) {
+                                    Icon(Icons.Default.ChevronRight, contentDescription = "ماه قبل")
+                                }
+                                Text("${TripleCalendar.jalaliMonths[eMonth - 1]} ${TripleCalendar.toPersianDigits(eYear)}", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                IconButton(onClick = { if (eMonth == 12) { eMonth = 1; eYear += 1 } else eMonth += 1 }, modifier = Modifier.size(28.dp)) {
+                                    Icon(Icons.Default.ChevronLeft, contentDescription = "ماه بعد")
+                                }
+                            }
+                            Row(modifier = Modifier.fillMaxWidth()) {
+                                TripleCalendar.weekDaysShort.forEach { w ->
+                                    Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                                        Text(w, fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                }
+                            }
+                            for (r in 0 until eRows) {
+                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    for (c in 0 until 7) {
+                                        val dayN = r * 7 + c - eFirstDow + 1
+                                        if (dayN in 1..eDays) {
+                                            val cd = CalendarDate(eYear, eMonth, dayN)
+                                            val cdJdn = TripleCalendar.jalaliToJdn(cd.year, cd.month, cd.day)
+                                            val isValid = cdJdn >= startJdn
+                                            val isSel = cd == endDate
+                                            Box(
+                                                modifier = Modifier
+                                                    .weight(1f)
+                                                    .height(28.dp)
+                                                    .clip(RoundedCornerShape(7.dp))
+                                                    .background(if (isSel) MaterialTheme.colorScheme.primary else Color.Transparent)
+                                                    .clickable(enabled = isValid) {
+                                                        endDate = cd
+                                                        selectedDurationCount = null
+                                                        showEndDatePicker = false
+                                                    },
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                Text(
+                                                    TripleCalendar.toPersianDigits(dayN),
+                                                    fontSize = 11.sp,
+                                                    color = when {
+                                                        isSel -> Color.White
+                                                        !isValid -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f)
+                                                        else -> MaterialTheme.colorScheme.onSurface
+                                                    }
+                                                )
+                                            }
+                                        } else {
+                                            Spacer(modifier = Modifier.weight(1f).height(28.dp))
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -348,6 +515,7 @@ fun AddEditTaskDialog(
                         title = title.trim(), note = note.trim(), labelId = selectedLabelId,
                         startDateKey = taskDate.toKey(),
                         priority = selectedPriority, repeatType = repeatType,
+                        endDateKey = if (repeatType == RepeatType.NONE) null else endDate?.toKey(),
                         repeatDaysOfWeek = if (repeatType == RepeatType.WEEKLY) selectedDays else emptySet(),
                         reminderEnabled = reminderEnabled, reminderHour = reminderHour, reminderMinute = reminderMinute
                     )

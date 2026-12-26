@@ -54,7 +54,7 @@ object WidgetConfigStore {
             .putString("def_accent", cfg.accentColorHex)
             .putString("def_text", cfg.textColorHex)
             .putBoolean("def_sub", cfg.showSubtitle)
-            .apply()
+            .commit()
     }
 
     fun applyCommon(

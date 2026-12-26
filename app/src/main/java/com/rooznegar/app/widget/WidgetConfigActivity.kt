@@ -29,6 +29,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.rooznegar.app.data.TaskRepository
 import com.rooznegar.app.ui.theme.RoozNegarTheme
+import com.rooznegar.app.model.ThemeMode
+import androidx.compose.foundation.isSystemInDarkTheme
 
 class WidgetConfigActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -46,7 +48,7 @@ class WidgetConfigActivity : ComponentActivity() {
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
                 RoozNegarTheme(
                     palette = settings.themePalette,
-                    darkMode = settings.darkMode,
+                    darkMode = when (settings.themeMode) { ThemeMode.LIGHT -> false; ThemeMode.DARK -> true; ThemeMode.SYSTEM -> isSystemInDarkTheme() },
                     fontScale = settings.fontScale,
                     fontStyle = settings.fontStyle
                 ) {
@@ -75,7 +77,7 @@ class WidgetConfigActivity : ComponentActivity() {
 
                     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                         Column(
-                            modifier = Modifier.fillMaxSize().padding(18.dp),
+                            modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(18.dp),
                             verticalArrangement = Arrangement.SpaceBetween
                         ) {
                             Column(

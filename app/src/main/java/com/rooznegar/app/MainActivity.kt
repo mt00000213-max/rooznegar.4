@@ -747,6 +747,7 @@ fun RoozNegarApp(
 
     sleepPendingCovenant?.let { draftCov ->
         AddEditCovenantDialog(
+            showAddToDailyTasksOption = false,
             initialDate = today,
             existing = draftCov,
             existingLinkedTask = null,

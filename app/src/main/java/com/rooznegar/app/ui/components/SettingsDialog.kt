@@ -349,6 +349,7 @@ fun SettingsDialog(
                                         onDismiss = { showPresetsDialog = false }
                                     )
                                 }
+                                } // end header image accordion
 
                                 Text("حالت روشنایی", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
                                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -388,7 +389,6 @@ fun SettingsDialog(
                                         )
                                     }
                                 }
-                                } // end header image accordion
 
                                 val activeLayoutSummary = remember(settings.todaySectionOrder, settings.savedTodayLayouts) {
                                     val def = com.rooznegar.app.model.DEFAULT_TODAY_SECTION_ORDER
