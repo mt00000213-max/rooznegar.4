@@ -152,7 +152,9 @@ fun TodayScreen(
     val effectiveClosed = isTodayClosed || isPastAutoClosed
     val stripDates = remember(todayJdn) { (-3..3).map { TripleCalendar.jdnToJalali(todayJdn + it) } }
 
-    val triple = TripleCalendar.getTripleInfo(activeDate, hijriOffsetDays)
+    val ctx = LocalContext.current
+    val stripInfos = remember(stripDates, hijriOffsetDays) { stripDates.map { TripleCalendar.getTripleInfo(it, hijriOffsetDays) } }
+    val triple = remember(activeDate, hijriOffsetDays) { TripleCalendar.getTripleInfo(activeDate, hijriOffsetDays) }
     val todayOccasions = remember(triple.jalali, triple.hijri, triple.gregorian, showGlobalOccasions, showRevolutionOccasions) {
         PersianOccasions.getOccasions(triple.jalali, triple.hijri, triple.gregorian, showGlobalOccasions, showRevolutionOccasions)
     }
@@ -172,15 +174,101 @@ fun TodayScreen(
     }
     val nextPrayer = remember(prayerTimes, nowMinutes) { PrayerTimesCalculator.nextPrayer(prayerTimes, nowMinutes) }
 
-    val dueToday = tasks.filter { it.isDueOn(activeDate) }
-    val filtered = if (selectedLabelId == null) dueToday else dueToday.filter { it.labelId == selectedLabelId }
-    val sorted = filtered.sortedWith(
-        compareBy<TaskItem> { it.statusOn(todayKey) == TaskStatus.DONE }
-            .thenBy { it.priority.sortOrder }
-    )
+    val dueToday = remember(tasks, activeDate) { tasks.filter { it.isDueOn(activeDate) } }
+    val filtered = remember(dueToday, selectedLabelId) {
+        if (selectedLabelId == null) dueToday else dueToday.filter { it.labelId == selectedLabelId }
+    }
+    val sorted = remember(filtered, todayKey) {
+        filtered.sortedWith(
+            compareBy<TaskItem> { it.statusOn(todayKey) == TaskStatus.DONE }
+                .thenBy { it.priority.sortOrder }
+        )
+    }
 
-    val completedCount = dueToday.count { it.statusOn(todayKey) == TaskStatus.DONE }
+    val completedCount = remember(dueToday, todayKey) { dueToday.count { it.statusOn(todayKey) == TaskStatus.DONE } }
     val totalCount = dueToday.size
+
+    val builtInHeaderRes = remember(headerBgPreset) {
+        when (headerBgPreset) {
+            "N1" -> R.drawable.header_bg_n1
+            "N2" -> R.drawable.header_bg_n2
+            "N3" -> R.drawable.header_bg_n3
+            "N4" -> R.drawable.header_bg_n4
+            "N5" -> R.drawable.header_bg_n5
+            "N6" -> R.drawable.header_bg_n6
+            "N7" -> R.drawable.header_bg_n7
+            "N8" -> R.drawable.header_bg_n8
+            "N9" -> R.drawable.header_bg_n9
+            "N10" -> R.drawable.header_bg_n10
+            "U1" -> R.drawable.header_bg_u1
+            "U2" -> R.drawable.header_bg_u2
+            "U3" -> R.drawable.header_bg_u3
+            "U4" -> R.drawable.header_bg_u4
+            "U5" -> R.drawable.header_bg_u5
+            "U6" -> R.drawable.header_bg_u6
+            "U7" -> R.drawable.header_bg_u7
+            "A1" -> R.drawable.header_bg_a1
+            "A2" -> R.drawable.header_bg_a2
+            "A3" -> R.drawable.header_bg_a3
+            "A4" -> R.drawable.header_bg_a4
+            "A5" -> R.drawable.header_bg_a5
+            "A6" -> R.drawable.header_bg_a6
+            "A7" -> R.drawable.header_bg_a7
+            "A8" -> R.drawable.header_bg_a8
+            "A9" -> R.drawable.header_bg_a9
+            "A10" -> R.drawable.header_bg_a10
+            "MOUNTAINS" -> R.drawable.header_bg_mountains
+            "SAGE" -> R.drawable.header_bg_sage
+            "TWILIGHT" -> R.drawable.header_bg_twilight
+            "ARCH" -> R.drawable.header_bg_arch
+            "AMBER" -> R.drawable.header_bg_amber
+            else -> 0
+        }
+    }
+    val customHeaderBitmap = remember(headerBgPreset) {
+        if (headerBgPreset == "CUSTOM") {
+            val f = File(ctx.filesDir, "header_bg.jpg")
+            if (f.exists()) try {
+                val opts = BitmapFactory.Options().apply { inSampleSize = 2 }
+                BitmapFactory.decodeFile(f.absolutePath, opts)?.asImageBitmap()
+            } catch (_: Exception) { null } else null
+        } else null
+    }
+    val hasHeaderPhoto = builtInHeaderRes != 0 || customHeaderBitmap != null
+    val headerLuminance = remember(headerBgPreset, builtInHeaderRes, hasHeaderPhoto) {
+        if (!hasHeaderPhoto) 0.25f else {
+            val opts = BitmapFactory.Options().apply { inSampleSize = 32 }
+            val bmp: android.graphics.Bitmap? = try {
+                when {
+                    headerBgPreset == "CUSTOM" -> {
+                        val f = File(ctx.filesDir, "header_bg.jpg")
+                        if (f.exists()) BitmapFactory.decodeFile(f.absolutePath, opts) else null
+                    }
+                    builtInHeaderRes != 0 -> BitmapFactory.decodeResource(ctx.resources, builtInHeaderRes, opts)
+                    else -> null
+                }
+            } catch (_: Exception) { null }
+            if (bmp == null) 0.25f else {
+                val stepX = (bmp.width / 8).coerceAtLeast(1)
+                val stepY = (bmp.height / 6).coerceAtLeast(1)
+                var sum = 0.0
+                var cnt = 0
+                var y = 0
+                while (y < bmp.height) {
+                    var x = 0
+                    while (x < bmp.width) {
+                        val c = bmp.getPixel(x, y)
+                        sum += 0.299 * android.graphics.Color.red(c) + 0.587 * android.graphics.Color.green(c) + 0.114 * android.graphics.Color.blue(c)
+                        cnt++
+                        x += stepX
+                    }
+                    y += stepY
+                }
+                bmp.recycle()
+                if (cnt > 0) (sum / (cnt * 255.0)).toFloat() else 0.25f
+            }
+        }
+    }
 
     val headerModifier = if (headerGradient) {
         Modifier.fillMaxWidth().clip(RoundedCornerShape(cornerDp + 4.dp)).background(
@@ -257,7 +345,9 @@ fun TodayScreen(
         }
 
         item(key = "hero_header") {
-            val ctx = LocalContext.current
+            val builtInRes = builtInHeaderRes
+            val customBitmap = customHeaderBitmap
+            val hasPhoto = hasHeaderPhoto
             val progressTarget = if (totalCount == 0) 0f else completedCount.toFloat() / totalCount
             val animProgress by animateFloatAsState(targetValue = progressTarget, animationSpec = tween(420), label = "heroRing")
             val pct = (progressTarget * 100f).roundToInt()
@@ -277,86 +367,6 @@ fun TodayScreen(
             }
             val greeting = if (userName.isNotBlank()) "$greetingBase، ${userName.trim()}!" else "$greetingBase!"
             val remainingTasks = (totalCount - completedCount).coerceAtLeast(0)
-
-            val builtInRes = when (headerBgPreset) {
-                "N1" -> R.drawable.header_bg_n1
-                "N2" -> R.drawable.header_bg_n2
-                "N3" -> R.drawable.header_bg_n3
-                "N4" -> R.drawable.header_bg_n4
-                "N5" -> R.drawable.header_bg_n5
-                "N6" -> R.drawable.header_bg_n6
-                "N7" -> R.drawable.header_bg_n7
-                "N8" -> R.drawable.header_bg_n8
-                "N9" -> R.drawable.header_bg_n9
-                "N10" -> R.drawable.header_bg_n10
-                "U1" -> R.drawable.header_bg_u1
-                "U2" -> R.drawable.header_bg_u2
-                "U3" -> R.drawable.header_bg_u3
-                "U4" -> R.drawable.header_bg_u4
-                "U5" -> R.drawable.header_bg_u5
-                "U6" -> R.drawable.header_bg_u6
-                "U7" -> R.drawable.header_bg_u7
-                "A1" -> R.drawable.header_bg_a1
-                "A2" -> R.drawable.header_bg_a2
-                "A3" -> R.drawable.header_bg_a3
-                "A4" -> R.drawable.header_bg_a4
-                "A5" -> R.drawable.header_bg_a5
-                "A6" -> R.drawable.header_bg_a6
-                "A7" -> R.drawable.header_bg_a7
-                "A8" -> R.drawable.header_bg_a8
-                "A9" -> R.drawable.header_bg_a9
-                "A10" -> R.drawable.header_bg_a10
-                "MOUNTAINS" -> R.drawable.header_bg_mountains
-                "SAGE" -> R.drawable.header_bg_sage
-                "TWILIGHT" -> R.drawable.header_bg_twilight
-                "ARCH" -> R.drawable.header_bg_arch
-                "AMBER" -> R.drawable.header_bg_amber
-                else -> 0
-            }
-            val customBitmap = remember(headerBgPreset) {
-                if (headerBgPreset == "CUSTOM") {
-                    val f = File(ctx.filesDir, "header_bg.jpg")
-                    if (f.exists()) try {
-                        val opts = BitmapFactory.Options().apply { inSampleSize = 2 }
-                        BitmapFactory.decodeFile(f.absolutePath, opts)?.asImageBitmap()
-                    } catch (_: Exception) { null } else null
-                } else null
-            }
-            val hasPhoto = builtInRes != 0 || customBitmap != null
-            val headerLuminance = remember(headerBgPreset, builtInRes) {
-                if (!hasPhoto) 0.25f else {
-                    val opts = BitmapFactory.Options().apply { inSampleSize = 32 }
-                    val bmp: android.graphics.Bitmap? = try {
-                        when {
-                            headerBgPreset == "CUSTOM" -> {
-                                val f = File(ctx.filesDir, "header_bg.jpg")
-                                if (f.exists()) BitmapFactory.decodeFile(f.absolutePath, opts) else null
-                            }
-                            builtInRes != 0 -> BitmapFactory.decodeResource(ctx.resources, builtInRes, opts)
-                            else -> null
-                        }
-                    } catch (_: Exception) { null }
-                    if (bmp == null) 0.25f else {
-                        val stepX = (bmp.width / 8).coerceAtLeast(1)
-                        val stepY = (bmp.height / 6).coerceAtLeast(1)
-                        var sum = 0.0
-                        var cnt = 0
-                        var y = 0
-                        while (y < bmp.height) {
-                            var x = 0
-                            while (x < bmp.width) {
-                                val c = bmp.getPixel(x, y)
-                                sum += 0.299 * android.graphics.Color.red(c) + 0.587 * android.graphics.Color.green(c) + 0.114 * android.graphics.Color.blue(c)
-                                cnt++
-                                x += stepX
-                            }
-                            y += stepY
-                        }
-                        bmp.recycle()
-                        if (cnt > 0) (sum / (cnt * 255.0)).toFloat() else 0.25f
-                    }
-                }
-            }
             val useDarkHeaderText = when (headerTextContrastMode) {
                 "DARK_TEXT" -> true
                 "LIGHT_TEXT" -> false
@@ -367,9 +377,9 @@ fun TodayScreen(
                 useDarkHeaderText -> Color(0xFF1A1613)
                 else -> Color.White
             }
-            val fgSub = if (hasPhoto) Color.White.copy(alpha = 0.86f) else MaterialTheme.colorScheme.onSurfaceVariant
-            val ringCol = if (hasPhoto) Color.White else primaryCol
-            val ringTrack = if (hasPhoto) Color.White.copy(alpha = 0.28f) else primaryCol.copy(alpha = 0.14f)
+            val fgSub = if (hasPhoto) (if (useDarkHeaderText) Color(0xFF2B241E).copy(alpha = 0.85f) else Color.White.copy(alpha = 0.86f)) else MaterialTheme.colorScheme.onSurfaceVariant
+            val ringCol = if (hasPhoto) (if (useDarkHeaderText) Color(0xFF1A1613) else Color.White) else primaryCol
+            val ringTrack = if (hasPhoto) (if (useDarkHeaderText) Color(0xFF1A1613).copy(alpha = 0.22f) else Color.White.copy(alpha = 0.28f)) else primaryCol.copy(alpha = 0.14f)
 
             Surface(
                 shape = RoundedCornerShape(cornerDp + 2.dp),
@@ -379,69 +389,19 @@ fun TodayScreen(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Box(modifier = Modifier.fillMaxWidth().heightIn(min = if (hasPhoto) 204.dp else 0.dp)) {
-                    val animActive = false
-                    // Scene-specific subtle optical motion (no fake floating shapes)
-                    val isWindScene = headerBgPreset in setOf("U5", "U6", "A3", "A8")
-                    val isHorizonScene = headerBgPreset in setOf("U4", "U7", "A2", "A4", "A6", "A9", "MOUNTAINS", "SAGE")
-                    val isWarmLightScene = headerBgPreset in setOf("A5", "A7", "A10", "AMBER", "TWILIGHT")
-
-                    val kbTransition = rememberInfiniteTransition(label = "sceneMotion")
-                    val kbScale by kbTransition.animateFloat(
-                        initialValue = if (isHorizonScene) 1.03f else 1.01f,
-                        targetValue = if (isWindScene) 1.045f else 1.065f,
-                        animationSpec = infiniteRepeatable(
-                            tween(if (isWindScene) 11000 else 22000, easing = FastOutSlowInEasing),
-                            RepeatMode.Reverse
-                        ),
-                        label = "kbScale"
-                    )
-                    val kbTransX by kbTransition.animateFloat(
-                        initialValue = if (isHorizonScene) -14f else if (isWindScene) -5f else -6f,
-                        targetValue = if (isHorizonScene) 14f else if (isWindScene) 5f else 6f,
-                        animationSpec = infiniteRepeatable(
-                            tween(if (isHorizonScene) 28000 else if (isWindScene) 9500 else 24000, easing = FastOutSlowInEasing),
-                            RepeatMode.Reverse
-                        ),
-                        label = "kbTransX"
-                    )
-                    val kbTransY by kbTransition.animateFloat(
-                        initialValue = -3f,
-                        targetValue = 3f,
-                        animationSpec = infiniteRepeatable(
-                            tween(if (isWindScene) 13000 else 26000, easing = FastOutSlowInEasing),
-                            RepeatMode.Reverse
-                        ),
-                        label = "kbTransY"
-                    )
-                    val warmShimmer by kbTransition.animateFloat(
-                        initialValue = 0.0f,
-                        targetValue = if (isWarmLightScene) 0.11f else 0.0f,
-                        animationSpec = infiniteRepeatable(tween(4200, easing = FastOutSlowInEasing), RepeatMode.Reverse),
-                        label = "warmShimmer"
-                    )
-
-                    val imgMod = if (animActive) {
-                        Modifier.matchParentSize().graphicsLayer {
-                            scaleX = kbScale
-                            scaleY = kbScale
-                            translationX = kbTransX
-                            translationY = kbTransY
-                        }
-                    } else Modifier.matchParentSize()
-
                     if (customBitmap != null) {
                         Image(
                             bitmap = customBitmap,
                             contentDescription = null,
                             contentScale = ContentScale.Crop,
-                            modifier = imgMod
+                            modifier = Modifier.matchParentSize()
                         )
                     } else if (builtInRes != 0) {
                         Image(
                             painter = painterResource(builtInRes),
                             contentDescription = null,
                             contentScale = ContentScale.Crop,
-                            modifier = imgMod
+                            modifier = Modifier.matchParentSize()
                         )
                     }
                     if (hasPhoto) {
@@ -459,13 +419,6 @@ fun TodayScreen(
                                     )
                                 )
                         )
-                        if (animActive && isWarmLightScene) {
-                            Box(
-                                modifier = Modifier
-                                    .matchParentSize()
-                                    .background(Color(0xFFFFB76B).copy(alpha = warmShimmer))
-                            )
-                        }
                     }
 
                     Column(
@@ -703,7 +656,7 @@ fun TodayScreen(
                                 stripDates.forEachIndexed { idx, d ->
                                     val isCenterToday = idx == 3
                                     val isSelected = d == activeDate
-                                    val dInfo = TripleCalendar.getTripleInfo(d, hijriOffsetDays)
+                                    val dInfo = stripInfos[idx]
                                     val dowIdx = dInfo.dayOfWeekIndex.coerceIn(0, 6)
                                     val cellHeight = if (isCenterToday) 72.dp else if (isSelected) 58.dp else 46.dp
                                     val cellElevation = if (isCenterToday) 7.dp else if (isSelected) 4.dp else 0.dp

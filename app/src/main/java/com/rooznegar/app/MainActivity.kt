@@ -83,13 +83,14 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             val settings by repository.settings.collectAsState()
+            val effectiveDark = when (settings.themeMode) {
+                ThemeMode.LIGHT -> false
+                ThemeMode.DARK -> true
+                ThemeMode.SYSTEM -> isSystemInDarkTheme()
+            }
             RoozNegarTheme(
                 palette = settings.themePalette,
-                darkMode = when (settings.themeMode) {
-                    ThemeMode.LIGHT -> false
-                    ThemeMode.DARK -> true
-                    ThemeMode.SYSTEM -> isSystemInDarkTheme()
-                },
+                darkMode = effectiveDark,
                 fontScale = settings.fontScale,
                 fontStyle = settings.fontStyle,
                 cardCornerDp = settings.cardCornerDp,
@@ -98,7 +99,22 @@ class MainActivity : ComponentActivity() {
                 layoutDensity = settings.layoutDensity,
                 surfaceWarmth = settings.surfaceWarmth
             ) {
+                val currentBg = MaterialTheme.colorScheme.background
+                val bgInt = android.graphics.Color.argb(
+                    (currentBg.alpha * 255).toInt(),
+                    (currentBg.red * 255).toInt(),
+                    (currentBg.green * 255).toInt(),
+                    (currentBg.blue * 255).toInt()
+                )
+                SideEffect {
+                    window.statusBarColor = bgInt
+                    window.navigationBarColor = bgInt
+                    val ctrl = androidx.core.view.WindowCompat.getInsetsController(window, window.decorView)
+                    ctrl.isAppearanceLightStatusBars = !effectiveDark
+                    ctrl.isAppearanceLightNavigationBars = !effectiveDark
+                }
                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                    Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     RoozNegarApp(
                         repository = repository,
                         widgetAddDateKey = widgetAddDateState,
@@ -106,6 +122,7 @@ class MainActivity : ComponentActivity() {
                         openSleepFromAlarm = openSleepState,
                         onConsumeOpenSleep = { openSleepState = false }
                     )
+                    }
                 }
             }
         }
@@ -255,6 +272,8 @@ fun RoozNegarApp(
     }
 
     Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
+        contentColor = MaterialTheme.colorScheme.onBackground,
         floatingActionButton = {
             if (currentTab == 0 || currentTab == 1) {
                 Box {

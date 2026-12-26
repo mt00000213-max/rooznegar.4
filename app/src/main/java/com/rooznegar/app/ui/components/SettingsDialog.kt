@@ -664,8 +664,15 @@ fun SettingsDialog(
                                 SettingSwitchRow(
                                     title = "حالت تاریک (Dark Mode)",
                                     subtitle = "پس‌زمینه تیره و آرامش‌بخش برای شب",
-                                    checked = settings.darkMode,
-                                    onCheckedChange = { onUpdateSettings(settings.copy(darkMode = it)) }
+                                    checked = settings.themeMode == ThemeMode.DARK,
+                                    onCheckedChange = { isDark ->
+                                        onUpdateSettings(
+                                            settings.copy(
+                                                themeMode = if (isDark) ThemeMode.DARK else ThemeMode.LIGHT,
+                                                darkMode = isDark
+                                            )
+                                        )
+                                    }
                                 )
                                 HorizontalDivider(thickness = 0.6.dp, color = MaterialTheme.colorScheme.outline.copy(alpha = 0.45f))
 

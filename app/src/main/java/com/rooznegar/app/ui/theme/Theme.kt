@@ -351,26 +351,47 @@ val LocalSectionGapDp = compositionLocalOf { 12.dp }
 val LocalCardPadDp = compositionLocalOf { 14.dp }
 val LocalIsDarkTheme = compositionLocalOf { false }
 
+private fun opticalFontSizeMultiplier(fontStyle: AppFontStyle): Float = when (fontStyle) {
+    // Fonts with noticeably smaller Persian x-height/cap-height or taller vertical bounds
+    AppFontStyle.PARSA -> 1.18f
+    AppFontStyle.ON -> 1.16f
+    AppFontStyle.NOOR_NAZLI -> 1.14f
+    AppFontStyle.MIREMAD -> 1.14f
+    AppFontStyle.NASTALIQ, AppFontStyle.GULZAR -> 1.14f
+    AppFontStyle.IRNAZLI, AppFontStyle.B_NAZLI -> 1.10f
+    AppFontStyle.LATEEF, AppFontStyle.SCHEHERAZADE -> 1.12f
+    AppFontStyle.NOTO_SANS, AppFontStyle.NASKH, AppFontStyle.LITERARY_SERIF, AppFontStyle.AMIRI -> 1.08f
+    AppFontStyle.DORAN, AppFontStyle.NIAN, AppFontStyle.KARA, AppFontStyle.TOODEH -> 1.08f
+    AppFontStyle.MANSHOOR, AppFontStyle.RAY, AppFontStyle.ABAR -> 1.06f
+    AppFontStyle.HASTI -> 1.04f
+    AppFontStyle.IBM_PLEX, AppFontStyle.TANHA, AppFontStyle.GANDOM, AppFontStyle.PARASTOO, AppFontStyle.NAHID -> 1.05f
+    AppFontStyle.MARKAZI, AppFontStyle.REEM_KUFI, AppFontStyle.HARMATTAN -> 1.08f
+    else -> 1.0f
+}
+
 private fun scaledTypography(scale: Float, fontStyle: AppFontStyle): Typography {
     val family = fontFamilyForStyle(fontStyle)
+    val opt = opticalFontSizeMultiplier(fontStyle)
+    val s = (scale * opt).coerceIn(0.85f, 1.38f)
     val ls = if (fontStyle == AppFontStyle.AIRY_WIDE) 0.45.sp else 0.sp
     val lhMul = when (fontStyle) {
-        AppFontStyle.NASTALIQ -> 1.42f
-        AppFontStyle.AIRY_WIDE, AppFontStyle.LITERARY_SERIF, AppFontStyle.NASKH, AppFontStyle.AMIRI, AppFontStyle.SAMIM -> 1.16f
-        else -> 1.0f
+        AppFontStyle.NASTALIQ, AppFontStyle.GULZAR -> 1.42f
+        AppFontStyle.MIREMAD -> 1.28f
+        AppFontStyle.AIRY_WIDE, AppFontStyle.LITERARY_SERIF, AppFontStyle.NASKH, AppFontStyle.AMIRI, AppFontStyle.SAMIM, AppFontStyle.LATEEF, AppFontStyle.SCHEHERAZADE -> 1.16f
+        else -> 1.04f
     }
 
     return Typography(
-        headlineMedium = TextStyle(fontFamily = family, fontWeight = FontWeight.Bold, fontSize = (22f * scale).sp, lineHeight = (30f * scale * lhMul).sp, letterSpacing = ls),
-        titleLarge = TextStyle(fontFamily = family, fontWeight = FontWeight.Bold, fontSize = (18f * scale).sp, lineHeight = (26f * scale * lhMul).sp, letterSpacing = ls),
-        titleMedium = TextStyle(fontFamily = family, fontWeight = FontWeight.SemiBold, fontSize = (15f * scale).sp, lineHeight = (22f * scale * lhMul).sp, letterSpacing = ls),
-        titleSmall = TextStyle(fontFamily = family, fontWeight = FontWeight.SemiBold, fontSize = (13.5f * scale).sp, lineHeight = (19f * scale * lhMul).sp, letterSpacing = ls),
-        bodyLarge = TextStyle(fontFamily = family, fontWeight = FontWeight.Normal, fontSize = (15f * scale).sp, lineHeight = (23f * scale * lhMul).sp, letterSpacing = ls),
-        bodyMedium = TextStyle(fontFamily = family, fontWeight = FontWeight.Normal, fontSize = (13f * scale).sp, lineHeight = (20f * scale * lhMul).sp, letterSpacing = ls),
-        bodySmall = TextStyle(fontFamily = family, fontWeight = FontWeight.Normal, fontSize = (11.5f * scale).sp, lineHeight = (17f * scale * lhMul).sp, letterSpacing = ls),
-        labelLarge = TextStyle(fontFamily = family, fontWeight = FontWeight.Medium, fontSize = (13f * scale).sp, letterSpacing = ls),
-        labelMedium = TextStyle(fontFamily = family, fontWeight = FontWeight.Medium, fontSize = (11f * scale).sp, letterSpacing = ls),
-        labelSmall = TextStyle(fontFamily = family, fontWeight = FontWeight.Normal, fontSize = (10f * scale).sp, letterSpacing = ls)
+        headlineMedium = TextStyle(fontFamily = family, fontWeight = FontWeight.Bold, fontSize = (22f * s).sp, lineHeight = (30f * s * lhMul).sp, letterSpacing = ls),
+        titleLarge = TextStyle(fontFamily = family, fontWeight = FontWeight.Bold, fontSize = (18.5f * s).sp, lineHeight = (26.5f * s * lhMul).sp, letterSpacing = ls),
+        titleMedium = TextStyle(fontFamily = family, fontWeight = FontWeight.SemiBold, fontSize = (15.5f * s).sp, lineHeight = (22.5f * s * lhMul).sp, letterSpacing = ls),
+        titleSmall = TextStyle(fontFamily = family, fontWeight = FontWeight.SemiBold, fontSize = (14f * s).sp, lineHeight = (20f * s * lhMul).sp, letterSpacing = ls),
+        bodyLarge = TextStyle(fontFamily = family, fontWeight = FontWeight.Normal, fontSize = (15.5f * s).sp, lineHeight = (24f * s * lhMul).sp, letterSpacing = ls),
+        bodyMedium = TextStyle(fontFamily = family, fontWeight = FontWeight.Normal, fontSize = (14f * s).sp, lineHeight = (21f * s * lhMul).sp, letterSpacing = ls),
+        bodySmall = TextStyle(fontFamily = family, fontWeight = FontWeight.Normal, fontSize = (12f * s).sp, lineHeight = (18f * s * lhMul).sp, letterSpacing = ls),
+        labelLarge = TextStyle(fontFamily = family, fontWeight = FontWeight.Medium, fontSize = (13.5f * s).sp, letterSpacing = ls),
+        labelMedium = TextStyle(fontFamily = family, fontWeight = FontWeight.Medium, fontSize = (11.5f * s).sp, letterSpacing = ls),
+        labelSmall = TextStyle(fontFamily = family, fontWeight = FontWeight.Normal, fontSize = (10.5f * s).sp, letterSpacing = ls)
     )
 }
 
