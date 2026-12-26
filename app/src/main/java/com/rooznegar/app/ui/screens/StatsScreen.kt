@@ -774,13 +774,16 @@ fun StatsScreen(
                     }
                 }
 
-                // Prayers & Qaza (preserved intact with +/- counters)
+                // Prayers & Qaza (linked live with daily 5-prayer strip + +/- counters)
                 item {
                     var totalPerformed = 0
+                    var totalQazaInRange = 0
                     for (dk in rangeDateKeys) {
                         val map = prayers[dk] ?: continue
                         totalPerformed += map.values.count { it.status == PrayerStatus.PERFORMED }
+                        totalQazaInRange += map.values.count { it.status == PrayerStatus.QAZA }
                     }
+                    val totalQazaRemaining = PrayerType.entries.sumOf { manualQaza[it] ?: 0 }
                     Surface(
                         shape = RoundedCornerShape(cornerDp),
                         color = MaterialTheme.colorScheme.surface,
@@ -790,7 +793,10 @@ fun StatsScreen(
                         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text("نمازها و قضا", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                             Text("نمازهای خوانده‌شده در این بازه: ${TripleCalendar.toPersianDigits(totalPerformed)}", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
-                            Text("تعداد و نوع نمازهای قضا:", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                            if (totalQazaInRange > 0) {
+                                Text("ثبت‌شده به عنوان قضا در این بازه: ${TripleCalendar.toPersianDigits(totalQazaInRange)}", style = MaterialTheme.typography.bodySmall, color = Color(0xFFB45309))
+                            }
+                            Text("تعداد و نوع نمازهای قضا (مجموع: ${TripleCalendar.toPersianDigits(totalQazaRemaining)}):", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
                             PrayerType.entries.forEach { pt ->
                                 val qCount = manualQaza[pt] ?: 0
                                 Row(

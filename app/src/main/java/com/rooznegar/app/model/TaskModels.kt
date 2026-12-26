@@ -532,7 +532,7 @@ data class AppSettings(
     val darkMode: Boolean = false,
     val cardCornerDp: Int = 20,
     val fontScale: Float = 1.0f,
-    val fontStyle: AppFontStyle = AppFontStyle.DORAN,
+    val fontStyle: AppFontStyle = AppFontStyle.RAY,
     val headerGradient: Boolean = true,
     val cardStyle: CardVisualStyle = CardVisualStyle.ELEVATED,
     val compactMode: Boolean = false,

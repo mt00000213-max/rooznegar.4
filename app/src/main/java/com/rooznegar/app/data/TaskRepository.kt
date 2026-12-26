@@ -214,9 +214,22 @@ class TaskRepository(private val context: Context) {
     fun updatePrayer(dateKey: String, type: PrayerType, entry: PrayerEntry) {
         val all = _prayers.value.toMutableMap()
         val dayMap = (all[dateKey] ?: emptyMap()).toMutableMap()
+        val prevStatus = dayMap[type]?.status ?: PrayerStatus.NONE
         dayMap[type] = entry
         all[dateKey] = dayMap
         _prayers.value = all
+
+        // Keep Qaza statistics automatically in sync with daily five-prayer status
+        if (prevStatus != PrayerStatus.QAZA && entry.status == PrayerStatus.QAZA) {
+            val qMap = _manualQaza.value.toMutableMap()
+            qMap[type] = (qMap[type] ?: 0) + 1
+            _manualQaza.value = qMap
+        } else if (prevStatus == PrayerStatus.QAZA && entry.status != PrayerStatus.QAZA) {
+            val qMap = _manualQaza.value.toMutableMap()
+            qMap[type] = ((qMap[type] ?: 0) - 1).coerceAtLeast(0)
+            _manualQaza.value = qMap
+        }
+
         if (entry.status == PrayerStatus.PERFORMED) TickFeedback.play(context)
         save()
     }

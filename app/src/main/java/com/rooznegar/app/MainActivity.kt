@@ -106,7 +106,7 @@ class MainActivity : ComponentActivity() {
                     (currentBg.green * 255).toInt(),
                     (currentBg.blue * 255).toInt()
                 )
-                SideEffect {
+                LaunchedEffect(effectiveDark, settings.surfaceWarmth) {
                     window.statusBarColor = bgInt
                     window.navigationBarColor = bgInt
                     val ctrl = androidx.core.view.WindowCompat.getInsetsController(window, window.decorView)

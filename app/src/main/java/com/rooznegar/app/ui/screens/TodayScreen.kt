@@ -12,6 +12,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
@@ -269,6 +270,8 @@ fun TodayScreen(
             }
         }
     }
+    val heroProgressTarget = if (totalCount == 0) 0f else completedCount.toFloat() / totalCount
+    val heroAnimProgress by animateFloatAsState(targetValue = heroProgressTarget, animationSpec = tween(420), label = "heroRing")
 
     val headerModifier = if (headerGradient) {
         Modifier.fillMaxWidth().clip(RoundedCornerShape(cornerDp + 4.dp)).background(
@@ -286,7 +289,7 @@ fun TodayScreen(
         verticalArrangement = Arrangement.spacedBy(LocalSectionGapDp.current),
         contentPadding = PaddingValues(top = 10.dp, bottom = 96.dp)
     ) {
-        item {
+        item(key = "top_bar") {
             Row(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp, vertical = 2.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -348,8 +351,8 @@ fun TodayScreen(
             val builtInRes = builtInHeaderRes
             val customBitmap = customHeaderBitmap
             val hasPhoto = hasHeaderPhoto
-            val progressTarget = if (totalCount == 0) 0f else completedCount.toFloat() / totalCount
-            val animProgress by animateFloatAsState(targetValue = progressTarget, animationSpec = tween(420), label = "heroRing")
+            val progressTarget = heroProgressTarget
+            val animProgress = heroAnimProgress
             val pct = (progressTarget * 100f).roundToInt()
             val primaryCol = MaterialTheme.colorScheme.primary
             val midMin = ((prayerTimes.midnightMinutes % 1440) + 1440) % 1440
@@ -384,7 +387,7 @@ fun TodayScreen(
             Surface(
                 shape = RoundedCornerShape(cornerDp + 2.dp),
                 color = if (hasPhoto) MaterialTheme.colorScheme.surface else cardContainerColor(),
-                shadowElevation = if (hasPhoto) 2.dp else cardShadowElevation(),
+                shadowElevation = if (hasPhoto) 0.dp else cardShadowElevation(),
                 border = if (hasPhoto) BorderStroke(0.5.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.15f)) else cardBorderStroke(),
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -659,7 +662,7 @@ fun TodayScreen(
                                     val dInfo = stripInfos[idx]
                                     val dowIdx = dInfo.dayOfWeekIndex.coerceIn(0, 6)
                                     val cellHeight = if (isCenterToday) 72.dp else if (isSelected) 58.dp else 46.dp
-                                    val cellElevation = if (isCenterToday) 7.dp else if (isSelected) 4.dp else 0.dp
+                                    val cellElevation = 0.dp
                                     val labelText = when (weekStripStyle) {
                                         "SINGLE_LETTER" -> weekSingleLetters[dowIdx]
                                         else -> weekShortNoDigits[dowIdx]
@@ -1353,7 +1356,7 @@ fun TodayScreen(
             }
         }
 
-        item { LabelFilterRow(labels = labels, selectedLabelId = selectedLabelId, onSelect = { selectedLabelId = it }) }
+        item(key = "label_filter") { LabelFilterRow(labels = labels, selectedLabelId = selectedLabelId, onSelect = { selectedLabelId = it }) }
 
         if (sorted.isEmpty()) {
             item {
@@ -1366,36 +1369,40 @@ fun TodayScreen(
                 }
             }
         } else {
-            item(key = "grouped_daily_tasks") {
+            itemsIndexed(sorted, key = { _, task -> "task_${task.id}_$todayKey" }) { idx, task ->
+                val isFirst = idx == 0
+                val isLast = idx == sorted.lastIndex
+                val rowShape = when {
+                    isFirst && isLast -> RoundedCornerShape(cornerDp)
+                    isFirst -> RoundedCornerShape(topStart = cornerDp, topEnd = cornerDp)
+                    isLast -> RoundedCornerShape(bottomStart = cornerDp, bottomEnd = cornerDp)
+                    else -> RoundedCornerShape(0.dp)
+                }
+                val lbl = task.labelId?.let { id -> labels.find { it.id == id } }
                 Surface(
-                    shape = RoundedCornerShape(cornerDp),
+                    shape = rowShape,
                     color = MaterialTheme.colorScheme.surface,
-                    border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.55f)),
-                    tonalElevation = 0.5.dp,
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(modifier = Modifier.fillMaxWidth()) {
-                        sorted.forEachIndexed { idx, task ->
-                            val lbl = task.labelId?.let { id -> labels.find { it.id == id } }
-                            TaskCard(
-                                task = task, label = lbl, dateKey = todayKey,
-                                onToggleDone = { onToggleDone(task.id, todayKey) },
-                                onTogglePartial = { onTogglePartial(task.id, todayKey) },
-                                onToggleExcused = { onToggleExcused(task.id, todayKey) },
-                                onEdit = { onEditTask(task) }, onDelete = { onDeleteTask(task.id) },
-                                onEditOnlyThisDay = onEditTaskOnlyThisDay?.let { cb -> { cb(task, activeDate) } },
-                                onMarkMissed = onMarkTaskMissed?.let { cb -> { cb(task.id, todayKey) } },
-                                onMoveToDate = onMoveTaskToDate?.let { cb -> { target -> cb(task, activeDate, target) } },
-                                onSkipOccurrence = onSkipTaskOccurrence?.let { cb -> { cb(task.id, todayKey) } },
-                                inGroup = true
+                        TaskCard(
+                            task = task, label = lbl, dateKey = todayKey,
+                            onToggleDone = { onToggleDone(task.id, todayKey) },
+                            onTogglePartial = { onTogglePartial(task.id, todayKey) },
+                            onToggleExcused = { onToggleExcused(task.id, todayKey) },
+                            onEdit = { onEditTask(task) }, onDelete = { onDeleteTask(task.id) },
+                            onEditOnlyThisDay = onEditTaskOnlyThisDay?.let { cb -> { cb(task, activeDate) } },
+                            onMarkMissed = onMarkTaskMissed?.let { cb -> { cb(task.id, todayKey) } },
+                            onMoveToDate = onMoveTaskToDate?.let { cb -> { target -> cb(task, activeDate, target) } },
+                            onSkipOccurrence = onSkipTaskOccurrence?.let { cb -> { cb(task.id, todayKey) } },
+                            inGroup = true
+                        )
+                        if (!isLast) {
+                            HorizontalDivider(
+                                thickness = 0.5.dp,
+                                color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f),
+                                modifier = Modifier.padding(horizontal = 14.dp)
                             )
-                            if (idx < sorted.lastIndex) {
-                                HorizontalDivider(
-                                    thickness = 0.5.dp,
-                                    color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f),
-                                    modifier = Modifier.padding(horizontal = 14.dp)
-                                )
-                            }
                         }
                     }
                 }
