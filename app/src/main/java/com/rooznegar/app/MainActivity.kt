@@ -770,7 +770,7 @@ fun RoozNegarApp(
             },
             onToggleDeedSynced = { title, isDone ->
                 val clean = title.trim()
-                TaskStatus.NONE
+                val status = if (isDone) TaskStatus.DONE else TaskStatus.NONE
                 tasks.filter { it.title.trim() == clean }.forEach { t ->
                     repository.setTaskStatus(t.id, todayKeyStr, status)
                 }
