@@ -13,6 +13,11 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.CircleShape
@@ -211,8 +216,10 @@ fun NotebooksDialog(
                     val onBgColor = if (draftTint != 0L) Color(0xFF221C17) else MaterialTheme.colorScheme.onSurface
                     val mutedOnBg = if (draftTint != 0L) Color(0xFF6B5D51) else MaterialTheme.colorScheme.onSurfaceVariant
                     val editorScroll = rememberScrollState()
-                    LaunchedEffect(draftContent.length) {
-                        if (draftContent.length > 40) {
+                    val imeBottomPx = WindowInsets.ime.getBottom(LocalDensity.current)
+                    LaunchedEffect(imeBottomPx, draftContent.length) {
+                        if (imeBottomPx > 0 || draftContent.length > 40) {
+                            kotlinx.coroutines.delay(80)
                             editorScroll.animateScrollTo(editorScroll.maxValue)
                         }
                     }
@@ -222,19 +229,9 @@ fun NotebooksDialog(
                             .fillMaxSize()
                             .background(bgColor)
                             .background(accentTintBg)
-                            .statusBarsPadding()
-                            .navigationBarsPadding()
-                            .imePadding()
-                            .padding(horizontal = 20.dp, vertical = 12.dp)
+                            .windowInsetsPadding(WindowInsets.safeDrawing)
+                            .padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 12.dp)
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(4.dp)
-                                .clip(RoundedCornerShape(2.dp))
-                                .background(Color(draftColor))
-                        )
-                        Spacer(modifier = Modifier.height(6.dp))
                         // Top bar
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -465,6 +462,7 @@ fun NotebooksDialog(
                                     ),
                                     modifier = Modifier.fillMaxWidth().heightIn(min = 320.dp)
                                 )
+                                Spacer(modifier = Modifier.height(120.dp))
                             }
                         }
 

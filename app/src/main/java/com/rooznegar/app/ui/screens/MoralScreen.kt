@@ -1991,7 +1991,7 @@ fun FocusMuhasabahDialog(
 }
 
 @Composable
-private fun AddEditCovenantDialog(
+fun AddEditCovenantDialog(
     initialDate: CalendarDate,
     existing: CovenantItem?,
     existingLinkedTask: TaskItem?,

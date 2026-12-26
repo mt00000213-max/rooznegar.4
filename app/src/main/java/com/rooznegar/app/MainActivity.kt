@@ -18,6 +18,8 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Flag
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.TaskAlt
 import androidx.compose.material.icons.filled.SelfImprovement
 import androidx.compose.material.icons.filled.Today
@@ -50,6 +52,7 @@ import com.rooznegar.app.ui.screens.CalendarScreen
 import com.rooznegar.app.ui.screens.StatsScreen
 import com.rooznegar.app.ui.screens.FocusMuhasabahDialog
 import com.rooznegar.app.ui.screens.MoralScreen
+import com.rooznegar.app.ui.screens.AddEditCovenantDialog
 import com.rooznegar.app.ui.screens.TodayScreen
 import androidx.compose.foundation.isSystemInDarkTheme
 import kotlinx.coroutines.launch
@@ -169,7 +172,8 @@ fun RoozNegarApp(
     var showOnboardingTour by remember { mutableStateOf(false) }
     var showFirstLaunch by remember { mutableStateOf(!settings.hasSeenOnboarding) }
     var showSleepDialog by remember { mutableStateOf(false) }
-    var sleepInitialTab by remember { mutableIntStateOf(0) }
+    var sleepInitialTab by remember { mutableIntStateOf(1) }
+    var sleepPendingCovenant by remember { mutableStateOf<CovenantItem?>(null) }
     LaunchedEffect(openSleepFromAlarm) { if (openSleepFromAlarm) { sleepInitialTab = 1; showSleepDialog = true; onConsumeOpenSleep() } }
     var showGlobalNotebooks by remember { mutableStateOf(false) }
     var isAppUnlocked by remember(settings.appLockEnabled) { mutableStateOf(!settings.appLockEnabled) }
@@ -299,7 +303,7 @@ fun RoozNegarApp(
                 HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outline.copy(alpha = 0.55f))
                 NavigationBar(containerColor = MaterialTheme.colorScheme.surface, tonalElevation = 0.dp) {
                     NavigationBarItem(selected = currentTab == 0, onClick = { currentTab = 0 }, icon = { Icon(Icons.Default.Today, null) }, label = { Text("امروز", fontSize = 11.sp) })
-                    NavigationBarItem(selected = currentTab == 2, onClick = { currentTab = 2 }, icon = { Icon(painter = painterResource(id = R.drawable.ic_heart_care), contentDescription = null, modifier = Modifier.size(23.dp)) }, label = { Text("خودنگار", fontSize = 11.sp) })
+                    NavigationBarItem(selected = currentTab == 2, onClick = { currentTab = 2 }, icon = { Icon(if (currentTab == 2) Icons.Default.Favorite else Icons.Default.FavoriteBorder, contentDescription = null) }, label = { Text("خودنگار", fontSize = 11.sp) })
                     NavigationBarItem(selected = currentTab == 1, onClick = { currentTab = 1 }, icon = { Icon(Icons.Default.CalendarMonth, null) }, label = { Text("تقویم", fontSize = 11.sp) })
                     NavigationBarItem(selected = currentTab == 3, onClick = { currentTab = 3 }, icon = { Icon(Icons.Default.BarChart, null) }, label = { Text("آمار", fontSize = 11.sp) })
                 }
@@ -332,7 +336,7 @@ fun RoozNegarApp(
                             else -> "بیداری ${TripleCalendar.toPersianDigits("%02d:%02d".format(sl.manualWakeHour, sl.manualWakeMinute))} • اذکار"
                         }
                     },
-                    onOpenSleep = { sleepInitialTab = 0; showSleepDialog = true },
+                    onOpenSleep = { sleepInitialTab = 1; showSleepDialog = true },
                     onEditTaskOnlyThisDay = { t, d ->
                         val singleCopy = t.copy(
                             id = java.util.UUID.randomUUID().toString(),
@@ -720,6 +724,27 @@ fun RoozNegarApp(
         )
     }
 
+
+    sleepPendingCovenant?.let { draftCov ->
+        AddEditCovenantDialog(
+            initialDate = today,
+            existing = draftCov,
+            existingLinkedTask = null,
+            labels = labels,
+            onCreateLabel = { name, color -> repository.addLabel(name, color) },
+            onDismiss = { sleepPendingCovenant = null },
+            onSave = { cov, linkedTask ->
+                var finalCov = cov
+                if (linkedTask != null) {
+                    repository.addOrUpdateTask(linkedTask)
+                    finalCov = cov.copy(linkedTaskId = linkedTask.id)
+                }
+                repository.addOrUpdateCovenant(finalCov)
+                sleepPendingCovenant = null
+            }
+        )
+    }
+
     if (showSleepDialog) {
         val city = PrayerTimesCalculator.cityById(settings.prayerCityId)
         val pt = PrayerTimesCalculator.calculate(today, city)
@@ -755,12 +780,10 @@ fun RoozNegarApp(
             onAddDeedAsCovenant = { title ->
                 val clean = title.trim()
                 if (covenants.none { it.title.trim() == clean }) {
-                    repository.addOrUpdateCovenant(
-                        CovenantItem(
-                            title = clean,
-                            type = CovenantType.YES_NO,
-                            periodType = CovenantPeriodType.ONGOING
-                        )
+                    sleepPendingCovenant = CovenantItem(
+                        title = clean,
+                        type = CovenantType.YES_NO,
+                        periodType = CovenantPeriodType.ONGOING
                     )
                 }
             },

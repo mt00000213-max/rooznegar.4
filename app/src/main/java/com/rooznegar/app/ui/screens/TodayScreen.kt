@@ -628,7 +628,7 @@ fun TodayScreen(
                                     modifier = Modifier.weight(1f).clickable { onOpenDeepWork() },
                                     shape = RoundedCornerShape(cornerDp),
                                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.28f)),
-                                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.26f))
+                                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.28f))
                                 ) {
                                     Column(
                                         modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 11.dp),
@@ -656,8 +656,8 @@ fun TodayScreen(
                                 Card(
                                     modifier = Modifier.weight(1f).clickable { onOpenSleep() },
                                     shape = RoundedCornerShape(cornerDp),
-                                    border = BorderStroke(1.dp, Color(0xFF4F46E5).copy(alpha = 0.24f)),
-                                    colors = CardDefaults.cardColors(containerColor = Color(0xFF4F46E5).copy(alpha = 0.08f))
+                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.28f)),
+                                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.28f))
                                 ) {
                                     Column(
                                         modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 11.dp),
@@ -665,10 +665,10 @@ fun TodayScreen(
                                     ) {
                                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                             Box(
-                                                modifier = Modifier.size(30.dp).clip(CircleShape).background(Color(0xFF4F46E5).copy(alpha = 0.14f)),
+                                                modifier = Modifier.size(30.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)),
                                                 contentAlignment = Alignment.Center
                                             ) {
-                                                Icon(Icons.Default.Bedtime, contentDescription = null, tint = Color(0xFF4F46E5), modifier = Modifier.size(16.dp))
+                                                Icon(Icons.Default.Bedtime, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp))
                                             }
                                             Text("خواب و آرامش", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, maxLines = 1)
                                         }
@@ -701,14 +701,14 @@ fun TodayScreen(
                                     val isSelected = d == activeDate
                                     val dInfo = TripleCalendar.getTripleInfo(d, hijriOffsetDays)
                                     val dowIdx = dInfo.dayOfWeekIndex.coerceIn(0, 6)
-                                    val cellHeight = if (isCenterToday) 68.dp else if (isSelected) 58.dp else 46.dp
-                                    val cellElevation = if (isCenterToday) 6.dp else if (isSelected) 4.dp else 0.dp
+                                    val cellHeight = if (isCenterToday) 72.dp else if (isSelected) 58.dp else 46.dp
+                                    val cellElevation = if (isCenterToday) 7.dp else if (isSelected) 4.dp else 0.dp
                                     val labelText = when (weekStripStyle) {
                                         "SINGLE_LETTER" -> weekSingleLetters[dowIdx]
                                         else -> weekShortNoDigits[dowIdx]
                                     }
                                     val cellBorder = when {
-                                        isCenterToday && !isSelected -> BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary)
+                                        isCenterToday && !isSelected -> BorderStroke(2.dp, MaterialTheme.colorScheme.primary)
                                         isSelected -> null
                                         else -> BorderStroke(0.6.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.25f))
                                     }
@@ -722,7 +722,7 @@ fun TodayScreen(
                                         },
                                         border = cellBorder,
                                         shadowElevation = cellElevation,
-                                        modifier = Modifier.weight(if (isCenterToday) 1.38f else 0.94f).height(cellHeight)
+                                        modifier = Modifier.weight(if (isCenterToday) 1.48f else 0.92f).height(cellHeight)
                                     ) {
                                         if (weekStripStyle == "VERTICAL_SIDE") {
                                             Row(
@@ -742,7 +742,7 @@ fun TodayScreen(
                                                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                                     Text(
                                                         text = TripleCalendar.toPersianDigits(d.day),
-                                                        fontSize = if (isCenterToday || isSelected) 14.sp else 12.5.sp,
+                                                        fontSize = if (isCenterToday) 19.sp else if (isSelected) 15.sp else 12.5.sp,
                                                         fontWeight = if (isSelected || isCenterToday) FontWeight.Bold else FontWeight.Medium,
                                                         color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
                                                     )
@@ -770,7 +770,7 @@ fun TodayScreen(
                                                 )
                                                 Text(
                                                     text = TripleCalendar.toPersianDigits(d.day),
-                                                    fontSize = if (isCenterToday) 18.sp else if (isSelected) 15.sp else 12.5.sp,
+                                                    fontSize = if (isCenterToday) 20.sp else if (isSelected) 15.sp else 12.5.sp,
                                                     fontWeight = if (isSelected || isCenterToday) FontWeight.Bold else FontWeight.Medium,
                                                     color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
                                                 )

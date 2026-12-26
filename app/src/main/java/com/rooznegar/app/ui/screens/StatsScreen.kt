@@ -123,7 +123,7 @@ fun StatsScreen(
 
     // 40-day heatmap (always last 40 days ending today)
     val heatmap40 = remember(todayJdn, tasks) {
-        (todayJdn - 39..todayJdn).map { jdn ->
+        (todayJdn - 181..todayJdn).map { jdn ->
             val d = TripleCalendar.jdnToJalali(jdn)
             val dk = d.toKey()
             val due = tasks.filter { it.isDueOn(d) }
@@ -399,7 +399,7 @@ fun StatsScreen(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text("نقشه حرارتی ۴۰ روز اخیر", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                                Text("نقشه حرارتی ۶ ماه اخیر", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
                                     Text("کم", fontSize = 9.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     listOf(0.12f, 0.32f, 0.62f, 0.95f).forEach { a ->
@@ -414,37 +414,40 @@ fun StatsScreen(
                                 }
                             }
 
-                            Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                                for (row in 0 until 5) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.spacedBy(5.dp)
-                                    ) {
-                                        for (col in 0 until 8) {
-                                            val idx = row * 8 + col
-                                            val item = heatmap40[idx]
-                                            val pct = item.third
-                                            val isSel = selectedHeatmapIdx == idx
-                                            val cellColor = when {
-                                                pct < 0 -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
-                                                pct == 0 -> MaterialTheme.colorScheme.outline.copy(alpha = 0.22f)
-                                                pct < 40 -> primaryCol.copy(alpha = 0.28f)
-                                                pct < 75 -> primaryCol.copy(alpha = 0.58f)
-                                                else -> primaryCol
+                            val hmScroll = rememberScrollState()
+                            LaunchedEffect(Unit) { hmScroll.scrollTo(hmScroll.maxValue) }
+                            Row(
+                                modifier = Modifier.fillMaxWidth().horizontalScroll(hmScroll),
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                for (col in 0 until 26) {
+                                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        for (row in 0 until 7) {
+                                            val idx = col * 7 + row
+                                            if (idx < heatmap40.size) {
+                                                val item = heatmap40[idx]
+                                                val pct = item.third
+                                                val isSel = selectedHeatmapIdx == idx
+                                                val cellColor = when {
+                                                    pct < 0 -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
+                                                    pct == 0 -> MaterialTheme.colorScheme.outline.copy(alpha = 0.22f)
+                                                    pct < 40 -> primaryCol.copy(alpha = 0.28f)
+                                                    pct < 75 -> primaryCol.copy(alpha = 0.58f)
+                                                    else -> primaryCol
+                                                }
+                                                Box(
+                                                    modifier = Modifier
+                                                        .size(14.dp)
+                                                        .clip(RoundedCornerShape(3.5.dp))
+                                                        .background(cellColor)
+                                                        .border(
+                                                            if (isSel) 1.5.dp else 0.dp,
+                                                            if (isSel) MaterialTheme.colorScheme.onSurface else Color.Transparent,
+                                                            RoundedCornerShape(3.5.dp)
+                                                        )
+                                                        .clickable { selectedHeatmapIdx = if (isSel) -1 else idx }
+                                                )
                                             }
-                                            Box(
-                                                modifier = Modifier
-                                                    .weight(1f)
-                                                    .aspectRatio(1f)
-                                                    .clip(RoundedCornerShape(6.dp))
-                                                    .background(cellColor)
-                                                    .border(
-                                                        if (isSel) 2.dp else 0.dp,
-                                                        if (isSel) MaterialTheme.colorScheme.onSurface else Color.Transparent,
-                                                        RoundedCornerShape(6.dp)
-                                                    )
-                                                    .clickable { selectedHeatmapIdx = if (isSel) -1 else idx }
-                                            )
                                         }
                                     }
                                 }

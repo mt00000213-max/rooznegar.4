@@ -51,14 +51,14 @@ val BEDTIME_DHIKR_CATALOG = listOf(
         "سوره تکاثر",
         1,
         "أَلْهَاكُمُ التَّكَاثُرُ ۝ حَتَّىٰ زُرْتُمُ الْمَقَابِرَ ۝ كَلَّا سَوْفَ تَعْلَمُونَ ۝ ثُمَّ كَلَّا سَوْفَ تَعْلَمُونَ ۝ كَلَّا لَوْ تَعْلَمُونَ عِلْمَ الْيَقِينِ ۝ لَتَرَوُنَّ الْجَحِيمَ ۝ ثُمَّ لَتَرَوُنَّهَا عَيْنَ الْيَقِينِ ۝ ثُمَّ لَتُسْأَلُنَّ يَوْمَئِذٍ عَنِ النَّعِيمِ",
-        "افزون‌طلبی شما را سرگرم کرد تا آنجا که به دیدار گورها رفتید؛ چنین نیست، به‌زودی خواهید دانست... سپس در آن روز از نعمت‌ها بازخواست خواهید شد."
+        "افزون‌طلبی شما را به خود مشغول کرد، تا آنجا که به دیدار گورها رفتید. چنین نیست، به‌زودی خواهید دانست؛ باز هم چنین نیست، به‌زودی خواهید دانست. چنین نیست، اگر به علم‌الیقین می‌دانستید، بی‌تردید دوزخ را خواهید دید؛ سپس آن را به عین‌الیقین خواهید دید؛ سپس در آن روز از نعمت‌ها بازخواست خواهید شد."
     ),
     BedtimeDhikrDef(
         "ayatul_kursi",
         "آیت‌الکرسی",
         1,
-        "اللَّهُ لَا إِلَٰهَ إِلَّا هُوَ الْحَيُّ الْقَيُّومُ ۚ لَا تَأْخُذُهُ سِنَةٌ وَلَا نَوْمٌ ۚ لَهُ مَا فِي السَّمَاوَاتِ وَمَا فِي الْأَرْضِ ۗ مَنْ ذَا الَّذِي يَشْفَعُ عِنْدَهُ إِلَّا بِإِذْنِهِ ۚ يَعْلَمُ مَا بَيْنَ أَيْدِيهِمْ وَمَا خَلْفَهُمْ ۖ وَلَا يُحِيطُونَ بِشَيْءٍ مِنْ عِلْمِهِ إِلَّا بِمَا شَاءَ ۚ وَسِعَ كُرْسِيُّهُ السَّمَاوَاتِ وَالْأَرْضَ ۖ وَلَا يَئُودُهُ حِفْظُهُمَا ۚ وَهُوَ الْعَلِيُّ الْعَظِيمُ",
-        "خدایی جز او نیست که زنده و پاینده است؛ نه چرت او را فرا می‌گیرد و نه خواب؛ هرچه در آسمان‌ها و زمین است از آن اوست... کرسی او آسمان‌ها و زمین را در بر گرفته و نگهداری آن‌ها بر او دشوار نیست و او بلندمرتبه و بزرگ است."
+        "اللَّهُ لَا إِلَٰهَ إِلَّا هُوَ الْحَيُّ الْقَيُّومُ ۚ لَا تَأْخُذُهُ سِنَةٌ وَلَا نَوْمٌ ۚ لَهُ مَا فِي السَّمَاوَاتِ وَمَا فِي الْأَرْضِ ۗ مَنْ ذَا الَّذِي يَشْفَعُ عِنْدَهُ إِلَّا بِإِذْنِهِ ۚ يَعْلَمُ مَا بَيْنَ أَيْدِيهِمْ وَمَا خَلْفَهُمْ ۖ وَلَا يُحِيطُونَ بِشَيْءٍ مِنْ عِلْمِهِ إِلَّا بِمَا شَاءَ ۚ وَسِعَ كُرْسِيُّهُ السَّمَاوَاتِ وَالْأَرْضَ ۖ وَلَا يَئُودُهُ حِفْظُهُمَا ۚ وَهُوَ الْعَلِيُّ الْعَظِيمُ ۝ لَا إِكْرَاهَ فِي الدِّينِ ۖ قَدْ تَبَيَّنَ الرُّشْدُ مِنَ الْغَيِّ ۚ فَمَنْ يَكْفُرْ بِالطَّاغُوتِ وَيُؤْمِنْ بِاللَّهِ فَقَدِ اسْتَمْسَكَ بِالْعُرْوَةِ الْوُثْقَىٰ لَا انْفِصَامَ لَهَا ۗ وَاللَّهُ سَمِيعٌ عَلِيمٌ ۝ اللَّهُ وَلِيُّ الَّذِينَ آمَنُوا يُخْرِجُهُمْ مِنَ الظُّلُمَاتِ إِلَى النُّورِ ۖ وَالَّذِينَ كَفَرُوا أَوْلِيَاؤُهُمُ الطَّاغُوتُ يُخْرِجُونَهُمْ مِنَ النُّورِ إِلَى الظُّلُمَاتِ ۗ أُولَٰئِكَ أَصْحَابُ النَّارِ ۖ هُمْ فِيهَا خَالِدُونَ",
+        "خداوند است که معبودی جز او نیست، زنده و پاینده است؛ نه چرت او را فرا می‌گیرد و نه خواب. آنچه در آسمان‌ها و زمین است از آنِ اوست. کیست آن که جز به اذن او در نزدش شفاعت کند؟ آنچه پیش رو و پشت سر آنان است می‌داند، و به چیزی از علم او احاطه نمی‌یابند مگر به آنچه او خواهد. کرسی او آسمان‌ها و زمین را در بر گرفته و نگهداری آن دو بر او دشوار نیست، و او بلندمرتبه و بزرگ است. در دین هیچ اجباری نیست؛ بی‌تردید راه هدایت از گمراهی آشکار شده است. پس هر کس به طاغوت کفر ورزد و به خدا ایمان آورد، به دستاویز استواری چنگ زده که گسستنی برایش نیست، و خدا شنوا و داناست. خداوند سرپرست کسانی است که ایمان آورده‌اند؛ آنان را از تاریکی‌ها به سوی نور بیرون می‌برد. و کسانی که کفر ورزیدند سرپرستانشان طاغوتند که آنان را از نور به سوی تاریکی‌ها بیرون می‌برند؛ آنان اهل آتشند و در آن جاودانه‌اند."
     ),
     BedtimeDhikrDef(
         "forgive3",
@@ -124,7 +124,7 @@ fun SleepRoutineDialog(
     sleepSettings: SleepSettings,
     prayerTimes: DailyPrayerTimes,
     todayKey: String,
-    initialTab: Int = 0,
+    initialTab: Int = 1,
     onUpdateSleep: (SleepSettings) -> Unit,
     onAddDeedToToday: (String) -> Unit,
     onAddDeedAsCovenant: (String) -> Unit,
@@ -137,6 +137,7 @@ fun SleepRoutineDialog(
     onDismiss: () -> Unit
 ) {
     var tab by remember { mutableIntStateOf(initialTab) }
+    var showDhikrTranslation by remember { mutableStateOf(false) }
     var showCustomize by remember { mutableStateOf(false) }
     var showScientificGuide by remember { mutableStateOf(false) }
     var expandedDhikrId by remember { mutableStateOf<String?>(null) }
@@ -526,7 +527,18 @@ fun SleepRoutineDialog(
 
                         val activeDhikr = BEDTIME_DHIKR_CATALOG.filter { it.id in sleepSettings.enabledDhikr }
                         if (activeDhikr.isNotEmpty()) {
-                            Text("اذکار و ادعیه قبل خواب", fontWeight = FontWeight.SemiBold, fontSize = 12.5.sp, color = MaterialTheme.colorScheme.primary)
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text("اذکار و ادعیه قبل خواب", fontWeight = FontWeight.SemiBold, fontSize = 12.5.sp, color = MaterialTheme.colorScheme.primary)
+                                FilterChip(
+                                    selected = showDhikrTranslation,
+                                    onClick = { showDhikrTranslation = !showDhikrTranslation },
+                                    label = { Text(if (showDhikrTranslation) "مخفی کردن ترجمه" else "نمایش ترجمه", fontSize = 10.sp) }
+                                )
+                            }
                             activeDhikr.forEach { z ->
                                 val done = z.id in effectiveDhikrDone
                                 val expanded = expandedDhikrId == z.id
@@ -583,7 +595,7 @@ fun SleepRoutineDialog(
                                                     modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 12.dp)
                                                 )
                                             }
-                                            Text(z.translationFa, fontSize = 12.sp, lineHeight = 20.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Justify)
+                                            if (showDhikrTranslation) { Text(z.translationFa, fontSize = 12.sp, lineHeight = 21.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Start) }
                                             if (z.repeatCount > 1) {
                                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                                     Button(
@@ -608,17 +620,25 @@ fun SleepRoutineDialog(
                             }
                         }
                     }
-                    Spacer(modifier = Modifier.height(12.dp))
-                    Button(
-                        onClick = { onDismiss() },
-                        modifier = Modifier.fillMaxWidth().height(48.dp),
-                        shape = RoundedCornerShape(14.dp)
-                    ) {
-                        Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text("ثبت و بستن", fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                    }
                     Spacer(modifier = Modifier.height(16.dp))
+                }
+                HorizontalDivider(thickness = 0.6.dp, color = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    color = MaterialTheme.colorScheme.surface,
+                    tonalElevation = 2.dp
+                ) {
+                    Box(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)) {
+                        Button(
+                            onClick = { onDismiss() },
+                            modifier = Modifier.fillMaxWidth().height(48.dp),
+                            shape = RoundedCornerShape(14.dp)
+                        ) {
+                            Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("ثبت و بستن", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                        }
+                    }
                 }
             }
         }

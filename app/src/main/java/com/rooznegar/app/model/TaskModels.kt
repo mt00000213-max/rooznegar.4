@@ -121,7 +121,16 @@ enum class AppVisualPreset(val labelFa: String, val descFa: String) {
     LAVENDER_MIST("اسطوخودوس", "روشن و خلاقانه"),
     FOREST_MOSS("جنگل و خزه", "طبیعی و متمرکز"),
     SLATE_BLUE("آبی اسلیت", "مدرن و حرفه‌ای"),
-    MONOCHROME_SOFT("مونوکروم سافت", "مینیمال خنثی")
+    MONOCHROME_SOFT("مونوکروم سافت", "مینیمال خنثی"),
+    EMERALD_LIGHT("زمردی روشن", "زلال، شاداب و پرانرژی"),
+    EMERALD_NIGHT("زمردی شبانه", "عمیق، لوکس و آرام"),
+    OCEAN_BREEZE("نسیم اقیانوس", "خنک، شفاف و متمرکز"),
+    MIDNIGHT_INDIGO("نیلی نیمه‌شب", "مدرن، شبانه و آرام‌بخش"),
+    ROYAL_VIOLET("یاسی سلطنتی", "هنری، خاص و شیک"),
+    CORAL_ROSE("رز مرجانی", "پرطراوت، روشن و صمیمی"),
+    OLIVE_MATTE("زیتونی مات", "طبیعی، گرم و مطالعه‌ای"),
+    PETROL_DARK("آبی نفتی شب", "متین، جدی و چشم‌نواز"),
+    CHARCOAL_DARK("ذغالی مینیمال", "ساده، تاریک و بدون حواس‌پرتی")
 }
 
 enum class AppThemePalette(val labelFa: String, val primaryHex: Long, val accentHex: Long) {
@@ -147,10 +156,10 @@ enum class AppThemePalette(val labelFa: String, val primaryHex: Long, val accent
 
 enum class AppFontStyle(val labelFa: String, val descFa: String) {
     VAZIRMATN("وزیرمتن مدرن", "خوانا و متعادل"),
-    ESTEDAD("استعداد", "مدرن و شکیل (جایگزین آزاد ابار)"),
-    SAHEL("ساحل", "تیتر و متنی (جایگزین آزاد روزنامه)"),
-    SAMIM("صمیم", "آرام و کتابی (جایگزین آزاد داستان)"),
-    AMIRI("امیری", "ادبی و سنتی (جایگزین آزاد نی‌ریزی)"),
+    ESTEDAD("استعداد", "مدرن و شکیل"),
+    SAHEL("ساحل", "تیتر و متنی"),
+    SAMIM("صمیم", "آرام و کتابی"),
+    AMIRI("امیری", "ادبی و سنتی"),
     SHABNAM("شبنم", "نرم و دوست‌داشتنی"),
     LALEZAR("لاله‌زار", "تیترهای شاخص و پرانرژی"),
     NOTO_SANS("نوتو مدرن", "شفاف و گرد امروزی"),
